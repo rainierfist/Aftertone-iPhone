@@ -25,7 +25,7 @@ jobs:
           node tests/radio.mjs
           node tests/iphone.mjs
           npm run build
-          sips -z 1024 1024 public/icon.png --out ios/Assets.xcassets/AppIcon.appiconset/Icon.png
+          node phone-core/integrate.mjs
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-ios

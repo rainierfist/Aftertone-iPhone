@@ -23,6 +23,17 @@ const album = a => ({kind:'album',id:a.browse_id,title:a.title,art:a.thumbnail_u
   subtitle:a.artists?.map(x=>x.name).join(', ') || String(a.year || '')})
 
 export async function mobile(cmd, args) {
+  const catalogue = (method=cmd) => native('aftertone',{...args,cmd:method,
+    ...(args.track ? {track:{...args.track,albumId:null,artistId:null}} : {})})
+  if (cmd === 'search_source' && args.source === 'deezer') return catalogue('deezer')
+  if (['artist','portrait','more_photos','open_link','spotify_art'].includes(cmd)) return catalogue()
+  if (['album','playlist'].includes(cmd) && /^\d+$/.test(args.id)) return catalogue()
+  if (['search','home','playlists','lyrics'].includes(cmd)) {
+    const data = await catalogue().catch(()=>null)
+    if (cmd==='home' && (data?.indonesia?.length || data?.world?.length)) return data
+    if (cmd==='search' && (data?.tracks?.length || data?.artists?.length || data?.albums?.length)) return data
+    if (Array.isArray(data) && data.length) return data
+  }
   switch (cmd) {
     case 'search':
     case 'search_source': {
@@ -72,8 +83,7 @@ export async function mobile(cmd, args) {
     }
     case 'words_ready': return false
     case 'words_saved': return null
-    case 'portrait': return ''
-    case 'more_photos': return []
+
     case 'library': case 'save': case 'local_tracks': return native(cmd,args)
     default: throw 'This feature is only available on the desktop.'
   }

@@ -12,7 +12,7 @@
   import { nav } from '../lib/nav.svelte.js'
   import { local, library, searched, toast } from '../lib/library.svelte.js'
   let { q, source } = $props()
-  const sources = iphone ? { all:'Everything', playlists:'Playlists', youtube:'YouTube', files:'Downloads' } : { all: 'Everything', playlists: 'Playlists', ytmusic: 'YouTube Music', youtube: 'YouTube', soundcloud: 'SoundCloud', files: 'Your files' }
+  const sources = iphone ? { all:'Everything', playlists:'Playlists', deezer:'Deezer', ytmusic:'YouTube Music', youtube:'YouTube', files:'Downloads' } : { all: 'Everything', playlists: 'Playlists', deezer: 'Deezer', ytmusic: 'YouTube Music', youtube: 'YouTube', soundcloud: 'SoundCloud', files: 'Your files' }
   let result = $state(null)
   let error = $state('')
   let run = 0
@@ -65,10 +65,10 @@
       if (desktop || iphone) invoke('spotify_search',{query:q}).catch(e=>toast(String(e)))
       else window.open('https://open.spotify.com/search/'+encodeURIComponent(q)+'/playlists','_blank','noopener')
     }}>Search Spotify ↗</button>
-    <p class="note">{iphone ? 'YouTube Music playlists' : 'Deezer playlists · Paste a public Spotify playlist link in Search to open it here.'}</p>
+    <p class="note">{iphone ? 'Deezer playlists · YouTube Music fallback' : 'Deezer playlists · Paste a public Spotify playlist link in Search to open it here.'}</p>
   {/if}
   {#if !q}
-    <p class="note">{#if iphone}Search by song or artist. Choose Downloads to search offline.{:else}Search every source at once, or paste a song, album or playlist link from Spotify, Apple Music, Deezer, YouTube or SoundCloud.{/if}</p>
+    <p class="note">{#if iphone}Search by song or artist, or paste a Spotify, Deezer or Apple Music link. Choose Downloads to search offline.{:else}Search every source at once, or paste a song, album or playlist link from Spotify, Apple Music, Deezer, YouTube or SoundCloud.{/if}</p>
   {:else if error}
     <p class="note">That search did not go through. {error}</p>
   {:else if !result}

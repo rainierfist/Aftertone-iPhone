@@ -1,0 +1,55 @@
+use serde::{Deserialize, Serialize};
+
+/// A song from anywhere. `id` carries its origin: `dz:` Deezer catalogue, `sp:` Spotify link,
+/// `ap:` Apple link, `yt:` YouTube video, `url:` any page yt-dlp can read, `file:` local file.
+#[derive(Serialize, Deserialize, Clone, Default, Debug)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Track {
+    pub id: String,
+    pub title: String,
+    pub artist: String,
+    pub artist_id: Option<u64>,
+    pub album: String,
+    pub album_id: Option<u64>,
+    pub art: String,
+    pub duration: f64,
+    pub isrc: Option<String>,
+    pub explicit: bool,
+    /// Page URL chosen by the user to play instead of the automatic match.
+    pub pin: Option<String>,
+}
+
+impl Track {
+    /// Takes over what the catalogue knows about this song.
+    pub fn describe(&mut self, k: &Track) {
+        self.artist_id = k.artist_id;
+        self.album_id = k.album_id;
+        self.album = k.album.clone();
+        self.art = k.art.clone();
+        self.isrc = k.isrc.clone();
+    }
+}
+
+#[derive(Serialize, Clone, Default, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct Card {
+    pub kind: &'static str,
+    pub id: u64,
+    pub title: String,
+    pub subtitle: String,
+    pub art: String,
+}
+
+#[derive(Serialize, Clone, Default, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct Collection {
+    pub kind: String,
+    pub title: String,
+    pub subtitle: String,
+    pub detail: String,
+    pub art: String,
+    pub artist_id: Option<u64>,
+    /// How many songs the playlist really has, when its service says so.
+    pub count: Option<u64>,
+    pub tracks: Vec<Track>,
+}

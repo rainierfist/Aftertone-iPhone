@@ -27,7 +27,27 @@ func engine(_ method: String, _ args: JSON) async throws -> JSONValue {
 }
 struct JSONValue: @unchecked Sendable { let value: Any }
 
-func video(_ track: JSON) throws -> String {
+func video(_ track: JSON) async throws -> String {
+    if let direct = try? youtubeID(track) { return direct }
+    guard let key = track["id"] as? String, let title = track["title"] as? String,
+          let artist = track["artist"] as? String else { throw Problem.message("Missing song details") }
+    // Offline catalogue entries retain their stable catalogue ID.
+    for file in try files.contentsOfDirectory(at:root,includingPropertiesForKeys:nil) where file.pathExtension == "song" {
+        if let saved = try? JSONSerialization.jsonObject(with:Data(contentsOf:file)) as? JSON,
+           saved["id"] as? String == key { return file.deletingPathExtension().lastPathComponent }
+    }
+    let raw = try await engine("searchYtMusic",["query":artist+" "+title])
+    let rows = (raw.value as? JSON)?["tracks"] as? [JSON] ?? []
+    let candidates: [JSON] = rows.compactMap { row -> JSON? in
+        guard let id = row["video_id"] as? String, let name = row["title"] as? String else { return nil }
+        let names = (row["artists"] as? [JSON] ?? []).compactMap { $0["name"] as? String }
+        return ["id":"yt:"+id,"title":name,"artist":names.joined(separator:", "),"duration":row["duration_sec"] as? Int ?? 0]
+    }
+    let match = try await engine("aftertone",["cmd":"match","track":track,"candidates":candidates])
+    guard let id = match.value as? String else { throw Problem.message("No matching recording found") }
+    return try youtubeID(["id":id])
+}
+func youtubeID(_ track: JSON) throws -> String {
     guard let id = track["id"] as? String, id.range(of:"^yt:[A-Za-z0-9_-]{11}$",options:.regularExpression) != nil
     else { throw Problem.message("Invalid song") }
     return String(id.dropFirst(3))
@@ -129,7 +149,7 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
                 throw Problem.message("Open SideStore manually and tap My Apps.")
             }
             return true
-        case "searchYtMusic","searchYouTube","getYtmHome","getYtmAlbum","getYtmPlaylist":
+        case "aftertone","searchYtMusic","searchYouTube","getYtmHome","getYtmAlbum","getYtmPlaylist":
             return try await engine(cmd,a).value
         case "spotify_search":
             guard let query = a["query"] as? String,
@@ -152,7 +172,7 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
                 .compactMap { try? JSONSerialization.jsonObject(with:Data(contentsOf:$0)) as? JSON }
         case "remove","download":
             let track = a["track"] as? JSON ?? [:]
-            let id = try video(track)
+            let id = try await video(track)
             let file = root.appendingPathComponent(id+".m4a")
             let meta = root.appendingPathComponent(id+".song")
             if cmd == "remove" {

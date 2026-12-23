@@ -100,7 +100,7 @@ export function makeTone() {
       return new THREE.Vector4(Math.cos(a) * s, y, Math.sin(a) * s, 0)
     }) },
   }
-  const geometry = new THREE.IcosahedronGeometry(1, 48)
+  const geometry = new THREE.IcosahedronGeometry(1, matchMedia("(pointer: coarse)").matches ? 28 : 48)
   const at = geometry.attributes.position
   const heart = new Float32Array(at.count)
   const d = new THREE.Vector3()
@@ -166,7 +166,7 @@ export function makeTone() {
       const l = u.uLoud.value
       reach = near(reach, alert && !still ? 1 : 0, alert ? 7 : 2, dt)
       dir.copy(toward).applyQuaternion(drop.getWorldQuaternion(turn).invert()).normalize()
-      aim.lerp(dir, 1 - Math.exp(-10 * dt)).normalize()
+      aim.lerp(dir, 1 - Math.exp(-17 * dt)).normalize()
       u.uSpikes.value.forEach((s, i) => {
         // Each spike answers a different part of the beat, so the crown keeps changing.
         const own = Math.max(0, Math.sin(now / (210 + (i % 7) * 46) + i * 1.9))

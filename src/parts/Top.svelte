@@ -15,7 +15,7 @@
     clearTimeout(timer)
     const q = text.trim()
     if (!q) return
-    if (!iphone && isLink(q)) {
+    if (isLink(q)) {
       text = ''
       return go('link', { url: q })
     }
@@ -36,9 +36,10 @@
     {#if !nav.phone}<button class="icon" disabled={!nav.forward.length} onclick={() => step('forward', 'back')} aria-label="Forward"><Icon name="forward" /></button>{/if}
     <form class={['glass', { pending: busy.count }]} {@attach glass} onsubmit={(e) => { e.preventDefault(); submit() }}>
       <Icon name="search" />
-      <input id="search" bind:value={text} oninput={typed} placeholder={iphone ? 'Search songs or artists' : nav.phone ? 'Search or paste a link' : 'Search, or paste a link from any music service'} spellcheck="false" autocomplete="off" aria-label="Search or paste a link" />
+      <input id="search" bind:value={text} oninput={typed} placeholder={nav.phone ? 'Search or paste a link' : 'Search, or paste a link from any music service'} spellcheck="false" autocomplete="off" aria-label="Search or paste a link" />
       {#if link}<button class="open">Open link</button>{/if}
     </form>
+    {#if nav.phone}<button class="icon" disabled={!nav.forward.length} onclick={() => step('forward', 'back')} aria-label="Forward"><Icon name="forward" /></button>{/if}
   </div>
   {#if desktop}<div class="win">
     <button onclick={() => win.minimize()} aria-label="Minimize"><Icon name="min" size={16} /></button>
@@ -70,7 +71,8 @@
   @media (max-width: 760px) {
     header { grid-template-columns: minmax(0, 1fr); height: auto; padding: calc(env(safe-area-inset-top) + 10px) 16px 0; }
     form { margin: 0; }
-    .icon:disabled { display: none; }
+    .icon { width: 36px; height: 44px; flex: none; }
+    .icon:disabled { opacity: 0.32; }
     input { font-size: 16px; }
   }
 </style>

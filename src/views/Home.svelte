@@ -1,6 +1,6 @@
 <script module>
   // The last home screen shows at once, also after a restart, while a new one loads.
-  let cached = JSON.parse(localStorage.getItem('home-v2') ?? 'null')
+  let cached = JSON.parse(localStorage.getItem('home-v3') ?? 'null')
   let made = localStorage.getItem('homeFor') ?? '' // whose taste it was made for, and in which hours
 </script>
 
@@ -36,7 +36,7 @@
     try {
       data = cached = await invoke('home', { seeds })
       localStorage.setItem('homeFor', (made = stamp(seeds)))
-      localStorage.setItem('home-v2', JSON.stringify(data))
+      localStorage.setItem('home-v3', JSON.stringify(data))
     } catch (e) { error = e }
   }
   if (made !== stamp(favourites()) || !cached) load()
@@ -47,7 +47,7 @@
     <Backdrop tracks={[lead]} look={songLook(lead)} spot={nav.phone ? { x: 0.84, y: 0.36 } : { x: 0.72, y: 0.27 }} />
     <section class="hero">
       <div class="words">
-        <p class="dim">{playing ? (player.playing ? 'Now playing' : 'Paused') : recent.length ? 'Pick up where you left off' : iphone ? 'Top songs' : 'Number one in Indonesia'}</p>
+        <p class="dim">{playing ? (player.playing ? 'Now playing' : 'Paused') : recent.length ? 'Pick up where you left off' : iphone && !data?.indonesia.length ? 'Top songs' : 'Number one in Indonesia'}</p>
         <Poster text={lead.title} tall={nav.phone ? 84 : 132} />
         <p class="who"><Swap text={lead.artist} /></p>
         <div class="acts">

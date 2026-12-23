@@ -18,7 +18,35 @@ export async function invoke(cmd, args = {}) {
   try { return await ask(cmd, args) } finally { busy.count-- }
 }
 
-async function ask(cmd, args) {
+function unify(value) {
+  if (Array.isArray(value)) return value.map(unify)
+  if (!value || typeof value !== 'object') return value
+  if (typeof value.artist === 'string' && /^(muhammad )?tulus$/i.test(value.artist.trim())) {
+    value.artist = 'Tulus'
+    if (!value.artistId || /^yt:/.test(value.id)) value.artistId = 1619043
+  }
+  if (value.kind === 'artist' && /^muhammad tulus$/i.test(value.title)) { value.title = 'Tulus'; value.id = 1619043 }
+  if (value.kind === 'album' && /^muhammad tulus$/i.test(value.subtitle)) value.subtitle = 'Tulus'
+  for (const key of ['tracks','artists','albums','picked','world','indonesia','history','liked','playlists','library','related','releases','like']) {
+    if (value[key]) value[key] = unify(value[key])
+  }
+  if (Array.isArray(value.artists)) {
+    const names = new Set()
+    value.artists = value.artists.filter(a => {
+      if (a.title !== 'Tulus') return true
+      if (names.has(a.title)) return false
+      names.add(a.title)
+      return true
+    })
+  }
+  return value
+}
+async function ask(cmd,args) {
+  if (args.query) args = {...args,query:args.query.replace(/\bmuhammad tulus\b/ig,'Tulus')}
+  const data = await request(cmd,args)
+  return ['lyrics','words_saved','words_hear'].includes(cmd) ? data : unify(data)
+}
+async function request(cmd, args) {
   if (iphone) return mobile(cmd, args)
   if (desktop) return tauri('api', { cmd, args })
   const res = await fetch(`/api/${cmd}`, { method: 'POST', body: JSON.stringify(args) }).catch(() => {

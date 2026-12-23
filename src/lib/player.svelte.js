@@ -446,7 +446,7 @@ if (iphone) window.aftertoneState = s => {
   const t = current()
   wear(t)
   player.lyrics = null
-  player.media = {key:t.id, videoId:t.id.slice(3),duration:t.duration,source:'YouTube Music'}
+  player.media = {key:t.id, videoId:s.videoId || (t.id.startsWith('yt:') ? t.id.slice(3) : null),duration:t.duration,source:'YouTube Music'}
   remember(t)
   findLyrics(run,t,player.media)
   prepareNext(run)

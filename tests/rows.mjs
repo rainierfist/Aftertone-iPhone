@@ -69,6 +69,7 @@ try {
    window.webkit={messageHandlers:{aftertone:{postMessage:async raw=>{
      const {cmd,args} = JSON.parse(raw)
      calls.push({cmd,args})
+     if(cmd==='expiry')return Date.now()+3*86400000
      if(cmd==='library')return {rev:1,library:{}}
      if(cmd==='getYtmHome')return {shelves:[{tracks:[{...t,title:'Radio song',video_id:'abcdef98765'}]}]}
      if(cmd==='searchYtMusic')return {playlists:[{playlist_id:'PL1',title:'Popular Indonesia'}],tracks:[t,{...t,title:'Other result',video_id:'abcdef12346'}]}
@@ -98,4 +99,12 @@ try {
  await phone.locator('ol li').first().waitFor()
  assert.deepEqual(errors,[])
  console.log('Playlist search and open passed')
+ await phone.getByRole('button',{name:'Library',exact:true}).click()
+ await phone.locator('summary').filter({hasText:'3d 0h 0m'}).click()
+ await phone.getByText('Run refresh shortcut').click()
+ await phone.waitForFunction(()=>calls.some(c=>c.cmd==='refresh'))
+ await phone.getByText('Open SideStore').click()
+ await phone.waitForFunction(()=>calls.some(c=>c.cmd==='sidestore'))
+ assert.deepEqual(errors,[])
+ console.log('Expiry display and both renewal commands passed')
 } finally { await browser.close(); await server.close() }

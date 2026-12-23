@@ -66,11 +66,12 @@
       const iw = img.naturalWidth, ih = img.naturalHeight
       if (!W || !iw) return
       const { x, y, h } = head ?? { x: 0.5, y: 0.32, h: 0.56 } // most portraits, when nobody was found
-      const s = Math.max(W / iw, H / ih)
+      const mobile = innerWidth <= 760
+      const s = mobile ? Math.max(W / iw, Math.min(H / ih, W * 0.77 / (h * ih))) : Math.max(W / iw, H / ih)
       const wide = iw * s, high = ih * s
-      const left = Math.min(0, Math.max(W - wide, spot.x * W - x * wide))
+      const left = Math.min(0, Math.max(W - wide, (mobile ? 0.5 : spot.x) * W - x * wide))
       const crown = 44 - (y - h / 2) * high // the lowest the photo must start for the hair to clear the window's edge
-      const top = Math.max(crown, Math.min(0, Math.max(H - high, spot.y * H - y * high)))
+      const top = mobile ? Math.max(crown, H * 0.41 - y * high) : Math.max(crown, Math.min(0, Math.max(H - high, spot.y * H - y * high)))
       img.style.cssText = `width: ${wide}px; height: ${high}px; left: ${left}px; top: ${top}px`
       const t = Math.max(0, -top), b = Math.max(0, top + high - H)
       img.style.setProperty('--x', `transparent ${-left}px, rgb(0 0 0 / 0.32) ${W * 0.48 - left}px, #000 ${W * 0.78 - left}px`)
@@ -99,5 +100,17 @@
   p { position: absolute; left: 48%; right: 2%; top: 68%; text-align: center; font: 800 clamp(34px, 4.6vw, 76px) / 0.86 var(--display); letter-spacing: -0.045em; word-spacing: 0.03em; text-transform: uppercase; text-wrap: balance; color: var(--paper); }
   .low { opacity: 0.42; }
   @keyframes unveil { from { opacity: 0; scale: 1.08; filter: blur(16px); } }
-  @media (max-width: 760px) { .back { width: 100%; height: 440px; } i { --x: 96px !important; mask-size: auto, auto 330px; opacity: 0.6; } p { display: none; } }
+  @media (max-width: 760px) {
+    .back { width: 100%; height: min(94svh, 210vw); }
+    i {
+      mask: linear-gradient(transparent 8%, #000 35%, #000 64%, transparent 92%),
+        var(--figure) center 62% / auto 80% no-repeat;
+      mask-composite: intersect;
+      opacity: 0.55;
+    }
+    img { mask: linear-gradient(transparent, #000 24%, #000 52%, transparent 95%); opacity: 0; }
+    .back { mask: linear-gradient(#000 56%, transparent 100%); }
+    img:global([data-set]) { opacity: 0.68; }
+    p { display: none; }
+  }
 </style>

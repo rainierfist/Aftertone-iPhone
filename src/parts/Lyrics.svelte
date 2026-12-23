@@ -93,7 +93,7 @@
     {:else if !player.lyrics}
       <p class="msg dim">Looking for lyrics…</p>
     {:else if !lyrics}
-      <p class="msg dim">No lyrics exist for this one yet. LRCLIB, NetEase, YouTube Music and the video's captions all came back empty.</p>
+      <p class="msg dim">Lyrics are unavailable for this recording right now.</p>
     {:else if lyrics.instrumental}
       <p class="msg dim">Instrumental</p>
     {:else}

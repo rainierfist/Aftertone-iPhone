@@ -25,7 +25,8 @@
       failed = true
       return
     }
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+    const touch = matchMedia("(pointer: coarse)").matches
+    renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.5 : 2))
     renderer.shadowMap.enabled = true
     host.append(renderer.domElement)
 
@@ -38,7 +39,7 @@
     const key = new THREE.DirectionalLight(0xfff6ec, 1.35)
     key.position.set(-2.4, 4, 5)
     key.castShadow = true
-    key.shadow.mapSize.set(1024, 1024)
+    key.shadow.mapSize.setScalar(touch ? 512 : 1024)
     key.shadow.radius = 6
     key.shadow.bias = -0.0006
     Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 14 })
@@ -324,18 +325,21 @@
       return Math.atan2(e.clientY - r.top - ((1 - p.y) / 2) * r.height, e.clientX - r.left - ((p.x + 1) / 2) * r.width)
     }
     function down(e) {
-      const what = hit(e)
+      if (!e.isPrimary || drag) return
+      const what = hit(e) ?? (touch ? body : null)
       if (!what) return
+      vYaw = 0
       e.preventDefault()
       host.setPointerCapture(e.pointerId)
       if (what === tone.drop) { alertUntil = performance.now() + 5000; tone.poke(ray.intersectObject(tone.drop)[0].point) }
       const button = what.userData.button
       if (button) button.held = true
-      drag = { what, button, x: e.clientX, y: e.clientY, far: 0, t: performance.now(), disc: what === face && player.media && home < 0.05, a: angle(e), to: audio.currentTime }
+      drag = { pointer:e.pointerId, last:e.timeStamp, what, button, x: e.clientX, y: e.clientY, far: 0, t: performance.now(), disc: what === face && player.media && home < 0.05, a: angle(e), to: audio.currentTime }
       wake()
     }
     function move(e) {
       if (drag) {
+        if (e.pointerId !== drag.pointer) return
         const [dx, dy] = [e.clientX - drag.x, e.clientY - drag.y]
         drag.far += Math.hypot(dx, dy)
         drag.x = e.clientX
@@ -348,9 +352,12 @@
           drag.to = Math.min(player.duration, Math.max(0, drag.to + (d / (Math.PI * 2)) * 12)) // one turn is 12 seconds
           player.time = drag.to
         } else if (!drag.button) {
-          yaw = Math.min(1.1, Math.max(-1.1, yaw + dx * 0.0075))
-          pitch = Math.min(0.7, Math.max(-0.7, pitch + dy * 0.006))
-          vYaw = dx * 0.0075 * 60
+          const gain = touch ? 0.013 : 0.009
+          yaw = Math.min(1.1, Math.max(-1.1, yaw + dx * gain))
+          pitch = Math.min(0.7, Math.max(-0.7, pitch + dy * gain * 0.8))
+          const velocity = dx * gain * 1000 / Math.max(6, e.timeStamp - drag.last)
+          vYaw += (Math.max(-3, Math.min(3, velocity)) - vYaw) * 0.35
+          drag.last = e.timeStamp
           turnedAt = performance.now()
         }
       } else if (e.pointerType === 'mouse') {
@@ -360,12 +367,13 @@
       wake()
     }
     function up(e) {
-      if (!drag) return
+      if (!drag || drag.pointer !== e.pointerId) return
+      if (e.timeStamp - drag.last > 80) vYaw = 0
       const { what, button, far, t } = drag
       const tap = far < 6 && performance.now() - t < 600
       if (button) {
         button.held = false
-        if (e.type === 'pointerup' && track && hit(e) === what) button.act()
+        if (tap && e.type === 'pointerup' && track && hit(e) === what) button.act()
       } else if (drag.disc && far > 4) seek(drag.to)
       else if (tap && what === jewel && track) flip++
       drag = null
@@ -423,7 +431,7 @@
       }
 
       if (!drag && now - turnedAt > 1400) { yaw = near(yaw, 0, 4, dt); pitch = near(pitch, 0, 4, dt) }
-      else if (!drag) { yaw = Math.min(1.1, Math.max(-1.1, yaw + vYaw * dt)); vYaw *= Math.exp(-3 * dt) }
+      else if (!drag) { yaw = Math.min(1.1, Math.max(-1.1, yaw + vYaw * dt)); vYaw *= Math.exp(-6 * dt) }
       leanX = near(leanX, still || drag ? leanX : wantX, 4.5, dt)
       leanY = near(leanY, still || drag ? leanY : wantY, 4.5, dt)
       world.rotation.set(pitch + leanY * 0.08, yaw + leanX * 0.16, 0)
@@ -510,6 +518,6 @@
 {/if}
 
 <style>
-  .deck { width: 100%; height: 100%; touch-action: pan-y; mask: linear-gradient(90deg, transparent, #000 2% 95%, transparent), linear-gradient(#000 90%, transparent); mask-composite: intersect; }
+  .deck { width: 100%; height: 100%; touch-action: none; mask: linear-gradient(90deg, transparent, #000 2% 95%, transparent), linear-gradient(#000 90%, transparent); mask-composite: intersect; }
   .deck :global(canvas) { display: block; }
 </style>

@@ -7,6 +7,7 @@ final class Music: NSObject {
     private let player = AVPlayer()
     private var queue: [JSON] = []
     private var index = 0, generation = 0, serial = 0
+    private var videoID = ""
     private var mode = "off"
     private var wantsPlay = false
     private var loading = false
@@ -104,6 +105,7 @@ final class Music: NSObject {
         if let failure { NotificationCenter.default.removeObserver(failure) }
         player.pause()
         player.replaceCurrentItem(with:nil)
+        videoID = ""
         loading = true
         wantsPlay = true
         publish()
@@ -114,7 +116,10 @@ final class Music: NSObject {
                 let session = AVAudioSession.sharedInstance()
                 try session.setCategory(.playback,mode:.default)
                 try session.setActive(true)
-                let (url,_) = try await source(video(queue[i]))
+                let resolved = try await video(queue[i])
+                guard token == serial else { return }
+                videoID = resolved
+                let (url,_) = try await source(resolved)
                 guard token == serial else { return }
                 let item = AVPlayerItem(url:url)
                 end = NotificationCenter.default.addObserver(forName:AVPlayerItem.didPlayToEndTimeNotification,object:item,queue:.main) { [weak self] _ in
@@ -157,6 +162,7 @@ final class Music: NSObject {
         var state:JSON = ["time":seconds,"duration":duration,"playing":wantsPlay,"loading":loading,
                          "index":index,"generation":generation,"serial":serial,"id":track["id"] as? String ?? ""]
         state["error"] = error
+        state["videoId"] = videoID
         web?.callAsyncJavaScript("window.aftertoneState?.(state)",arguments:["state":state],in:nil,in:.page,completionHandler:nil)
     }
 }

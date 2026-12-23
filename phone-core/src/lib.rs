@@ -1,0 +1,47 @@
+use serde_json::{json,Value};
+use std::sync::OnceLock;
+type R<T> = Result<T,String>;
+struct Ctx {http:reqwest::Client}
+#[path="../../src-tauri/src/model.rs"] mod model;
+#[path="../../src-tauri/src/deezer.rs"] mod deezer;
+#[path="../../src-tauri/src/ytm.rs"] mod ytm;
+#[path="../../src-tauri/src/links.rs"] mod links;
+#[path="../../src-tauri/src/lyrics.rs"] mod lyrics;
+#[path="../../src-tauri/src/matching.rs"] mod matching;
+fn out<T:serde::Serialize>(v:T)->R<Value>{serde_json::to_value(v).map_err(|e|e.to_string())}
+pub async fn call(a:&Value)->R<Value>{
+    static CTX:OnceLock<Ctx>=OnceLock::new();
+    let ctx=CTX.get_or_init(||Ctx{http:reqwest::Client::builder().user_agent("Aftertone/0.1").timeout(std::time::Duration::from_secs(8)).build().unwrap()});
+    let q=a["query"].as_str().unwrap_or("");
+    let name=a["name"].as_str().unwrap_or("");
+    let id=a["id"].as_u64().unwrap_or(0);
+    let track=||serde_json::from_value::<model::Track>(a["track"].clone()).map_err(|e|e.to_string());
+    match a["cmd"].as_str().unwrap_or("") {
+        "search"=>deezer::search(ctx,q).await,
+        "deezer"=>out(deezer::catalogue(ctx,q).await?),
+        "home"=>deezer::home(ctx,serde_json::from_value(a["seeds"].clone()).unwrap_or_default()).await,
+        "album"=>out(deezer::album(ctx,id).await?),
+        "playlist"=>out(deezer::playlist(ctx,id).await?),
+        "playlists"=>out(deezer::playlists(ctx,q).await?),
+        "artist"=>deezer::artist(ctx,id).await,
+        "portrait"=>deezer::portrait(ctx,a["id"].as_u64(),name).await,
+        "more_photos"=>{
+            let (yt,apple)=futures::join!(ytm::portrait(ctx,name),links::apple_portrait(ctx,name));
+            out([yt,apple].into_iter().flatten().filter(|s|!s.is_empty()).collect::<Vec<_>>())
+        }
+        "open_link"=>out(links::open(ctx,a["url"].as_str().unwrap_or("")).await?),
+        "spotify_art"=>out(links::spotify_art(ctx,a["id"].as_str().unwrap_or("")).await?),
+        "lyrics"=>out(lyrics::find(ctx,&track()?,a["videoId"].as_str().map(String::from),None).await),
+        "match"=>{
+            let t=track()?;
+            let candidates=serde_json::from_value::<Vec<model::Track>>(a["candidates"].clone()).unwrap_or_default();
+            let best=candidates.into_iter().map(|r|(matching::score(&t,&r.title,&r.artist,r.duration),r))
+                .filter(|(s,_)|*s>0.60).max_by(|a,b|a.0.total_cmp(&b.0));
+            Ok(json!(best.map(|(_,r)|r.id)))
+        }
+        _=>Err("Unknown catalogue command".into())
+    }
+}
+pub async fn dispatch(a:&Value)->String{
+    call(a).await.unwrap_or_else(|e|json!({"success":false,"error":e})).to_string()
+}
