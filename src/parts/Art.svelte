@@ -3,7 +3,7 @@
   import { patchTrack } from '../lib/library.svelte.js'
   import { tilt } from '../lib/motion.js'
   import { sized } from '../lib/format.js'
-  import { isBlank, photoOf } from '../lib/pictures.js'
+  import { isBlank, photoOf, picked } from '../lib/pictures.js'
   // `artist` is the name when the picture shows a person.
   // `track` may lack artwork when it came from a Spotify playlist; its cover is fetched once visible.
   let { url = '', track = null, size = 40, round = false, lean = false, artist = '' } = $props()
@@ -11,7 +11,7 @@
   let tries = 0
   let found = $state('')
   let face = $state('') // stands in when the artist's own picture is blank
-  const src = $derived(face || track?.art || url || found)
+  const src = $derived((artist?.toLowerCase() === 'drake' && picked(artist)[0]) || face || track?.art || url || found)
   const px = $derived(typeof size === 'number' && size <= 60 ? 120 : 500)
   $effect(() => {
     const [name, own] = [artist, url]

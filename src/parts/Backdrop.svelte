@@ -21,6 +21,7 @@
   // The picture behind a page: a photo of the artist who fills most of it, or one of the app's
   // own masked figures, printed in the song's colours, when there is nobody to show.
   import { library } from '../lib/library.svelte.js'
+  import { iphone } from '../lib/iphone.js'
   import { claim } from '../lib/color.js'
   import { sized } from '../lib/format.js'
   // `figure` picks the drawing, `tag` is printed across it; `low` keeps the picture quiet behind busy content;
@@ -53,8 +54,10 @@
     found = null
     let live = true
     const [id, name] = [lead.id ?? null, lead.name ?? '']
-    const first = photo ? Promise.resolve(photo) : invoke('portrait', { id, name })
-    first.then((url) => best(url, name)).then((url) => { photos.set(key, url); if (live) found = url }, () => live && (found = ''))
+    const own = photo && !photo.includes('/artist//') ? photo : ''
+    if (iphone && own) return void (found = own)
+    const first = own ? Promise.resolve(own) : invoke('portrait', { id, name })
+    first.then((url) => iphone && url ? url : best(url, name)).then((url) => { if (url) photos.set(key, url); if (live) found = url }, () => live && (found = own))
     return () => (live = false)
   })
 
@@ -85,7 +88,13 @@
 </script>
 
 <div class={['back', { low, libraryArt: figure === 0 && look?.hue === 128 }]} aria-hidden="true">
-  {#if found}{#key found}<img src={sized(found, sharp)} alt="" {@attach place(found)} />{/key}
+  {#if found}{#key found}
+    {#if iphone}
+      <img class="nativePortrait" src={found} alt="" onerror={() => found = ''} />
+    {:else}
+      <img src={sized(found, sharp)} alt="" {@attach place(found)} />
+    {/if}
+  {/key}
   {:else if found === ''}<i style:--figure="url(/figures/{figure}.webp)" style:--x="{[204, 250, 204][figure]}px"></i><i class="two" style:--figure="url(/figures/{figure}b.webp)" style:--x="{[204, 250, 204][figure]}px"></i>{#if tag}<p>{tag}</p>{/if}{/if}
 </div>
 
@@ -107,6 +116,14 @@
   .two { background: var(--ink-2); }
   p { position: absolute; left: 48%; right: 2%; top: 68%; text-align: center; font: 800 clamp(34px, 4.6vw, 76px) / 0.86 var(--display); letter-spacing: -0.045em; word-spacing: 0.03em; text-transform: uppercase; text-wrap: balance; color: var(--paper); }
   .low { opacity: 0.42; }
+  .back:has(.nativePortrait) { width: 100%; height: 94svh; }
+  .back.low:has(.nativePortrait) { opacity: 0.66; }
+  img.nativePortrait {
+    inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 35%;
+    opacity: 0.8; mask: linear-gradient(transparent, #000 19%, #000 48%, transparent 94%);
+    animation: portraitIn 320ms ease-out;
+  }
+  @keyframes portraitIn { from { opacity: 0; } }
   @keyframes unveil { from { opacity: 0; scale: 1.08; filter: blur(16px); } }
   @media (max-width: 760px) {
     .back { width: 100%; height: min(94svh, 210vw); }

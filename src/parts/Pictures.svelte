@@ -25,6 +25,7 @@
 </script>
 
 <div class="pictures">
+  {#if key === 'drake'}<small>Drake Summer Sixteen Tour © The Come Up Show · Wikimedia Commons · CC BY 2.0 · creativecommons.org/licenses/by/2.0/</small>{/if}
   <div>
     <button class={['pill', { on: !library.photos[key] }]} onclick={() => choose('')}>Automatic</button>
     {#await others then list}

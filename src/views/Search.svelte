@@ -54,7 +54,7 @@
 </script>
 
 <div class="page">
-  {#if !q}<Backdrop look={{ hue: 300 }} figure={1} tag="Louder than you." />{:else if result}<Backdrop artist={result.artists?.[0] ? { id: result.artists[0].id, name: result.artists[0].title } : null} tracks={result.tracks.slice(0, 1)} look={{ key: `search ${q}`, art: result.tracks[0]?.art }} low />{/if}
+  {#if !q}<Backdrop look={{ hue: 300 }} figure={1} tag="Louder than you." />{:else if result}<Backdrop photo={result.artists?.[0]?.art || ''} artist={result.artists?.[0] ? { id: result.artists[0].id, name: result.artists[0].title } : null} tracks={result.tracks.slice(0, 1)} look={{ key: `search ${q}`, art: result.tracks[0]?.art }} low />{/if}
   <div class="tabs">
     {#each Object.entries(sources) as [id, name]}
       <button class={['pill', { on: source === id }]} onclick={() => (nav.view = { ...nav.view, q: document.getElementById('search')?.value.trim() || q, source: id })}>{name}</button>

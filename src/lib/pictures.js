@@ -6,6 +6,7 @@ const PICKED = { 'the weeknd': 3, 'frank ocean': 3, 'tyler, the creator': 3, 'ka
 
 export function picked(name = '') {
   const key = name.toLowerCase()
+  if (key === 'drake') return ['/artists/drake.jpg']
   return Array.from({ length: PICKED[key] ?? 0 }, (_, i) => `/artists/${key.replace(/[^a-z]+/g, '-')}-${i}.webp`)
 }
 
