@@ -2,7 +2,7 @@
   import Icon from './Icon.svelte'
   import Case from './Case.svelte'
   import Swap from './Swap.svelte'
-  import { afterglow } from '../lib/afterglow.js'
+  import { afterglow, tabWave } from '../lib/afterglow.js'
   import { glass } from '../lib/glass.js'
   import { player, current, toggle, next, seek } from '../lib/player.svelte.js'
   import { nav, go, showStage } from '../lib/nav.svelte.js'
@@ -37,7 +37,7 @@
   {/if}
   <nav>
     {#each tabs as [view, label, icon]}
-      <button class={{ on: on(view) }} onclick={() => nav.view.name !== view && go(view, view === 'search' ? { q: '', source: 'all' } : {})}><Icon name={icon} size={23} />{label}</button>
+      <button class={{ on: on(view) }} onclick={(e) => { tabWave(e); if (nav.view.name !== view) go(view, view === 'search' ? { q: '', source: 'all' } : {}) }}><Icon name={icon} size={23} />{label}</button>
     {/each}
   </nav>
 </footer>
@@ -58,5 +58,5 @@
   nav button { display: grid; justify-items: center; gap: 2px; min-height: 48px; align-content: center; font-size: 11px; font-weight: 600; color: var(--dim); }
   nav .on { color: var(--text); }
   nav :global(svg) { position: relative; }
-  nav .on::before { content: ''; position: absolute; width: 46px; height: 34px; margin-top: -6px; border-radius: 50%; background: conic-gradient(var(--g1), var(--g2), var(--g3), var(--g1)); filter: blur(11px); opacity: 0.85; animation: pop 0.5s; }
+  nav button { position: relative; border-radius: 24px; margin: 0 5px; transition: color 180ms; }
 </style>

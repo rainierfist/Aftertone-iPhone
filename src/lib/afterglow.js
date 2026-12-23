@@ -1,5 +1,19 @@
 import { calm } from './motion.js'
 
+export function tabWave({ currentTarget: button }) {
+  if (calm.matches) return
+  button.parentElement.querySelector('.tabWave')?.remove()
+  const box = button.getBoundingClientRect()
+  afterglow(button, { clientX: box.left + box.width / 2, clientY: box.bottom + 5 })
+  button.lastElementChild.classList.add('tabWave')
+  const icon = button.querySelector('svg')
+  icon?.getAnimations().filter(a => a.id === 'tab-press').forEach(a => a.cancel())
+  icon?.animate([
+    { transform: 'scale(1)' }, { transform: 'scale(.88)', offset: .18 },
+    { transform: 'translateY(-2px) scale(1.09)', offset: .58 }, { transform: 'none' }
+  ], { id: 'tab-press', duration: 450, easing: 'ease-out' })
+}
+
 // The app's signature. When something completes, a wave of light in the song's colours crosses the
 // surface it happened on, then stays on the rim for a moment. `from` is the event or element it starts at.
 export function afterglow(node, from) {

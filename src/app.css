@@ -102,6 +102,9 @@ ol > li:nth-child(-n + 14), article:nth-child(-n + 8) > .open { animation: rise 
 .after i:first-child { background: radial-gradient(circle at var(--x) var(--y), transparent calc(var(--p) - 46%), var(--g1) calc(var(--p) - 32%), var(--g2) calc(var(--p) - 18%), #fff calc(var(--p) - 9%), var(--g3) calc(var(--p) - 2%), transparent calc(var(--p) + 9%)); filter: blur(9px); opacity: 0.85; }
 .after i:last-child { padding: 2px; background: conic-gradient(from 210deg at var(--x) var(--y), var(--g1), var(--g2), #fff, var(--g3), var(--g1)); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: linger 2.9s ease-out forwards; }
 @keyframes cross { from { --p: 0%; } to { --p: 155%; } }
+.after.tabWave { animation-duration: 660ms; }
+.after.tabWave i:first-child { filter: blur(3px); opacity: .52; }
+.after.tabWave i:last-child { padding: 1px; animation-duration: 850ms; }
 @keyframes linger { 0% { opacity: 0; } 28% { opacity: 1; } 100% { opacity: 0; } }
 /* While something is on its way, the light circles the rim. */
 .pending::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 2px; pointer-events: none; background: conic-gradient(from var(--turn), transparent 55%, var(--g1) 72%, var(--g2) 84%, #fff 92%, transparent 96%); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: circle 1.5s linear infinite; }

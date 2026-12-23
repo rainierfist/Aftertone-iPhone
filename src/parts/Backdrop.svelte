@@ -62,6 +62,33 @@
   })
 
   // The photo always fills the whole side of the window and only slides, as far as the head needs to stay in view.
+  function framePortrait(img) {
+    const url = img.getAttribute('src')
+    const drake = url === '/artists/drake.jpg'
+    let head = drake ? {y: .426, h: .265} : null
+    const position = () => {
+      const box = img.parentElement
+      const deck = box.parentElement.querySelector('.hero > .deck')
+      const safe = parseFloat(getComputedStyle(box.parentElement).paddingTop) - 74
+      const H = box.clientHeight
+      const room = deck ? 145 : 190
+      const center = Math.max(0, safe) + 60 + room / 2
+      const height = head ? Math.min(H, (room - 16) / head.h) : H * .8
+      const offset = center - height * (head?.y ?? .29)
+      img.style.height = height + 'px'
+      img.style.top = offset + 'px'
+      img.style.objectPosition = (head?.x ?? .5) * 100 + '% 50%'
+      img.style.maskImage = 'linear-gradient(transparent, black ' + Math.max(34, 64 - offset) + 'px, black 54%, transparent 98%)'
+    }
+    const resize = new ResizeObserver(position)
+    resize.observe(img.parentElement)
+    position()
+    let active = true
+    if (!drake) findHead(url).then(face => {
+      if (active && face?.h > .08) { head = face; position() }
+    }).catch(() => {})
+    return () => { active = false; resize.disconnect() }
+  }
   const place = (url) => (img) => {
     let gone = false, head
     const set = () => {
@@ -90,7 +117,7 @@
 <div class={['back', { low, libraryArt: figure === 0 && look?.hue === 128 }]} aria-hidden="true">
   {#if found}{#key found}
     {#if iphone}
-      <img class="nativePortrait" src={found} alt="" onerror={() => found = ''} />
+      <img class="nativePortrait" src={found} alt="" {@attach framePortrait} onerror={() => found = ''} />
     {:else}
       <img src={sized(found, sharp)} alt="" {@attach place(found)} />
     {/if}
@@ -123,8 +150,6 @@
     opacity: 0.8; mask: linear-gradient(transparent, #000 19%, #000 48%, transparent 94%);
     animation: portraitIn 320ms ease-out;
   }
-  /* Keep the face in the open space above the artist name. */
-  img.nativePortrait[src="/artists/drake.jpg"] { height: min(57svh, 125vw); }
   @keyframes portraitIn { from { opacity: 0; } }
   @keyframes unveil { from { opacity: 0; scale: 1.08; filter: blur(16px); } }
   @media (max-width: 760px) {
