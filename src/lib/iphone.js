@@ -1,0 +1,68 @@
+const bridge = globalThis.webkit?.messageHandlers?.aftertone
+export const iphone = !!bridge
+export async function native(cmd, args = {}) {
+  try {
+    return await bridge.postMessage(JSON.stringify({cmd,args}))
+  } catch (e) { throw e.message || String(e) }
+}
+function songs(rows = []) {
+  const seen = new Set()
+  return rows.map(t => ({
+    id: 'yt:' + (t.video_id || t.id), title: t.title,
+    artist: t.artists?.map(a => a.name).join(', ') || t.author || '',
+    duration: t.duration_sec || 0, art: t.thumbnail_url || '',
+    album: '', albumId: t.album_id, explicit: t.is_explicit
+  })).filter(t => {
+    const key = (t.title + '|' + t.artist).toLowerCase()
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+const album = a => ({kind:'album',id:a.browse_id,title:a.title,art:a.thumbnail_url,
+  subtitle:a.artists?.map(x=>x.name).join(', ') || String(a.year || '')})
+
+export async function mobile(cmd, args) {
+  switch (cmd) {
+    case 'search':
+    case 'search_source': {
+      const result = await native('searchYtMusic', {query:args.query})
+      const tracks = songs(result.tracks)
+      if (!tracks.length || args.source === 'youtube') {
+        const videos = songs(await native('searchYouTube', {query:args.query}))
+        if (cmd === 'search_source') return videos
+        tracks.push(...videos)
+      }
+      return cmd === 'search' ? {tracks,albums:(result.albums || []).map(album)} : tracks
+    }
+    case 'album': {
+      const a = await native('getYtmAlbum', {id:args.id})
+      if (!a) throw 'Album unavailable'
+      return {...album(a),tracks:songs(a.tracks).map(t=>({...t,album:a.title,art:t.art || a.thumbnail_url}))}
+    }
+    case 'home':
+    case 'radio': {
+      const {shelves} = await native('getYtmHome', {seeds:args.videoId ? [args.videoId] : []})
+      const picked = songs(shelves[0]?.tracks)
+      if (cmd === 'radio') return picked
+      const world = songs(shelves.find(s=>s.id==='top_songs')?.tracks)
+      if (!world.length && !picked.length) throw 'Charts unavailable. Open Library for downloads.'
+      return {world:world.length ? world : picked,picked:world.length ? picked : [],
+        releases:shelves.flatMap(s=>s.albums || []).map(album),indonesia:[],like:[],artists:[],albums:[],playlists:[]}
+    }
+    case 'lyrics': {
+      const lrc = await native('lyrics', {title:args.track.title,artist:args.track.artist})
+      const lines = lrc.split('\n').flatMap(line=>{
+        const m = line.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)/)
+        return m ? [{t:Number(m[1])*60+Number(m[2]),text:m[3]}] : []
+      })
+      return lines.length ? [{lines,source:'LRCLIB',synced:true}] : []
+    }
+    case 'words_ready': return false
+    case 'words_saved': return null
+    case 'portrait': return ''
+    case 'more_photos': return []
+    case 'library': case 'save': case 'local_tracks': return native(cmd,args)
+    default: throw 'This feature is only available on the desktop.'
+  }
+}

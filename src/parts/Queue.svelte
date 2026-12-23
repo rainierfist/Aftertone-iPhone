@@ -1,0 +1,43 @@
+<script>
+  import Icon from './Icon.svelte'
+  import Art from './Art.svelte'
+  import { player, current, start, removeAt } from '../lib/player.svelte.js'
+  import { library, save } from '../lib/library.svelte.js'
+  const upcoming = $derived(player.queue.slice(player.index + 1, player.index + 101))
+</script>
+
+<div class="queue">
+  {#if current()}
+    {#if player.context}<p class="dim from clip">Playing from {player.context}</p>{/if}
+    {#each upcoming as t, i (t.id + i)}
+      <div class="row">
+        <button class="go" onclick={() => start(player.index + 1 + i)}>
+          <Art track={t} />
+          <span><strong class="clip">{t.title}</strong><small class="clip dim">{t.artist}</small></span>
+        </button>
+        <button class="icon" onclick={() => removeAt(player.index + 1 + i)} aria-label="Remove {t.title}"><Icon name="close" size={15} /></button>
+      </div>
+    {:else}
+      <p class="dim">Nothing is lined up after this song.</p>
+    {/each}
+  {:else}
+    <p class="dim">Songs you play next line up here.</p>
+  {/if}
+  <label class="dim"><input type="checkbox" bind:checked={library.autoplay} onchange={save} /> Keep playing similar songs</label>
+</div>
+
+<style>
+  .queue { height: 100%; overflow-y: auto; padding: 8px 12px 24px; }
+  p { padding: 8px; }
+  .row { display: flex; align-items: center; border-radius: 8px; padding: 6px 4px 6px 8px; }
+  .row:hover { background: var(--raise); }
+  .row .icon { opacity: 0; }
+  @media (hover: none) { .row .icon { opacity: 1; } }
+  .row:hover .icon, .row .icon:focus-visible { opacity: 1; }
+  .go { display: flex; gap: 12px; align-items: center; flex: 1; min-width: 0; }
+  .go span { display: grid; min-width: 0; }
+  strong { font-weight: 550; }
+  small { font-size: 13px; }
+  label { display: flex; gap: 8px; align-items: center; padding: 16px 8px; }
+  input { accent-color: var(--accent); }
+</style>

@@ -1,0 +1,461 @@
+import { iphone, native } from './iphone.js'
+import { invoke, desktop, aac, STREAM } from './api.svelte.js'
+import { library, patchTrack, remember, save, toast } from './library.svelte.js'
+import { wear } from './color.js'
+
+export const player = $state({
+  queue: [],
+  index: -1,
+  context: '',
+  playing: false,
+  loading: false,
+  time: 0,
+  duration: 0,
+  shuffle: false,
+  repeat: 'off', // off | all | one
+  media: null, // what the backend found to play
+  peaks: null,
+  lyrics: null, // null while searching, [] when nothing exists
+})
+
+export const current = () => player.queue[player.index]
+export const audio = iphone ? { get currentTime() { return player.time }, addEventListener() {} } : new Audio()
+audio.preload = 'auto'
+
+let run = 0 // goes up with every song change, so late answers for an old song are ignored
+let failures = 0
+let unshuffled = null
+let beat = null
+
+/** How loud the song is right now, 0 to 1. */
+export const energy = () => (player.playing && beat?.[Math.floor(audio.currentTime * 20)]) || 0
+
+// Phones only allow sound that a tap started. Playing a silent moment on the first tap opens the
+// element up for the songs that follow, which take a few seconds to find.
+if (!desktop && !iphone) {
+  const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='
+  const unlock = () => {
+    if (!audio.src) { audio.src = SILENCE; audio.play().catch(() => {}) }
+    removeEventListener('pointerup', unlock, true)
+  }
+  addEventListener('pointerup', unlock, true)
+}
+
+const streamUrl = (key) => STREAM + key
+const ready = new Map() // songs already found, so the next one starts even while a phone is locked
+const named = (t) => `${t.id}|${t.pin ?? ''}`
+
+async function resolve(track, fresh = false, ahead = false) {
+  const found = await invoke('resolve', { track: $state.snapshot(track), fresh, aac, ahead })
+  if (ready.size > 24) ready.delete(ready.keys().next().value)
+  ready.set(named(track), found)
+  return found
+}
+
+// Resting on a song starts preparing it, so the click feels immediate.
+let resting
+export function prepare(track) {
+  if (iphone) return
+  clearTimeout(resting)
+  if (track && !ready.has(named(track))) resting = setTimeout(() => resolve(track, false, true).catch(() => {}), 120)
+}
+
+// Opening a new song takes several seconds, much of it YouTube's own hold on fresh addresses. So the songs
+// most likely to be played next are opened beforehand: a few at a time, and only so many an hour, because
+// YouTube turns away guests who ask for too much.
+const [LANES, HOURLY] = [5, 60] // a page asks for three, which leaves room for the page after it
+let line = []
+let working = 0
+const opened = [] // when each song was opened that was not already saved
+
+export function warm(tracks) {
+  if (iphone) return
+  const fresh = tracks.filter((t) => !t.id.startsWith('file:') && !ready.has(named(t)))
+  const names = new Set(fresh.map(named))
+  line = [...fresh, ...line.filter((t) => !names.has(named(t)))].slice(0, 8)
+  pump()
+}
+
+function pump() {
+  while (opened[0] < performance.now() - 3600e3) opened.shift()
+  while (working < LANES && line.length && opened.length < HOURLY) {
+    const track = line.shift()
+    if (ready.has(named(track))) continue
+    const from = performance.now()
+    working++
+    resolve(track, false, true).catch(() => {}).finally(() => {
+      working--
+      if (performance.now() - from > 1000) opened.push(performance.now())
+      pump()
+    })
+  }
+}
+
+// While nothing else goes on, the listener's own songs are saved whole, one by one, so they start at once
+// even after a restart. Half of the hourly share stays free for browsing.
+const stocked = new Set()
+async function stock() {
+  const idle = !working && !line.length && !player.loading && opened.length < HOURLY / 2
+  const own = idle ? [...library.liked, ...library.history, ...library.playlists.flatMap((p) => p.tracks)].slice(0, 800) : []
+  const track = own.find((t) => !t.id.startsWith('file:') && !stocked.has(named(t)))
+  if (track) {
+    const from = performance.now()
+    stocked.add(named(track))
+    await invoke('store', { track: $state.snapshot(track), aac }).catch(() => {})
+    if (performance.now() - from > 1000) opened.push(performance.now())
+  }
+  setTimeout(stock, track ? 500 : 5000)
+}
+if (desktop) setTimeout(stock, 8000)
+
+export function setVolume(v) {
+  library.volume = Math.min(1, Math.max(0, v))
+  audio.volume = library.volume ** 2 // closer to how loudness is heard
+  save()
+}
+
+export function playList(tracks, index = 0, context = '') {
+  if (!tracks.length) return
+  let queue = $state.snapshot(tracks)
+  unshuffled = null
+  if (player.shuffle) {
+    unshuffled = queue
+    const first = queue[index]
+    queue = [first, ...mix(queue.filter((_, i) => i !== index))]
+    index = 0
+  }
+  player.queue = queue
+  player.context = context
+  start(index)
+}
+
+export function shufflePlay(tracks, context) {
+  player.shuffle = true
+  playList(tracks, Math.floor(Math.random() * tracks.length), context)
+}
+
+function mix(a) {
+  a = [...a]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
+export async function start(index, { fresh = false, at = 0 } = {}) {
+  const id = ++run
+  player.index = index
+  const track = current()
+  Object.assign(player, { loading: true, playing: true, time: at, duration: track.duration, media: null, peaks: null, lyrics: null })
+  beat = null
+  line = [] // the chosen song has the road to itself
+  if (iphone) {
+    wear(track)
+    try {
+      await native('start', { ...queueState(), generation:id })
+    } catch (e) {
+      if (id === run) { player.loading = player.playing = false; toast(String(e)) }
+    }
+    return
+  }
+  audio.pause()
+  wear(track)
+  announce(track)
+  try {
+    const media = (!fresh && ready.get(named(track))) || (await resolve(track, fresh))
+    if (id !== run) return
+    player.media = media
+    adopt(track, media)
+    audio.src = streamUrl(media.key)
+    audio.currentTime = at
+    if (player.playing) await audio.play()
+    if (id !== run) return
+    failures = 0
+    remember(track)
+    findLyrics(id, track, media)
+    drawWave(id, media)
+    prepareNext(id)
+  } catch (e) {
+    if (id !== run || e?.name === 'AbortError') return
+    if (!fresh && e?.name) return start(index, { fresh: true, at }) // the address may have expired
+    player.loading = player.playing = false
+    toast(`${track.title} can't be played. ${typeof e === 'string' ? e : 'The source refused it.'}`)
+    findLyrics(id, track, {})
+    if (++failures < 3 && index + 1 < player.queue.length) setTimeout(() => id === run && next(), 1500)
+  }
+}
+
+// Fill in what the catalogue knows about songs that came from a bare link.
+function adopt(track, media) {
+  const c = media.catalog
+  const fields = {}
+  if (!track.duration) fields.duration = media.duration
+  if (c) for (const k of ['art', 'album', 'albumId', 'artistId', 'isrc']) if (!track[k] && c[k]) fields[k] = c[k]
+  if (fields.albumId && track.album && c.album.toLowerCase() !== track.album.toLowerCase()) delete fields.albumId
+  if (!Object.keys(fields).length) return
+  Object.assign(track, fields)
+  patchTrack(track.id, fields)
+  wear(track)
+  announce(track)
+}
+
+async function findLyrics(id, track, media) {
+  const found = await invoke('lyrics', { track: $state.snapshot(track), videoId: media.videoId ?? null, captions: media.captions ?? null }).catch(() => [])
+  if (id === run && current()?.id === track.id) player.lyrics = found
+}
+
+// Loudness 20 times a second, for things that move with the music.
+function loudness(pcm) {
+  const out = new Float32Array(Math.floor(pcm.length / 400))
+  for (let i = 0; i < out.length; i++) for (let j = 0; j < 400; j += 4) out[i] = Math.max(out[i], Math.abs(pcm[i * 400 + j]))
+  return out
+}
+
+/** Where a song's moments fall in a video: video time = song time * speed + shift. Null when the two
+ *  are different recordings. */
+export async function lineUp(soundKey) {
+  const id = run
+  const pcm = async (key) => (await new OfflineAudioContext(1, 1, 8000).decodeAudioData(await (await fetch(streamUrl(key))).arrayBuffer())).getChannelData(0)
+  while (!player.media && id === run) await new Promise((r) => setTimeout(r, 250))
+  if (id !== run) return null
+  const [song, video] = await Promise.all([pcm(player.media.key), pcm(soundKey)])
+  return bestShift(hits(song), hits(video))
+}
+
+// Where sounds begin, 20 times a second. Hits survive different mastering far better than loudness does.
+function hits(pcm) {
+  const level = new Float32Array(Math.floor(pcm.length / 400))
+  for (let i = 0; i < level.length; i++) {
+    let sum = 0
+    for (let j = 0; j < 400; j++) sum += pcm[i * 400 + j] ** 2
+    level[i] = Math.log(1e-3 + Math.sqrt(sum / 400))
+  }
+  const rise = level.map((v, i) => Math.max(0, v - (level[i - 1] ?? v)))
+  const mean = rise.reduce((a, b) => a + b, 0) / rise.length
+  return rise.map((v) => v - mean)
+}
+
+// Slides the song along the video in 20-second pieces and keeps the position most pieces agree on, so
+// an added intro or another ending does no harm. Film speeds differ by 0.1%, which adds up over a
+// song, so each piece may sit a little off and a line through them gives the video's true speed.
+export function bestShift(song, video) {
+  const [PIECE, FIRST, SLACK] = [400, -40 * 20, 4]
+  const spots = Math.max(0, Math.min(150 * 20, video.length - PIECE) - FIRST)
+  const fits = []
+  for (let from = 0; from + PIECE <= song.length; from += PIECE) {
+    const row = new Float32Array(spots)
+    let ss = 0
+    for (let i = from; i < from + PIECE; i++) ss += song[i] ** 2
+    for (let k = 0; k < spots; k++) {
+      const shift = FIRST + k
+      if (from + shift < 0 || from + shift + PIECE > video.length) continue
+      let [sv, vv] = [0, 0]
+      for (let i = from; i < from + PIECE; i++) { const v = video[i + shift]; sv += song[i] * v; vv += v * v }
+      row[k] = sv / Math.sqrt(ss * vv || 1)
+    }
+    fits.push(row)
+  }
+  const local = (row, k) => {
+    let at = k
+    for (let j = Math.max(0, k - SLACK); j <= Math.min(spots - 1, k + SLACK); j++) if (row[j] > row[at]) at = j
+    return at
+  }
+  let best = { fit: 0, k: 0 }
+  for (let k = 0; k < spots; k++) {
+    const fit = fits.reduce((n, row) => n + row[local(row, k)], 0) / fits.length
+    if (fit > best.fit) best = { fit, k }
+  }
+  if (best.fit < 0.5) return null
+  const points = fits.map((row, p) => { const k = local(row, best.k); return { x: (p + 0.5) * 20, y: (FIRST + k) / 20, w: Math.max(0, row[k]) ** 2 } }).filter((p) => p.w > 0.3)
+  const sum = (f) => points.reduce((n, p) => n + f(p) * p.w, 0)
+  const all = sum(() => 1)
+  const [mx, my] = [sum((p) => p.x) / all, sum((p) => p.y) / all]
+  const spread = sum((p) => (p.x - mx) ** 2)
+  const slope = spread ? sum((p) => (p.x - mx) * (p.y - my)) / spread : 0
+  return { shift: my - slope * mx, speed: 1 + slope }
+}
+
+// The seek bar is the song's real waveform, measured from the audio itself.
+async function drawWave(id, media) {
+  if (media.duration > 900) return
+  try {
+    const data = await (await fetch(streamUrl(media.key))).arrayBuffer()
+    if (id !== run) return
+    const pcm = (await new OfflineAudioContext(1, 1, 8000).decodeAudioData(data)).getChannelData(0)
+    if (id !== run) return
+    const count = 400
+    const size = Math.floor(pcm.length / count)
+    const peaks = Array.from({ length: count }, (_, i) => {
+      let sum = 0
+      for (let j = i * size; j < (i + 1) * size; j++) sum += pcm[j] * pcm[j]
+      return Math.sqrt(sum / size)
+    })
+    const top = Math.max(...peaks) || 1
+    player.peaks = peaks.map((p) => (p / top) ** 1.4)
+    beat = loudness(pcm)
+  } catch {
+    // Without a waveform the seek bar stays a plain line.
+  }
+}
+
+async function prepareNext(id) {
+  if (player.index + 1 >= player.queue.length && player.repeat === 'off' && library.autoplay) await extend(id)
+  if (id !== run) return
+  if (iphone) return syncQueue()
+  const upcoming = player.queue[player.index + 1]
+  if (upcoming) resolve(upcoming).catch(() => {}).then(() => id === run && warm(player.queue.slice(player.index + 2, player.index + 3)))
+}
+
+async function extend(id) {
+  const track = current()
+  let seed = player.media?.videoId
+  if (!seed && track.id.startsWith('yt:')) seed = track.id.slice(3)
+  if (!seed) {
+    const matches = await invoke('search_source', { source: 'ytmusic', query: track.artist + ' ' + track.title }).catch(() => [])
+    seed = matches.find(t => t.id.startsWith('yt:'))?.id.slice(3)
+    if (id !== run) return
+  }
+  let more = seed ? await invoke('radio', { videoId: seed }).catch(() => []) : []
+  if (id !== run || current()?.id !== track.id) return
+  if (!iphone && track.artist && !more.some(t => t.id !== 'yt:' + seed && t.id !== track.id)) {
+    more = await invoke('artist_radio', { seed: { id:track.artistId, name:track.artist } }).catch(() => [])
+    if (id !== run) return
+  }
+  const known = new Set(player.queue.map((t) => `${t.title}|${t.artist}`.toLowerCase()))
+  if (!library.autoplay || player.repeat !== 'off') return
+  const ids = new Set(player.queue.map(t => t.id))
+  ids.add('yt:' + seed)
+  for (const t of more) {
+    const key = (t.title + '|' + t.artist).toLowerCase()
+    if (known.has(key) || ids.has(t.id)) continue
+    known.add(key)
+    ids.add(t.id)
+    player.queue.push(t)
+  }
+}
+
+export function toggle() {
+  if (player.index < 0) return
+  if (iphone) return native('toggle').catch(toast)
+  if (player.loading) player.playing = !player.playing
+  else if (!audio.src) start(player.index)
+  else audio.paused ? audio.play() : audio.pause()
+}
+
+export function next(auto = false) {
+  if (auto && player.repeat === 'one') return start(player.index)
+  if (player.index + 1 < player.queue.length) start(player.index + 1)
+  else if (player.repeat === 'all') start(0)
+  else player.playing = false
+}
+
+export function previous() {
+  if (audio.currentTime > 4 || player.index <= 0) seek(0)
+  else start(player.index - 1)
+}
+
+export function seek(t) {
+  if (!player.media) return
+  if (iphone) return native('seek', {time:t}).catch(toast)
+  audio.currentTime = player.time = Math.min(Math.max(0, t), player.duration || 0)
+}
+
+export function toggleShuffle() {
+  player.shuffle = !player.shuffle
+  const now = current()
+  if (!now) return
+  if (player.shuffle) {
+    unshuffled = $state.snapshot(player.queue)
+    player.queue = [...player.queue.slice(0, player.index + 1), ...mix(player.queue.slice(player.index + 1))]
+  } else if (unshuffled) {
+    player.queue = unshuffled
+    player.index = Math.max(0, unshuffled.findIndex((t) => t.id === now.id))
+    unshuffled = null
+  }
+  syncQueue()
+}
+
+export function cycleRepeat() {
+  player.repeat = { off: 'all', all: 'one', one: 'off' }[player.repeat]
+  syncQueue()
+}
+
+export function playNext(track) {
+  if (player.index < 0) return playList([track])
+  player.queue.splice(player.index + 1, 0, $state.snapshot(track))
+  if (iphone) syncQueue()
+  else resolve(track).catch(() => {})
+  toast(`${track.title} plays next`)
+}
+
+export function enqueue(track) {
+  if (player.index < 0) return playList([track])
+  player.queue.push($state.snapshot(track))
+  syncQueue()
+  toast(`${track.title} added to the queue`)
+}
+
+export function removeAt(i) {
+  if (i === player.index) return
+  player.queue.splice(i, 1)
+  if (i < player.index) player.index--
+  syncQueue()
+}
+
+// Plays a different upload of the current song from the same moment.
+export function useVersion(page) {
+  const track = current()
+  track.pin = page
+  patchTrack(track.id, { pin: page })
+  start(player.index)
+}
+
+audio.addEventListener('timeupdate', () => (player.time = audio.currentTime))
+audio.addEventListener('durationchange', () => Number.isFinite(audio.duration) && (player.duration = audio.duration))
+audio.addEventListener('play', () => (player.playing = true))
+audio.addEventListener('pause', () => !player.loading && !audio.ended && (player.playing = false))
+audio.addEventListener('playing', () => (player.loading = false))
+audio.addEventListener('waiting', () => (player.loading = true))
+audio.addEventListener('ended', () => player.media && next(true))
+audio.addEventListener('error', () => {
+  // A failure mid-song usually means the address expired; ask for a new one and carry on.
+  if (player.media && audio.currentTime > 0) start(player.index, { fresh: true, at: audio.currentTime })
+})
+
+function announce(t) {
+  navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album, artwork: t.art ? [{ src: t.art }] : [] })
+}
+function queueState() {
+  return {queue:player.queue,index:player.index,repeat:player.repeat,generation:run}
+}
+function syncQueue() {
+  if (iphone) return native('queue',queueState()).catch(toast)
+}
+let lastStart = -1
+if (iphone) window.aftertoneState = s => {
+  if (s.generation !== run || player.queue[s.index]?.id !== s.id) return
+  player.index = s.index
+  player.playing = s.playing
+  player.loading = s.loading
+  player.time = s.time
+  player.duration = s.duration || current().duration
+  if (s.error) { toast(s.error); return }
+  if (s.serial === lastStart) return
+  lastStart = s.serial
+  const t = current()
+  wear(t)
+  player.lyrics = null
+  player.media = {key:t.id, videoId:t.id.slice(3),duration:t.duration,source:'YouTube Music'}
+  remember(t)
+  findLyrics(run,t,player.media)
+  prepareNext(run)
+}
+const ms = !iphone && navigator.mediaSession
+if (ms) {
+ms.setActionHandler('play', toggle)
+ms.setActionHandler('pause', toggle)
+ms.setActionHandler('nexttrack', () => next())
+ms.setActionHandler('previoustrack', previous)
+ms.setActionHandler('seekto', (e) => seek(e.seekTime))
+}

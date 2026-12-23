@@ -1,0 +1,103 @@
+<script module>
+  import { invoke } from '../lib/api.svelte.js'
+  import { findHead } from '../lib/faces.js'
+  import { isBlank, photoOf, picked } from '../lib/pictures.js'
+  const sharp = Math.round(1200 * Math.min(2, devicePixelRatio))
+  const photos = new Map() // by artist, so going back shows the photo at once
+
+  // A photo that the head fills, or without a clear head, gives way to one from another service that shows all of it.
+  async function best(url, name) {
+    const fits = async (u) => { const h = (await findHead(u))?.h; return h > 0.08 && h < 0.75 }
+    if (!name) return url
+    const blank = await isBlank(url, sharp)
+    if (!blank && (await fits(url))) return url
+    const others = await invoke('more_photos', { name }).catch(() => [])
+    for (const other of others) if (await fits(other)) return other
+    return blank ? photoOf(name, url) : url
+  }
+</script>
+
+<script>
+  // The picture behind a page: a photo of the artist who fills most of it, or one of the app's
+  // own masked figures, printed in the song's colours, when there is nobody to show.
+  import { library } from '../lib/library.svelte.js'
+  import { claim } from '../lib/color.js'
+  import { sized } from '../lib/format.js'
+  // `figure` picks the drawing, `tag` is printed across it; `low` keeps the picture quiet behind busy content;
+  // `look` is what the page takes its colour from; `spot` is the clear part of the page where the head goes:
+  // its middle, as fractions of the backdrop's width and height.
+  let { photo = '', tracks = [], artist = null, figure = 0, tag = '', low = false, look = null, spot = { x: 0.64, y: 0.46 } } = $props()
+
+  $effect(() => look && claim({ ...look }))
+  const lead = $derived.by(() => {
+    if (artist?.id || artist?.name) return artist
+    const count = new Map()
+    for (const t of tracks) {
+      const name = t.artist.split(/[,&•]| feat\. /)[0].trim()
+      if (!name) continue
+      const a = count.get(name) ?? { id: t.artistId ?? null, name, n: 0 }
+      a.id ??= t.artistId ?? null
+      a.n++
+      count.set(name, a)
+    }
+    return [...count.values()].reduce((a, b) => (b.n > (a?.n ?? 0) ? b : a), null)
+  })
+  const who = $derived(lead && `${lead.id ?? ''}|${lead.name}`)
+  let found = $state(null) // null while looking, '' when there is no photo
+  $effect(() => {
+    const key = who
+    const chosen = library.photos[lead?.name?.toLowerCase()] ?? picked(lead?.name)[0]
+    if (chosen) return void (found = chosen)
+    if (!key) return void (found = photo)
+    if (photos.has(key)) return void (found = photos.get(key))
+    found = null
+    let live = true
+    const [id, name] = [lead.id ?? null, lead.name ?? '']
+    const first = photo ? Promise.resolve(photo) : invoke('portrait', { id, name })
+    first.then((url) => best(url, name)).then((url) => { photos.set(key, url); if (live) found = url }, () => live && (found = ''))
+    return () => (live = false)
+  })
+
+  // The photo always fills the whole side of the window and only slides, as far as the head needs to stay in view.
+  const place = (url) => (img) => {
+    let gone = false, head
+    const set = () => {
+      const W = img.parentElement.clientWidth, H = img.parentElement.clientHeight
+      const iw = img.naturalWidth, ih = img.naturalHeight
+      if (!W || !iw) return
+      const { x, y, h } = head ?? { x: 0.5, y: 0.32, h: 0.56 } // most portraits, when nobody was found
+      const s = Math.max(W / iw, H / ih)
+      const wide = iw * s, high = ih * s
+      const left = Math.min(0, Math.max(W - wide, spot.x * W - x * wide))
+      const crown = 44 - (y - h / 2) * high // the lowest the photo must start for the hair to clear the window's edge
+      const top = Math.max(crown, Math.min(0, Math.max(H - high, spot.y * H - y * high)))
+      img.style.cssText = `width: ${wide}px; height: ${high}px; left: ${left}px; top: ${top}px`
+      const t = Math.max(0, -top), b = Math.max(0, top + high - H)
+      img.style.setProperty('--x', `transparent ${-left}px, #000 ${W * 0.4 - left}px`)
+      img.style.setProperty('--y', `${top > 1 ? 'transparent' : '#000'} ${t}px, #000 ${t + (top > 1 ? 90 : 0)}px, #000 ${high - b - H * 0.4}px, transparent ${high - b}px`)
+      img.dataset.set = ''
+    }
+    const size = new ResizeObserver(set)
+    Promise.all([findHead(url), img.decode().catch(() => {})]).then(([found]) => { if (!gone) { head = found; size.observe(img.parentElement) } })
+    return () => { gone = true; size.disconnect() }
+  }
+</script>
+
+<div class={['back', { low }]} aria-hidden="true">
+  {#if found}{#key found}<img src={sized(found, sharp)} alt="" {@attach place(found)} />{/key}
+  {:else if found === ''}<i style:--figure="url(/figures/{figure}.webp)" style:--x="{[204, 250, 204][figure]}px"></i><i class="two" style:--figure="url(/figures/{figure}b.webp)" style:--x="{[204, 250, 204][figure]}px"></i>{#if tag}<p>{tag}</p>{/if}{/if}
+</div>
+
+<style>
+  .back { position: absolute; z-index: -1; top: 0; right: 0; width: 66%; height: clamp(700px, 92vh, 1100px); overflow: hidden; pointer-events: none; }
+  i, img:global([data-set]) { animation: unveil 1.1s cubic-bezier(0.16, 1, 0.3, 1); }
+  img { position: absolute; max-width: none; opacity: 0; mask: linear-gradient(90deg, var(--x)), linear-gradient(var(--y)); mask-composite: intersect; }
+  img:global([data-set]) { opacity: 1; }
+  /* The figures are printed in two inks, one layer each. */
+  i { position: absolute; inset: 0; background: var(--ink-1); mask: linear-gradient(#000 62%, transparent 92%), var(--figure) calc(100% + var(--x)) 16px / auto 630px no-repeat; mask-composite: intersect; }
+  .two { background: var(--ink-2); }
+  p { position: absolute; left: 48%; right: 2%; top: 68%; text-align: center; font: 800 clamp(34px, 4.6vw, 76px) / 0.86 var(--display); letter-spacing: -0.045em; word-spacing: 0.03em; text-transform: uppercase; text-wrap: balance; color: var(--paper); filter: var(--press); }
+  .low { opacity: 0.42; }
+  @keyframes unveil { from { opacity: 0; scale: 1.08; filter: blur(16px); } }
+  @media (max-width: 760px) { .back { width: 100%; height: 440px; } i { --x: 96px !important; mask-size: auto, auto 330px; opacity: 0.6; } p { display: none; } }
+</style>

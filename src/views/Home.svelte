@@ -1,0 +1,98 @@
+<script module>
+  // The last home screen shows at once, also after a restart, while a new one loads.
+  let cached = JSON.parse(localStorage.getItem('home-v2') ?? 'null')
+  let made = localStorage.getItem('homeFor') ?? '' // whose taste it was made for, and in which hours
+</script>
+
+<script>
+  import { iphone } from '../lib/iphone.js'
+  import { invoke } from '../lib/api.svelte.js'
+  import Icon from '../parts/Icon.svelte'
+  import Poster from '../parts/Poster.svelte'
+  import Swap from '../parts/Swap.svelte'
+  import Shelf from '../parts/Shelf.svelte'
+  import Cards from '../parts/Cards.svelte'
+  import Tracks from '../parts/Tracks.svelte'
+  import Backdrop from '../parts/Backdrop.svelte'
+  import { library, favourites } from '../lib/library.svelte.js'
+  import { player, current, playList, toggle, warm } from '../lib/player.svelte.js'
+  import { afterglow } from '../lib/afterglow.js'
+  import { songLook } from '../lib/color.js'
+  import { nav, showStage } from '../lib/nav.svelte.js'
+  let data = $state(cached)
+  let error = $state('')
+  const recent = $derived(library.history.slice(0, 7))
+  const playing = $derived(current())
+  const lead = $derived(playing ?? recent[0] ?? data?.indonesia[0] ?? data?.world[0])
+  const deck = import('../parts/Deck.svelte') // carries the 3D engine
+  // Before anything plays, the room takes its colour from the song on offer.
+  $effect(() => { if (!playing && lead?.art) { nav.offer = lead; warm([lead]) } })
+  const begin = () => (playing ? toggle() : playList(recent.length ? library.history : data.indonesia.length ? data.indonesia : data.world, 0, recent.length ? 'Recently played' : 'Top songs'))
+
+  const stamp = (seeds) => `${Math.floor(Date.now() / 3 / 3600e3)} ${JSON.stringify(seeds)}`
+  async function load() {
+    error = ''
+    const seeds = favourites()
+    try {
+      data = cached = await invoke('home', { seeds })
+      localStorage.setItem('homeFor', (made = stamp(seeds)))
+      localStorage.setItem('home-v2', JSON.stringify(data))
+    } catch (e) { error = e }
+  }
+  if (made !== stamp(favourites()) || !cached) load()
+</script>
+
+<div class="page">
+  {#if lead}
+    <Backdrop tracks={[lead]} look={songLook(lead)} spot={nav.phone ? { x: 0.84, y: 0.36 } : { x: 0.72, y: 0.27 }} />
+    <section class="hero">
+      <div class="words">
+        <p class="dim">{playing ? (player.playing ? 'Now playing' : 'Paused') : recent.length ? 'Pick up where you left off' : iphone ? 'Top songs' : 'Number one in Indonesia'}</p>
+        <Poster text={lead.title} tall={nav.phone ? 84 : 132} />
+        <p class="who"><Swap text={lead.artist} /></p>
+        <div class="acts">
+          <button class="go" onclick={(e) => { afterglow(e.currentTarget, e); begin() }}><Icon name={player.playing ? 'pause' : 'play'} size={22} />{player.playing ? 'Pause' : 'Play'}</button>
+          {#if playing}<button class="pill" onclick={() => showStage(true)}>{iphone ? 'Now playing' : 'Lyrics and video'}</button>{/if}
+        </div>
+      </div>
+      <div class="deck">{#if !nav.stage}{#await deck then { default: Deck }}<Deck idle={lead} onplay={begin} />{/await}{/if}</div>
+    </section>
+  {/if}
+  {#if data}
+    {#if data.releases.length > 1}<Shelf title="Fresh in the shop" items={data.releases} />{/if}
+    {#if data.picked.length}<section class="top"><h2>Picked for you</h2><Tracks tracks={data.picked.slice(0, 10)} context="Picked for you" /></section>{/if}
+    {#if recent.length > 1}<section class="top"><h2>Back in rotation</h2><Tracks tracks={recent.slice(0, 5)} context="Recently played" /></section>{/if}
+    <Cards title="You might like" items={data.like} />
+    {#if data.indonesia.length}<section class="top"><h2>Hits in Indonesia</h2><Tracks tracks={data.indonesia.slice(0, 10)} context="Hits in Indonesia" /></section>{/if}
+    <Cards title="Big in Indonesia" items={data.artists} />
+    <Cards title="Popular albums" items={data.albums} tall />
+    <Cards title="Charts" items={data.playlists} tall />
+    {#if data.world.length}<section class="top"><h2>Hits worldwide</h2><Tracks tracks={data.world} context="Hits worldwide" /></section>{/if}
+  {:else if error}
+    <div class="note">The charts could not be loaded. {error}<br /><button class="pill" onclick={load}>Try again</button></div>
+  {:else}
+    <p class="note">Loading the charts…</p>
+  {/if}
+</div>
+
+<style>
+  .hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: center; height: clamp(400px, calc(100vh - 250px), 680px); margin-right: calc(var(--r) * -1); }
+  .words { position: relative; z-index: 1; min-width: 0; }
+  .words :global(h1) { margin: 14px 0 18px; }
+  .who { font-size: 20px; font-weight: 600; }
+  .acts { display: flex; align-items: center; gap: 12px; margin-top: 26px; flex-wrap: wrap; }
+  .go { position: relative; display: inline-flex; align-items: center; gap: 10px; height: 54px; padding: 0 28px 0 22px; border-radius: 27px; background: var(--accent); color: var(--on-accent); font-weight: 750; font-size: 17px; transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.6); }
+  .go:hover { transform: scale(1.04); }
+  .go:active { transform: scale(0.95); }
+  .acts .pill { height: 44px; padding: 0 18px; }
+  .deck { height: calc(100% - 70px); margin-top: 70px; min-width: 0; } /* leaves the head in the photo in view */
+  .top { margin-top: 52px; }
+  .top h2 { margin-bottom: 12px; }
+  @media (max-width: 1080px) { .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  @media (max-width: 760px) {
+    .hero { display: flex; flex-direction: column-reverse; align-items: stretch; height: auto; margin: 0; }
+    .deck { height: min(104vw, 52vh); margin: 0 -16px; }
+    .words :global(h1) { margin: 8px 0 12px; }
+    .acts { margin-top: 18px; }
+  }
+</style>

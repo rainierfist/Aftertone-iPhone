@@ -1,0 +1,145 @@
+<script>
+  import { getCurrentWindow } from '@tauri-apps/api/window'
+  import Aura from './parts/Aura.svelte'
+  import Top from './parts/Top.svelte'
+  import Sidebar from './parts/Sidebar.svelte'
+  import Dock from './parts/Dock.svelte'
+  import Lyrics from './parts/Lyrics.svelte'
+  import Queue from './parts/Queue.svelte'
+  import Stage from './parts/Stage.svelte'
+  import Menu from './parts/Menu.svelte'
+  import Versions from './parts/Versions.svelte'
+  import PhoneBar from './parts/PhoneBar.svelte'
+  import Library from './views/Library.svelte'
+  import Phone from './views/Phone.svelte'
+  import Home from './views/Home.svelte'
+  import Search from './views/Search.svelte'
+  import Collection from './views/Collection.svelte'
+  import Artist from './views/Artist.svelte'
+  import { nav, showStage } from './lib/nav.svelte.js'
+  import { glass } from './lib/glass.js'
+  import { desktop, invoke } from './lib/api.svelte.js'
+  import { library, load, toast, toasts } from './lib/library.svelte.js'
+  import { player, audio, toggle, next, previous, seek, setVolume, current } from './lib/player.svelte.js'
+  let main = $state()
+  let ready = $state(false)
+  let peek = $state(false) // the menu was pulled in over the full player
+  let from = 0
+  const pull = (e) => { if (e.buttons && e.clientX - from > 24) peek = true }
+  $effect(() => { if (!nav.stage) peek = false })
+
+  load().catch((e) => toast(`Your library could not be read: ${e}`)).finally(() => {
+    audio.volume = library.volume ** 2
+    ready = true
+    if (desktop && library.phone) invoke('phone_start').catch((e) => toast(`Your iPhone can't connect right now. ${e}`))
+  })
+
+  $effect(() => {
+    nav.view.name, nav.view.id, nav.view.url
+    main?.scrollTo(0, 0)
+  })
+  // The audio element reports time four times a second; lyrics need finer steps.
+  $effect(() => {
+    if (!player.playing) return
+    const t = setInterval(() => !player.loading && (player.time = audio.currentTime), 80)
+    return () => clearInterval(t)
+  })
+
+  function keys(e) {
+    if (e.ctrlKey && e.key === 'k') { e.preventDefault(); nav.stage = false; return document.getElementById('search').select() }
+    if (e.target.matches('input:not([type=range]):not([type=checkbox])')) return
+    const act = {
+      ' ': () => !e.target.closest('button') && (e.preventDefault(), toggle()),
+      ArrowRight: () => (e.ctrlKey ? next() : seek(player.time + 5)),
+      ArrowLeft: () => (e.ctrlKey ? previous() : seek(player.time - 5)),
+      m: () => setVolume(library.volume ? 0 : 0.8),
+      l: () => current() && showStage(!nav.stage),
+      f: async () => { if (!desktop) return; const w = getCurrentWindow(); w.setFullscreen(!(await w.isFullscreen())) },
+      Escape: () => !nav.menu && nav.stage && showStage(false),
+    }[e.key]
+    if (act && !(e.target.type === 'range' && e.key.startsWith('Arrow'))) act()
+  }
+</script>
+
+<svelte:window onkeydown={keys} onpointerdown={(e) => peek && !e.target.closest('.edge') && (peek = false)} />
+
+<!-- Ink on cheap paper: edges soften a little, and the print is worn in places. -->
+<svg class="press" aria-hidden="true">
+  {#each [['ink', 0.3, 0, 1, 5.7], ['ink-mid', 0.5, 0.3, 1.8, 5.4], ['ink-large', 0.9, 0.7, 3.4, 5.05]] as [id, spread, creep, haze, wear]}
+    <filter {id} x="-4%" y="-14%" width="108%" height="128%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="2" seed="4" result="grain" />
+      <feGaussianBlur in="SourceGraphic" stdDeviation={spread} />
+      <feComponentTransfer result="wet"><feFuncA type="linear" slope="6" intercept="-2.3" /></feComponentTransfer>
+      <feDisplacementMap in="wet" in2="grain" scale={creep} xChannelSelector="R" yChannelSelector="G" result="crept" />
+      <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 -6 0 {wear}" result="wear" />
+      <feComposite in="crept" in2="wear" operator="in" result="print" />
+      <feGaussianBlur in="wet" stdDeviation={haze} result="blur" />
+      <feComponentTransfer in="blur" result="haze"><feFuncA type="linear" slope="0.34" /></feComponentTransfer>
+      <feMerge><feMergeNode in="haze" /><feMergeNode in="print" /></feMerge>
+    </filter>
+  {/each}
+</svg>
+<Aura />
+<div class={['app', { full: nav.stage, side: nav.side && !nav.phone, phone: nav.phone }]}>
+  {#if nav.phone && nav.stage}{:else if !nav.phone || nav.view.name !== 'library'}<Top />{:else}<i class="notch"></i>{/if}
+  {#if desktop}<div class="grip" data-tauri-drag-region></div>{/if}
+  <!-- Over the full player the menu waits behind the left edge: a mouse finds it there, a finger pulls it in. -->
+  {#if !nav.phone || nav.stage}<div class={['edge', { tucked: nav.stage, open: peek }]} role="presentation" onpointerdown={(e) => (from = e.clientX)} onpointermove={pull}><Sidebar /></div>{/if}
+  <main bind:this={main}>
+    {#if ready}
+      {#if nav.view.name === 'home'}<Home />
+      {:else if nav.view.name === 'search'}<Search q={nav.view.q} source={nav.view.source} />
+      {:else if nav.view.name === 'artist'}<Artist id={nav.view.id} seed={nav.view.seed} />
+      {:else if nav.view.name === 'library'}<Library />
+      {:else if nav.view.name === 'phone'}<Phone />
+      {:else}<Collection view={nav.view} />{/if}
+    {/if}
+  </main>
+  {#if nav.side && !nav.phone && !nav.stage}
+    <aside {@attach glass}>
+      <div class="tabs">
+        <button class={{ on: nav.side === 'lyrics' }} onclick={() => (nav.side = 'lyrics')}>Lyrics</button>
+        <button class={{ on: nav.side === 'queue' }} onclick={() => (nav.side = 'queue')}>Up next</button>
+      </div>
+      <div class="body">{#if nav.side === 'lyrics'}<Lyrics />{:else}<Queue />{/if}</div>
+    </aside>
+  {/if}
+  {#if nav.stage}<Stage />{/if}
+  {#if nav.phone}{#if !nav.stage}<PhoneBar />{/if}{:else}<Dock />{/if}
+</div>
+{#if nav.menu}<Menu />{/if}
+{#if nav.versions}<Versions close={() => (nav.versions = false)} />{/if}
+<div class="toasts" role="status">{#each toasts as t (t.id)}<p>{t.text}</p>{/each}</div>
+
+<style>
+  .app { --l: 128px; --r: 44px; height: 100%; }
+  main { position: absolute; inset: 0; overflow: hidden auto; mask: linear-gradient(transparent 34px, #000 86px); }
+  .side main { right: 372px; }
+  .full main { visibility: hidden; }
+  .grip { position: absolute; z-index: 11; inset: 0 0 auto; height: 66px; }
+  .full .grip { display: none; }
+  .edge { display: contents; }
+  .tucked { display: block; position: absolute; z-index: 18; inset: 0 auto 0 0; width: 20px; touch-action: none; }
+  .tucked::before { content: ''; position: absolute; left: 5px; top: calc(50% - 25px); translate: 0 -50%; width: 4px; height: 56px; border-radius: 4px; background: var(--text); opacity: 0.28; transition: opacity 0.2s; }
+  .tucked > :global(nav) { transform: translateX(-120px); visibility: hidden; transition: transform 0.38s cubic-bezier(0.2, 0.9, 0.25, 1), visibility 0.38s; }
+  .open, .tucked:focus-within { width: 112px; }
+  .open::before, .tucked:focus-within::before { opacity: 0; }
+  .open > :global(nav), .tucked:focus-within > :global(nav) { transform: none; visibility: visible; }
+  @media (hover: hover) {
+    .tucked:hover { width: 112px; }
+    .tucked:hover::before { opacity: 0; }
+    .tucked:hover > :global(nav) { transform: none; visibility: visible; }
+  }
+  aside { position: absolute; z-index: 15; top: 78px; right: 16px; bottom: 122px; width: 356px; display: flex; flex-direction: column; border-radius: 28px; }
+  .tabs { display: flex; gap: 18px; padding: 20px 24px 8px; }
+  .tabs button { min-height: 32px; font-weight: 700; color: var(--dim); }
+  .tabs .on { color: var(--text); }
+  .body { flex: 1; min-height: 0; padding-bottom: 8px; }
+  .phone { --l: 16px; --r: 16px; }
+  .phone .tucked { z-index: 31; }
+  .phone main { mask: linear-gradient(transparent, #000 calc(env(safe-area-inset-top) + 64px)); }
+  .notch { display: none; }
+  .press { position: absolute; width: 0; height: 0; }
+  .toasts { position: fixed; z-index: 60; left: 50%; bottom: 150px; transform: translateX(-50%); display: grid; gap: 8px; justify-items: center; pointer-events: none; }
+  .toasts p { padding: 10px 18px; border-radius: 14px; background: var(--text); color: var(--bg); font-weight: 600; width: max-content; max-width: min(60ch, calc(100vw - 32px)); }
+</style>

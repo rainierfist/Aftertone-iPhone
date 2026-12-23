@@ -1,0 +1,93 @@
+import {createRequire} from 'node:module'
+import {preview} from 'vite'
+import assert from 'node:assert/strict'
+const {chromium} = createRequire(import.meta.url)(process.argv[2] || 'playwright-core')
+const server = await preview({preview:{host:'127.0.0.1',port:43127,strictPort:true}})
+const browser = await chromium.launch({channel:'msedge',headless:true})
+try {
+ const page = await browser.newPage({viewport:{width:2512,height:1344}})
+ const errors=[]
+ page.on('pageerror',e=>errors.push(e.stack))
+ const albums = Array.from({length:18},(_,i)=>({id:String(i),title:'Title '+i,kind:'album',art:'/icon.png',subtitle:'Artist'}))
+ const home = {world:[],picked:[],indonesia:[],releases:[],albums,playlists:[],artists:[],like:[]}
+ let opens = 0
+ await page.route('**/api/*',r=>{
+   const cmd = r.request().url().split('/').pop()
+   if(cmd==='album') opens++
+   return r.fulfill({json:cmd==='library'?{rev:1,library:{}}:cmd==='home'?home:cmd==='album'?{...albums[0],tracks:[]}:[]})
+ })
+ await page.goto('http://127.0.0.1:43127/')
+ const first = page.locator('article.melt').first()
+ await first.hover({timeout:8000})
+ await page.waitForTimeout(550)
+ const bounds = await first.evaluate(el=>{
+   const r=el.getBoundingClientRect(), p=el.parentElement.getBoundingClientRect()
+   return {above:r.top-p.top,left:r.left-p.left,width:r.width,below:p.bottom-r.bottom,radius:getComputedStyle(el).borderRadius}
+ })
+ console.log(bounds)
+ assert(bounds.above>10 && bounds.below>0 && bounds.left>0 && Math.abs(bounds.width-214)<1 && bounds.radius==='26px')
+ const row = first.locator('..')
+ // On a uniform backdrop the last few pixels must match the shadow-free row.
+ for (const width of [390,2512]) {
+   await page.setViewportSize({width,height:1000})
+   const style = await page.addStyleTag({content:'article.melt { animation:none!important } div.tall { background:#7abda0!important }'})
+   await row.scrollIntoViewIfNeeded()
+   const b = await row.boundingBox()
+   const clip = {x:Math.floor(b.x+50),y:Math.floor(b.y+b.height-6),width:260,height:5}
+   const snap = () => page.screenshot({clip,animations:'disabled'})
+   const actual = await snap()
+   const clear = await page.addStyleTag({content:'article.melt { box-shadow:none!important }'})
+   assert(actual.equals(await snap()),'Shadow reaches row boundary at '+width)
+   await clear.evaluate(e=>e.remove())
+   await style.evaluate(e=>e.remove())
+   console.log('Clean row edge at',width)
+ }
+ await page.setViewportSize({width:2512,height:1344})
+ const left = ()=>row.evaluate(el=>el.scrollLeft)
+ const box = await row.boundingBox()
+ async function drag(x,to) {
+   await page.mouse.move(x,box.y+120)
+   await page.mouse.down()
+   await page.mouse.move(to,box.y+120,{steps:10})
+   await page.mouse.up()
+ }
+ await drag(930,300)
+ assert(await left()>500)
+ await drag(320,1070)
+ assert.equal(await left(),0)
+ assert.equal(opens,0)
+ await first.locator('.open').click()
+ await page.waitForTimeout(550)
+ assert.equal(opens,1)
+ assert.deepEqual(errors,[])
+ console.log('Row hover, both drag directions and click passed')
+ const phone=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+ phone.on('pageerror',e=>errors.push(e.stack))
+ await phone.addInitScript(()=>{
+   const t = {title:'Example',artists:[{name:'Singer'}],video_id:'abcdef12345',duration_sec:195}
+   window.calls=[]
+   window.webkit={messageHandlers:{aftertone:{postMessage:async raw=>{
+     const {cmd,args} = JSON.parse(raw)
+     calls.push({cmd,args})
+     if(cmd==='library')return {rev:1,library:{}}
+     if(cmd==='getYtmHome')return {shelves:[{tracks:[{...t,title:'Radio song',video_id:'abcdef98765'}]}]}
+     if(cmd==='searchYtMusic')return {tracks:[t,{...t,title:'Other result',video_id:'abcdef12346'}]}
+     if(cmd==='start')window.aftertoneState({id:args.queue[0].id,index:0,generation:args.generation,serial:1,playing:true,time:0,duration:195})
+     if(cmd==='lyrics')return ''
+     if(cmd==='save')return {rev:2}
+     return []
+   }}}}
+ })
+ phone.setDefaultTimeout(5000)
+ await phone.goto('http://127.0.0.1:43127/')
+ await phone.locator('#search').fill('Example')
+ await phone.getByRole('button',{name:'Play Example by Singer'}).click()
+ await phone.waitForFunction(()=>calls.some(c=>c.cmd==='queue'))
+ const q = await phone.evaluate(()=>calls.find(c=>c.cmd==='queue').args.queue.map(t=>t.title))
+ assert.deepEqual(q,['Example','Radio song'])
+ await phone.getByRole('button',{name:'More for Example'}).click()
+ await phone.getByRole('menuitem',{name:'Save offline'}).click()
+ await phone.waitForFunction(()=>calls.some(c=>c.cmd==='download'))
+ assert.deepEqual(errors,[])
+ console.log('Phone search, radio and download action passed')
+} finally { await browser.close(); await server.close() }

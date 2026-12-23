@@ -1,0 +1,175 @@
+import { invoke, desktop } from './api.svelte.js'
+import { playlistsIn } from './csv.js'
+
+// Everything the listener owns. Saved as one JSON file by the backend.
+export const library = $state({
+  liked: [],
+  playlists: [], // { id, title, tracks }, and for imported ones { from, kind, art, subtitle, detail, count }
+  history: [], // most recent first
+  folders: [],
+  volume: 0.8,
+  phone: false, // whether this PC serves the phone version
+  autoplay: true,
+  offsets: {}, // lyric timing nudges in seconds, by track id
+  lyricSource: {}, // chosen lyric source index, by track id
+  photos: {}, // chosen artist pictures, by name in lower case
+  searched: [], // artists looked for, { id, name }, most recent first
+})
+
+export const local = $state({ tracks: [], scanning: false })
+
+let rev = 0
+let saved = {} // each part as last known by the backend, to send only what changed
+let timer
+let waiting = false // a save failed and is being retried
+
+export function save() {
+  clearTimeout(timer)
+  timer = setTimeout(push, 300)
+}
+
+async function push() {
+  timer = null
+  const changes = {}
+  for (const [k, v] of Object.entries($state.snapshot(library))) {
+    const text = JSON.stringify(v)
+    if (text !== saved[k]) [changes[k], saved[k]] = [v, text]
+  }
+  if (!Object.keys(changes).length) return
+  try {
+    const now = (await invoke('save', { changes })).rev
+    waiting = false
+    if (now === rev + 1) rev = now // otherwise the other device changed something too; the next pull gets it
+  } catch (e) {
+    for (const k in changes) delete saved[k]
+    if (!waiting) toast(`That change is not saved yet; trying again. ${e}`)
+    waiting = true
+    timer ??= setTimeout(push, 4000)
+  }
+}
+
+async function pull() {
+  if (timer) return
+  const got = await invoke('library', { since: rev })
+  if (!got.library || timer) return
+  rev = got.rev
+  for (const [k, v] of Object.entries(got.library)) {
+    if (k in library && JSON.stringify(v) !== saved[k]) library[k] = v
+    saved[k] = JSON.stringify(v)
+  }
+}
+
+export async function load() {
+  await pull()
+  setInterval(() => document.hidden || pull().catch(() => {}), 4000)
+  document.addEventListener('visibilitychange', () => document.hidden || pull().catch(() => {}))
+  if (!desktop) local.tracks = await invoke('local_tracks')
+  else if (library.folders.length) scan()
+}
+
+export async function scan() {
+  local.scanning = true
+  try {
+    local.tracks = await invoke('scan_local', { folders: $state.snapshot(library.folders) })
+  } finally {
+    local.scanning = false
+  }
+}
+
+export function searched(artist) {
+  library.searched = [artist, ...library.searched.filter((a) => a.name !== artist.name)].slice(0, 20)
+  save()
+}
+
+/** The artists closest to the listener: recent plays and searches count most, then likes and playlists. */
+export function favourites() {
+  const score = new Map()
+  const add = (name, id, n) => {
+    name = name.split(/[,&•]| feat\. /)[0].trim()
+    if (!name) return
+    const a = score.get(name.toLowerCase()) ?? { id: null, name, n: 0 }
+    a.id ??= id ?? null
+    a.n += n
+    score.set(name.toLowerCase(), a)
+  }
+  library.history.slice(0, 60).forEach((t, i) => add(t.artist, t.artistId, 1 / (1 + i * 0.1)))
+  library.searched.forEach((a, i) => add(a.name, a.id, 1 / (1 + i * 0.3)))
+  library.liked.slice(0, 100).forEach((t) => add(t.artist, t.artistId, 0.3))
+  library.playlists.forEach((p) => p.tracks.slice(0, 100).forEach((t) => add(t.artist, t.artistId, 0.05)))
+  return [...score.values()].sort((a, b) => b.n - a.n).slice(0, 3).map(({ id, name }) => ({ id, name }))
+}
+
+const plain = (t) => $state.snapshot(t)
+
+export const isLiked = (t) => library.liked.some((x) => x.id === t.id)
+
+export function toggleLike(t) {
+  library.liked = isLiked(t) ? library.liked.filter((x) => x.id !== t.id) : [plain(t), ...library.liked]
+  save()
+}
+
+export function remember(t) {
+  library.history = [plain(t), ...library.history.filter((x) => x.id !== t.id && (x.title !== t.title || x.artist !== t.artist))].slice(0, 200)
+  save()
+}
+
+export function createPlaylist(title, tracks = [], info = {}) {
+  const p = { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`, title, tracks: plain(tracks), ...info }
+  library.playlists.unshift(p)
+  save()
+  return p
+}
+
+const songs = (n) => `${n} ${n === 1 ? 'song' : 'songs'}`
+
+/** Saves what a link led to, with everything its service says about it. A link saved before leads to that same playlist. */
+export function keepList({ kind, title, subtitle, detail, art, count, tracks }, url) {
+  const from = url.trim().replace(/^https?:\/\//, '').replace(/([?&])(si|feature|pi|utm_\w+)=[^&]*/g, '$1').replace(/[?&]+$/, '')
+  const had = library.playlists.find((p) => p.from === from)
+  if (had) return { list: had, note: 'Already in your library' }
+  const list = createPlaylist(title, tracks, { from, kind, subtitle, detail, art, count })
+  return { list, note: count > tracks.length ? `The first ${tracks.length} of ${count} songs. Import a CSV file for the rest.` : songs(tracks.length) }
+}
+
+export async function importLink(url) {
+  const got = await invoke('open_link', { url })
+  if (got.kind === 'Song') throw new Error('That link is a single song, not a playlist')
+  return keepList(got, url)
+}
+
+/** A file completes the playlist of the same name, so one imported by link keeps its cover and details. */
+export async function importFile(file) {
+  const same = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+  const made = playlistsIn(await file.text(), file.name).map(({ title, tracks }) => {
+    const had = library.playlists.find((p) => same(p.title) && same(p.title) === same(title))
+    if (!had) return { list: createPlaylist(title, tracks), note: songs(tracks.length) }
+    const known = new Set(had.tracks.map((t) => t.id))
+    const more = tracks.filter((t) => !known.has(t.id))
+    had.tracks.push(...more)
+    save()
+    return { list: had, note: `${songs(more.length)} added, ${had.tracks.length} in all` }
+  })
+  return made.length === 1 ? made[0] : { list: made[0].list, note: `${made.length} playlists imported` }
+}
+
+export function addTo(playlist, track) {
+  if (playlist.tracks.some((t) => t.id === track.id)) return toast(`Already in ${playlist.title}`)
+  playlist.tracks.push(plain(track))
+  save()
+  toast(`Added to ${playlist.title}`)
+}
+
+// Keeps saved copies of a song current once its artwork or chosen version is known.
+export function patchTrack(id, fields) {
+  const lists = [library.liked, library.history, ...library.playlists.map((p) => p.tracks)]
+  let hit = false
+  for (const t of lists.flat()) if (t.id === id) hit = !!Object.assign(t, fields)
+  if (hit) save()
+}
+
+export const toasts = $state([])
+export function toast(text) {
+  const item = { id: Math.random(), text }
+  toasts.push(item)
+  setTimeout(() => toasts.splice(toasts.findIndex((t) => t.id === item.id), 1), 4500)
+}
