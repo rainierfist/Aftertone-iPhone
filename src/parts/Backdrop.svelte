@@ -95,7 +95,15 @@
   img { position: absolute; max-width: none; opacity: 0; mask: linear-gradient(90deg, var(--x)), linear-gradient(var(--y)); mask-composite: intersect; }
   img:global([data-set]) { opacity: 1; }
   /* The figures are printed in two inks, one layer each. */
-  i { position: absolute; inset: 0; background: var(--ink-1); mask: linear-gradient(#000 62%, transparent 92%), var(--figure) calc(100% + var(--x)) 16px / auto 630px no-repeat; mask-composite: intersect; }
+  /* Match the ink layers to the source canvas so the fade finishes inside every edge. */
+  i {
+    position: absolute; top: 16px; right: calc(0px - var(--x)); height: 630px; aspect-ratio: 4 / 3;
+    background: var(--ink-1);
+    mask: linear-gradient(transparent, #000 12%, #000 55%, rgb(0 0 0 / 0.4) 78%, transparent 98%),
+      linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent),
+      var(--figure) center / 100% 100% no-repeat;
+    mask-composite: intersect;
+  }
   .two { background: var(--ink-2); }
   p { position: absolute; left: 48%; right: 2%; top: 68%; text-align: center; font: 800 clamp(34px, 4.6vw, 76px) / 0.86 var(--display); letter-spacing: -0.045em; word-spacing: 0.03em; text-transform: uppercase; text-wrap: balance; color: var(--paper); }
   .low { opacity: 0.42; }
@@ -103,12 +111,10 @@
   @media (max-width: 760px) {
     .back { width: 100%; height: min(94svh, 210vw); }
     i {
-      mask: linear-gradient(transparent 8%, #000 35%, #000 64%, transparent 92%),
-        var(--figure) center 62% / auto 80% no-repeat;
-      mask-composite: intersect;
+      top: 12.4%; height: 80%; right: auto; left: 50%; translate: -50% 0;
       opacity: 0.55;
     }
-    .libraryArt i { mask-position: center, 53% 19%; mask-size: auto, auto 65%; }
+    .libraryArt i { top: 6.65%; height: 65%; left: 53%; translate: -53% 0; }
     img { mask: linear-gradient(transparent, #000 24%, #000 52%, transparent 95%); opacity: 0; }
     .back { mask: linear-gradient(#000 56%, transparent 100%); }
     img:global([data-set]) { opacity: 0.68; }

@@ -83,6 +83,10 @@ try {
  })
  phone.setDefaultTimeout(5000)
  await phone.goto('http://127.0.0.1:43127/')
+ if (process.env.AFTERTONE_PREVIEW) {
+   await phone.waitForTimeout(1400)
+   await phone.screenshot({path:'phone-home.png'})
+ }
  await phone.getByRole('button',{name:'Search',exact:true}).click()
  await phone.waitForTimeout(1200)
  if (process.env.AFTERTONE_PREVIEW) await phone.screenshot({path:'phone-search.png'})
