@@ -115,8 +115,14 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
     }
     func call(_ cmd:String,_ a:JSON) async throws -> Any {
         switch cmd {
-        case "searchYtMusic","searchYouTube","getYtmHome","getYtmAlbum":
+        case "searchYtMusic","searchYouTube","getYtmHome","getYtmAlbum","getYtmPlaylist":
             return try await engine(cmd,a).value
+        case "spotify_search":
+            guard let query = a["query"] as? String,
+                  let encoded = query.addingPercentEncoding(withAllowedCharacters:.alphanumerics),
+                  let url = URL(string:"https://open.spotify.com/search/" + encoded + "/playlists"),
+                  await UIApplication.shared.open(url) else { throw Problem.message("Could not open Spotify") }
+            return true
         case "library":
             if a["since"] as? Int == revision { return ["rev":revision] }
             return ["rev":revision,"library":library] as JSON

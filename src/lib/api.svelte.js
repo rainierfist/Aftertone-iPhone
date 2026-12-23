@@ -10,7 +10,7 @@ export const aac = ios || !new Audio().canPlayType('audio/webm; codecs="opus"')
 
 // Searches and links in progress, shown as light circling the search bar.
 export const busy = $state({ count: 0 })
-const SHOWN = ['search', 'search_source', 'open_link', 'album', 'playlist', 'artist', 'home']
+const SHOWN = ['search', 'playlists', 'search_source', 'open_link', 'album', 'playlist', 'artist', 'home']
 
 export async function invoke(cmd, args = {}) {
   if (!SHOWN.includes(cmd)) return ask(cmd, args)

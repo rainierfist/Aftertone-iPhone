@@ -35,6 +35,18 @@ export async function mobile(cmd, args) {
       }
       return cmd === 'search' ? {tracks,albums:(result.albums || []).map(album)} : tracks
     }
+    case 'spotify_search': return native(cmd,args)
+    case 'playlists': {
+      const result = await native('searchYtMusic', {query:args.query})
+      return (result.playlists || []).filter(p=>p.playlist_id).map(p=>({
+        kind:'playlist',id:p.playlist_id,title:p.title,art:p.thumbnail_url,subtitle:p.author || 'YouTube Music'
+      }))
+    }
+    case 'playlist': {
+      const p = await native('getYtmPlaylist',{id:args.id})
+      if (!p?.tracks?.length) throw 'Playlist unavailable'
+      return {kind:'playlist',id:args.id,title:p.title,art:p.thumbnail_url,subtitle:p.author,tracks:songs(p.tracks)}
+    }
     case 'album': {
       const a = await native('getYtmAlbum', {id:args.id})
       if (!a) throw 'Album unavailable'

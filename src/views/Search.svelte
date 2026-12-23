@@ -5,14 +5,14 @@
 <script>
   import { iphone } from '../lib/iphone.js'
   import { untrack } from 'svelte'
-  import { invoke } from '../lib/api.svelte.js'
+  import { invoke, desktop } from '../lib/api.svelte.js'
   import Tracks from '../parts/Tracks.svelte'
   import Cards from '../parts/Cards.svelte'
   import Backdrop from '../parts/Backdrop.svelte'
   import { nav } from '../lib/nav.svelte.js'
-  import { local, library, searched } from '../lib/library.svelte.js'
+  import { local, library, searched, toast } from '../lib/library.svelte.js'
   let { q, source } = $props()
-  const sources = iphone ? { all:'Everything', youtube:'YouTube', files:'Downloads' } : { all: 'Everything', ytmusic: 'YouTube Music', youtube: 'YouTube', soundcloud: 'SoundCloud', files: 'Your files' }
+  const sources = iphone ? { all:'Everything', playlists:'Playlists', youtube:'YouTube', files:'Downloads' } : { all: 'Everything', playlists: 'Playlists', ytmusic: 'YouTube Music', youtube: 'YouTube', soundcloud: 'SoundCloud', files: 'Your files' }
   let result = $state(null)
   let error = $state('')
   let run = 0
@@ -46,7 +46,7 @@
     if (near.length) result = { tracks: near.slice(0, 8) }
     else if (from !== last) result = null
     last = from
-    const ask = from === 'files'
+    const ask = from === 'playlists' ? invoke('playlists', {query}).then(playlists=>({tracks:[],playlists})) : from === 'files'
       ? Promise.resolve({ tracks: local.tracks.filter(fits) })
       : from === 'all' ? invoke('search', { query }) : invoke('search_source', { source: from, query }).then((tracks) => ({ tracks }))
     ask.then((r) => { if (from !== 'files') known.set(key, r); if (id === run) result = r }, (e) => id === run && (error = e))
@@ -60,12 +60,21 @@
       <button class={['pill', { on: source === id }]} onclick={() => (nav.view = { ...nav.view, source: id })}>{name}</button>
     {/each}
   </div>
+  {#if q && source === 'playlists'}
+    <button class="pill" onclick={() => {
+      if (desktop || iphone) invoke('spotify_search',{query:q}).catch(e=>toast(String(e)))
+      else window.open('https://open.spotify.com/search/'+encodeURIComponent(q)+'/playlists','_blank','noopener')
+    }}>Search Spotify ↗</button>
+    <p class="note">{iphone ? 'YouTube Music playlists' : 'Deezer playlists · Paste a public Spotify playlist link in Search to open it here.'}</p>
+  {/if}
   {#if !q}
     <p class="note">{#if iphone}Search by song or artist. Choose Downloads to search offline.{:else}Search every source at once, or paste a song, album or playlist link from Spotify, Apple Music, Deezer, YouTube or SoundCloud.{/if}</p>
   {:else if error}
     <p class="note">That search did not go through. {error}</p>
   {:else if !result}
     <p class="note">Searching…</p>
+  {:else if source === 'playlists' && result.playlists?.length}
+    <Cards title="Playlists" items={result.playlists} wrap />
   {:else if !result.tracks.length && !result.albums?.length && !result.artists?.length}
     <p class="note">Nothing matches “{q}” here. Try another source above.</p>
   {:else}

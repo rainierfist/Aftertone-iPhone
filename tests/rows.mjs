@@ -71,7 +71,8 @@ try {
      calls.push({cmd,args})
      if(cmd==='library')return {rev:1,library:{}}
      if(cmd==='getYtmHome')return {shelves:[{tracks:[{...t,title:'Radio song',video_id:'abcdef98765'}]}]}
-     if(cmd==='searchYtMusic')return {tracks:[t,{...t,title:'Other result',video_id:'abcdef12346'}]}
+     if(cmd==='searchYtMusic')return {playlists:[{playlist_id:'PL1',title:'Popular Indonesia'}],tracks:[t,{...t,title:'Other result',video_id:'abcdef12346'}]}
+     if(cmd==='getYtmPlaylist')return {title:'Popular Indonesia',tracks:[t]}
      if(cmd==='start')window.aftertoneState({id:args.queue[0].id,index:0,generation:args.generation,serial:1,playing:true,time:0,duration:195})
      if(cmd==='lyrics')return ''
      if(cmd==='save')return {rev:2}
@@ -90,4 +91,11 @@ try {
  await phone.waitForFunction(()=>calls.some(c=>c.cmd==='download'))
  assert.deepEqual(errors,[])
  console.log('Phone search, radio and download action passed')
+ await phone.locator('#search').fill('popular indonesia')
+ await phone.getByRole('button',{name:'Playlists',exact:true}).click()
+ await phone.getByText('Popular Indonesia',{exact:true}).first().click()
+ await phone.waitForFunction(()=>calls.some(c=>c.cmd==='getYtmPlaylist' && c.args.id==='PL1'))
+ await phone.locator('ol li').first().waitFor()
+ assert.deepEqual(errors,[])
+ console.log('Playlist search and open passed')
 } finally { await browser.close(); await server.close() }
