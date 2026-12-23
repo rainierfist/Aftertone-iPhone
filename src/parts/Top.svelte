@@ -1,5 +1,5 @@
 <script>
-  import { iphone } from '../lib/iphone.js'
+
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import { desktop, busy } from '../lib/api.svelte.js'
   import Icon from './Icon.svelte'
@@ -9,6 +9,12 @@
   const win = desktop && getCurrentWindow()
   let text = $state('')
   let timer
+  // Restore the search field on history navigation without submitting new input.
+  $effect(() => {
+    const view = nav.view
+    clearTimeout(timer)
+    text = view.name === 'search' ? view.q ?? '' : ''
+  })
   const link = $derived(isLink(text))
 
   function submit() {

@@ -22,6 +22,16 @@
   import { library, load, toast, toasts } from './lib/library.svelte.js'
   import { player, audio, toggle, next, previous, seek, setVolume, current } from './lib/player.svelte.js'
   let main = $state()
+  function scrollActivity(node) {
+    let timer
+    function show() {
+      node.classList.add('scrolling')
+      clearTimeout(timer)
+      timer = setTimeout(() => node.classList.remove('scrolling'), 850)
+    }
+    node.addEventListener('scroll', show, {passive:true})
+    return () => { clearTimeout(timer); node.removeEventListener('scroll', show) }
+  }
   let ready = $state(false)
   let peek = $state(false) // the menu was pulled in over the full player
   let from = 0
@@ -69,7 +79,7 @@
   {#if desktop}<div class="grip" data-tauri-drag-region></div>{/if}
   <!-- Over the full player the menu waits behind the left edge: a mouse finds it there, a finger pulls it in. -->
   {#if !nav.phone || nav.stage}<div class={['edge', { tucked: nav.stage, open: peek }]} role="presentation" onpointerdown={(e) => (from = e.clientX)} onpointermove={pull}><Sidebar /></div>{/if}
-  <main bind:this={main}>
+  <main bind:this={main} {@attach scrollActivity}>
     {#if ready}
       {#if nav.view.name === 'home'}<Home />
       {:else if nav.view.name === 'search'}<Search q={nav.view.q} source={nav.view.source} />
@@ -98,7 +108,11 @@
 <style>
   .app { --l: 128px; --r: 44px; height: 100%; }
   main { position: absolute; inset: 0; overflow: hidden auto; mask: linear-gradient(transparent 34px, #000 86px); }
-  .side main { right: 372px; }
+  .side main { right: 398px; --r: 18px; }
+  main::-webkit-scrollbar-track { margin-top: 78px; margin-bottom: 122px; }
+  main::-webkit-scrollbar-thumb { background-color: transparent; }
+  main:global(.scrolling)::-webkit-scrollbar-thumb { background-color: var(--line); }
+  main::-webkit-scrollbar-thumb:hover, main::-webkit-scrollbar-thumb:active { background-color: var(--dim); }
   .full main { visibility: hidden; }
   .grip { position: absolute; z-index: 11; inset: 0 0 auto; height: 66px; }
   .full .grip { display: none; }

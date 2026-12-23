@@ -69,6 +69,7 @@ try {
    window.webkit={messageHandlers:{aftertone:{postMessage:async raw=>{
      const {cmd,args} = JSON.parse(raw)
      calls.push({cmd,args})
+     if(cmd==='aftertone' && args.cmd==='portrait')return ''
      if(cmd==='expiry')return Date.now()+3*86400000
      if(cmd==='library')return {rev:1,library:{}}
      if(cmd==='getYtmHome')return {shelves:[{tracks:[{...t,title:'Radio song',video_id:'abcdef98765'}]}]}
@@ -82,11 +83,24 @@ try {
  })
  phone.setDefaultTimeout(5000)
  await phone.goto('http://127.0.0.1:43127/')
+ await phone.getByRole('button',{name:'Search',exact:true}).click()
+ await phone.waitForTimeout(1200)
+ if (process.env.AFTERTONE_PREVIEW) await phone.screenshot({path:'phone-search.png'})
+ const back = await phone.getByRole('button',{name:'Back',exact:true}).boundingBox()
+ const forward = await phone.getByRole('button',{name:'Forward',exact:true}).boundingBox()
+ assert(Math.abs(back.x + forward.x + forward.width - 390)<2)
  await phone.locator('#search').fill('Example')
  await phone.getByRole('button',{name:'Play Example by Singer'}).click()
  await phone.waitForFunction(()=>calls.some(c=>c.cmd==='queue'))
  const q = await phone.evaluate(()=>calls.find(c=>c.cmd==='queue').args.queue.map(t=>t.title))
  assert.deepEqual(q,['Example','Radio song'])
+ const scrub = await phone.getByRole('slider',{name:'Seek in song'}).boundingBox()
+ await phone.mouse.move(scrub.x+4,scrub.y+15)
+ await phone.mouse.down()
+ await phone.mouse.move(scrub.x+scrub.width*0.7,scrub.y+15,{steps:10})
+ await phone.mouse.up()
+ await phone.waitForFunction(()=>calls.some(c=>c.cmd==='seek' && c.args.time>120 && c.args.time<155))
+ console.log('Mini-player drag and symmetric navigation passed')
  await phone.getByRole('button',{name:'More for Example'}).click()
  await phone.getByRole('menuitem',{name:'Save offline'}).click()
  await phone.waitForFunction(()=>calls.some(c=>c.cmd==='download'))
@@ -99,7 +113,16 @@ try {
  await phone.locator('ol li').first().waitFor()
  assert.deepEqual(errors,[])
  console.log('Playlist search and open passed')
+ await phone.getByRole('button',{name:'Back',exact:true}).click()
+ await phone.waitForFunction(()=>document.querySelector('#search')?.value==='popular indonesia')
+ await phone.getByRole('button',{name:'Forward',exact:true}).click()
+ await phone.locator('ol li').first().waitFor()
+ console.log('Back and forward restored the search and playlist')
  await phone.getByRole('button',{name:'Library',exact:true}).click()
+ if (process.env.AFTERTONE_PREVIEW) {
+   await phone.waitForTimeout(1200)
+   await phone.screenshot({path:'phone-library.png'})
+ }
  await phone.locator('summary').filter({hasText:'3d 0h 0m'}).click()
  await phone.getByText('Run refresh shortcut').click()
  await phone.waitForFunction(()=>calls.some(c=>c.cmd==='refresh'))

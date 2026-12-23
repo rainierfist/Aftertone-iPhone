@@ -27,7 +27,7 @@ export async function mobile(cmd, args) {
     ...(args.track ? {track:{...args.track,albumId:null,artistId:null}} : {})})
   if (cmd === 'search_source' && args.source === 'deezer') return catalogue('deezer')
   if (['artist','portrait','more_photos','open_link','spotify_art'].includes(cmd)) return catalogue()
-  if (['album','playlist'].includes(cmd) && /^\d+$/.test(args.id)) return catalogue()
+  if (['album','playlist'].includes(cmd) && /^\d+$/.test(args.id)) return native('aftertone',{cmd,id:Number(args.id)})
   if (['search','home','playlists','lyrics'].includes(cmd)) {
     const data = await catalogue().catch(()=>null)
     if (cmd==='home' && (data?.indonesia?.length || data?.world?.length)) return data

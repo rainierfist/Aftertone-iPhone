@@ -1,4 +1,25 @@
-import { travel } from './motion.js'
+import { tick } from 'svelte'
+import { travel, calm } from './motion.js'
+
+let motion, revision = 0
+async function reveal(direction, offset = 0) {
+  const id = ++revision
+  motion?.cancel()
+  if (!nav.phone) return
+  await tick()
+  const main = document.querySelector('main')
+  if (!main || revision !== id) return
+  main.scrollTop = offset
+  if (calm.matches) return
+  // Only move the new content. The header, mini-player and background stay live.
+  motion = main.animate([
+    { opacity: 0.3, transform: 'translate3d(' + direction * 34 + 'px,0,0)' },
+    { opacity: 1, transform: 'translate3d(0,0,0)' }
+  ], { duration: direction ? 280 : 175, easing: 'cubic-bezier(.2,.8,.2,1)' })
+}
+function rememberView() {
+  return nav.phone ? { ...nav.view, scrollY: document.querySelector('main')?.scrollTop || 0 } : nav.view
+}
 
 export const nav = $state({ view: { name: 'home' }, back: [], forward: [], side: null, stage: false, menu: null, versions: false, offer: null, phone: false })
 
@@ -8,9 +29,10 @@ narrow.addEventListener('change', () => (nav.phone = narrow.matches))
 
 export function go(name, params = {}, from = null) {
   travel(() => {
-    nav.back.push(nav.view)
+    nav.back.push(rememberView())
     nav.forward = []
     nav.view = { name, ...params }
+    reveal(0)
     nav.stage = false
   }, from)
 }
@@ -23,8 +45,9 @@ export function step(from, to) {
   travel(() => {
     const view = nav[from].pop()
     if (view === PLAYER) return (nav.stage = true)
-    nav[to].push(nav.view)
+    nav[to].push(rememberView())
     nav.view = view
+    reveal(from === 'back' ? -1 : 1, view.scrollY)
     nav.stage = false
   })
 }
