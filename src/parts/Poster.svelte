@@ -50,5 +50,5 @@
   h1:global([data-set]) { opacity: 1; }
   .line { display: block; white-space: nowrap; overflow: clip; overflow-clip-margin: 0.24em; }
   .line > span { display: inline-block; animation: up 0.8s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i) * 80ms) backwards; }
-  @keyframes up { from { transform: translateY(70%) scaleY(0.2); opacity: 0; filter: blur(12px); text-shadow: 14px 0 rgb(70 190 255 / 0.9), -14px 0 rgb(255 70 130 / 0.9); } }
+  @keyframes up { from { transform: translateY(70%) scaleY(0.2); opacity: 0; } }
 </style>

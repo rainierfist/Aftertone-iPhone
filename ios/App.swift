@@ -115,6 +115,20 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
     }
     func call(_ cmd:String,_ a:JSON) async throws -> Any {
         switch cmd {
+        case "expiry":
+            guard let url = Bundle.main.url(forResource:"embedded",withExtension:"mobileprovision"),
+                  let bytes = try? Data(contentsOf:url),
+                  let start = bytes.range(of:Data("<?xml".utf8)),
+                  let end = bytes.range(of:Data("</plist>".utf8),in:start.lowerBound..<bytes.endIndex),
+                  let plist = try? PropertyListSerialization.propertyList(from:bytes.subdata(in:start.lowerBound..<end.upperBound),options:[],format:nil) as? JSON,
+                  let date = plist["ExpirationDate"] as? Date else { return NSNull() }
+            return date.timeIntervalSince1970 * 1000
+        case "sidestore","refresh":
+            let link = cmd == "refresh" ? "shortcuts://run-shortcut?name=Refresh%20Aftertone" : "sidestore://"
+            guard let url = URL(string:link), await UIApplication.shared.open(url) else {
+                throw Problem.message("Open SideStore manually and tap My Apps.")
+            }
+            return true
         case "searchYtMusic","searchYouTube","getYtmHome","getYtmAlbum","getYtmPlaylist":
             return try await engine(cmd,a).value
         case "spotify_search":

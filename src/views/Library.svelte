@@ -1,5 +1,6 @@
 <script>
   import { iphone } from '../lib/iphone.js'
+  import Renewal from '../parts/Renewal.svelte'
   import Icon from '../parts/Icon.svelte'
   import Case from '../parts/Case.svelte'
   import { go } from '../lib/nav.svelte.js'
@@ -14,6 +15,7 @@
 <div class="page">
   <Backdrop look={{ hue: 128 }} figure={0} tag={bring || library.playlists.length ? '' : 'For crate diggers.'} />
   <h1>Library</h1>
+  {#if iphone}<Renewal />{/if}
   <div class="grid">
   {#each fixed as [view, label, icon, tracks]}
     <button class="row" onclick={() => go(view)}><i><Icon name={icon} size={24} /></i><span><strong>{label}</strong><small class="dim">{total(tracks)}</small></span></button>

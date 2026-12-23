@@ -63,22 +63,6 @@
 
 <svelte:window onkeydown={keys} onpointerdown={(e) => peek && !e.target.closest('.edge') && (peek = false)} />
 
-<!-- Ink on cheap paper: edges soften a little, and the print is worn in places. -->
-<svg class="press" aria-hidden="true">
-  {#each [['ink', 0.3, 0, 1, 5.7], ['ink-mid', 0.5, 0.3, 1.8, 5.4], ['ink-large', 0.9, 0.7, 3.4, 5.05]] as [id, spread, creep, haze, wear]}
-    <filter {id} x="-4%" y="-14%" width="108%" height="128%" color-interpolation-filters="sRGB">
-      <feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="2" seed="4" result="grain" />
-      <feGaussianBlur in="SourceGraphic" stdDeviation={spread} />
-      <feComponentTransfer result="wet"><feFuncA type="linear" slope="6" intercept="-2.3" /></feComponentTransfer>
-      <feDisplacementMap in="wet" in2="grain" scale={creep} xChannelSelector="R" yChannelSelector="G" result="crept" />
-      <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 -6 0 {wear}" result="wear" />
-      <feComposite in="crept" in2="wear" operator="in" result="print" />
-      <feGaussianBlur in="wet" stdDeviation={haze} result="blur" />
-      <feComponentTransfer in="blur" result="haze"><feFuncA type="linear" slope="0.34" /></feComponentTransfer>
-      <feMerge><feMergeNode in="haze" /><feMergeNode in="print" /></feMerge>
-    </filter>
-  {/each}
-</svg>
 <Aura />
 <div class={['app', { full: nav.stage, side: nav.side && !nav.phone, phone: nav.phone }]}>
   {#if nav.phone && nav.stage}{:else if !nav.phone || nav.view.name !== 'library'}<Top />{:else}<i class="notch"></i>{/if}
@@ -139,7 +123,6 @@
   .phone .tucked { z-index: 31; }
   .phone main { mask: linear-gradient(transparent, #000 calc(env(safe-area-inset-top) + 64px)); }
   .notch { display: none; }
-  .press { position: absolute; width: 0; height: 0; }
   .toasts { position: fixed; z-index: 60; left: 50%; bottom: 150px; transform: translateX(-50%); display: grid; gap: 8px; justify-items: center; pointer-events: none; }
   .toasts p { padding: 10px 18px; border-radius: 14px; background: var(--text); color: var(--bg); font-weight: 600; width: max-content; max-width: min(60ch, calc(100vw - 32px)); }
 </style>

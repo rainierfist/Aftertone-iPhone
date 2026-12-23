@@ -134,7 +134,7 @@
   .scroll .on i { --at: calc(var(--f, 0) * 130% - 15%); color: transparent; background: linear-gradient(90deg, var(--ink) calc(var(--at) - 15%), oklch(from var(--dim) l c h / 0.6) calc(var(--at) + 15%)); background-clip: text; translate: 0 calc(var(--f, 0) * -0.045em); }
   .big .scroll button { font-size: clamp(32px, 3.9vw, 66px); line-height: 0.96; padding: 10px 0; }
   .big .scroll button { transform: scale(0.94); }
-  .big .scroll .on { transform: none; filter: var(--press); }
+  .big .scroll .on { transform: none; }
   .big .scroll p { font-size: 26px; }
   .big .scroll .msg { font-size: 18px; }
   /* Source and timing stay out of sight until the pointer or the keyboard comes near. */

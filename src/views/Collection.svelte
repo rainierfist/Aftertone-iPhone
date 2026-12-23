@@ -105,9 +105,8 @@
   .cover { view-transition-name: cover; flex: none; }
   @media (max-width: 760px) { header { --art: 150px; flex-direction: column; align-items: stretch; gap: 20px; } header > div:last-child { max-width: none; } }
   header :global(h1) { margin: 14px 0 18px; }
-  .name { font: 800 clamp(38px, 5.4vw, 76px) / 0.9 var(--display); letter-spacing: -0.045em; text-transform: uppercase; color: var(--ink); filter: var(--press); margin: 14px 0 18px; }
+  .name { font: 800 clamp(38px, 5.4vw, 76px) / 0.9 var(--display); letter-spacing: -0.045em; text-transform: uppercase; color: var(--ink); margin: 14px 0 18px; }
   .name { width: 100%; background: none; border: 0; outline-offset: 6px; user-select: text; }
-  header p { text-shadow: 0 0 3px var(--bg), 0 0 10px var(--bg), 0 0 22px var(--bg); }
   header p:not(:first-child) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
   header .link { font-weight: 600; margin-right: 10px; }
   .acts { display: flex; align-items: center; gap: 12px; margin: 24px 0 18px; flex-wrap: wrap; }

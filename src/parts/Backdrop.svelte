@@ -73,7 +73,7 @@
       const top = Math.max(crown, Math.min(0, Math.max(H - high, spot.y * H - y * high)))
       img.style.cssText = `width: ${wide}px; height: ${high}px; left: ${left}px; top: ${top}px`
       const t = Math.max(0, -top), b = Math.max(0, top + high - H)
-      img.style.setProperty('--x', `transparent ${-left}px, #000 ${W * 0.4 - left}px`)
+      img.style.setProperty('--x', `transparent ${-left}px, rgb(0 0 0 / 0.32) ${W * 0.48 - left}px, #000 ${W * 0.78 - left}px`)
       img.style.setProperty('--y', `${top > 1 ? 'transparent' : '#000'} ${t}px, #000 ${t + (top > 1 ? 90 : 0)}px, #000 ${high - b - H * 0.4}px, transparent ${high - b}px`)
       img.dataset.set = ''
     }
@@ -96,7 +96,7 @@
   /* The figures are printed in two inks, one layer each. */
   i { position: absolute; inset: 0; background: var(--ink-1); mask: linear-gradient(#000 62%, transparent 92%), var(--figure) calc(100% + var(--x)) 16px / auto 630px no-repeat; mask-composite: intersect; }
   .two { background: var(--ink-2); }
-  p { position: absolute; left: 48%; right: 2%; top: 68%; text-align: center; font: 800 clamp(34px, 4.6vw, 76px) / 0.86 var(--display); letter-spacing: -0.045em; word-spacing: 0.03em; text-transform: uppercase; text-wrap: balance; color: var(--paper); filter: var(--press); }
+  p { position: absolute; left: 48%; right: 2%; top: 68%; text-align: center; font: 800 clamp(34px, 4.6vw, 76px) / 0.86 var(--display); letter-spacing: -0.045em; word-spacing: 0.03em; text-transform: uppercase; text-wrap: balance; color: var(--paper); }
   .low { opacity: 0.42; }
   @keyframes unveil { from { opacity: 0; scale: 1.08; filter: blur(16px); } }
   @media (max-width: 760px) { .back { width: 100%; height: 440px; } i { --x: 96px !important; mask-size: auto, auto 330px; opacity: 0.6; } p { display: none; } }

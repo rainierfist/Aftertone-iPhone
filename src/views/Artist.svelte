@@ -48,7 +48,7 @@
 <style>
   .hero { display: block !important; max-width: min(640px, 56%); min-height: 400px; padding-top: 40px; }
   dl { display: flex; gap: 38px; }
-  dt { font: 800 34px/1 var(--display); letter-spacing: -0.045em; filter: url(#ink); }
+  dt { font: 800 34px/1 var(--display); letter-spacing: -0.045em; }
   dd { margin: 0; color: var(--dim); font-size: 13px; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
   header { display: flex; align-items: center; gap: 36px; --art: 230px; }
