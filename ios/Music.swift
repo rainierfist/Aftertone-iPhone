@@ -116,10 +116,9 @@ final class Music: NSObject {
                 let session = AVAudioSession.sharedInstance()
                 try session.setCategory(.playback,mode:.default)
                 try session.setActive(true)
-                let resolved = try await video(queue[i])
+                let (resolved,url,_) = try await playableSource(queue[i])
                 guard token == serial else { return }
                 videoID = resolved
-                let (url,_) = try await source(resolved)
                 guard token == serial else { return }
                 let item = AVPlayerItem(url:url)
                 end = NotificationCenter.default.addObserver(forName:AVPlayerItem.didPlayToEndTimeNotification,object:item,queue:.main) { [weak self] _ in

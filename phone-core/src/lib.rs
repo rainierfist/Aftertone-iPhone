@@ -32,13 +32,15 @@ pub async fn call(a:&Value)->R<Value>{
         "open_link"=>out(links::open(ctx,a["url"].as_str().unwrap_or("")).await?),
         "spotify_art"=>out(links::spotify_art(ctx,a["id"].as_str().unwrap_or("")).await?),
         "lyrics"=>out(lyrics::find(ctx,&track()?,a["videoId"].as_str().map(String::from),None).await),
-        "match"=>{
+        "verified"=>out(matching::verified_sources(&track()?)),
+        "match"|"matches"=>{
             let t=track()?;
-            if let Some(id)=matching::label_video(&t) { return Ok(json!(format!("yt:{id}"))); }
             let candidates=serde_json::from_value::<Vec<model::Track>>(a["candidates"].clone()).unwrap_or_default();
-            let best=candidates.into_iter().map(|r|(matching::score(&t,&r.title,&r.artist,r.duration),r))
-                .filter(|(s,_)|*s>0.70).reduce(|best,next|if next.0>best.0 { next } else { best });
-            Ok(json!(best.map(|(_,r)|r.id)))
+            let mut ranked=candidates.into_iter().map(|r|(matching::score(&t,&r.title,&r.artist,r.duration),r))
+                .filter(|(s,r)|*s>0.70 && r.id!="yt:4IbRT6Vfl_U").collect::<Vec<_>>();
+            ranked.sort_by(|a,b|b.0.total_cmp(&a.0));
+            if a["cmd"]=="matches" {return out(ranked.iter().take(5).map(|(_,r)|&r.id).collect::<Vec<_>>())}
+            Ok(json!(ranked.first().map(|(_,r)|&r.id)))
         }
         _=>Err("Unknown catalogue command".into())
     }

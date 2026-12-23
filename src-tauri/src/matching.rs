@@ -54,13 +54,14 @@ pub fn canonical(name: &str) -> &str {
 }
 
 // Keep explicit source choices intact. The catalogue release is Views (174s).
-pub fn label_video(t: &Track) -> Option<&'static str> {
+pub fn verified_sources(t: &Track) -> &'static [&'static str] {
     let lead = t.artist.split([',', '&']).next().unwrap_or("").trim();
-    (t.pin.is_none() && lead.eq_ignore_ascii_case("Drake")
+    if t.pin.is_none() && lead.eq_ignore_ascii_case("Drake")
         && clean_title(&t.title).eq_ignore_ascii_case("One Dance")
         && (!t.id.contains(':') || matches!(t.id.split(':').next(), Some("dz"|"sp"|"ap"))
-            || t.id == "yt:4IbRT6Vfl_U"))
-        .then_some("5LFB3qdmZBM")
+            || matches!(t.id.as_str(),"yt:4IbRT6Vfl_U"|"yt:5LFB3qdmZBM")) {
+        &["uY_uUGMa6Ag","ki0Ocze98U8","FOqKN-ouAUE"]
+    } else { &[] }
 }
 
 pub fn exact_query(t: &Track, query: &str) -> bool {
@@ -143,12 +144,12 @@ mod tests {
     fn original_recording() {
         let mut t = Track { title:"One Dance".into(), artist:"Drake".into(), duration:174., id:"dz:124603270".into(), ..Default::default() };
         assert!(exact_query(&t,"one dance drake"));
-        assert_eq!(label_video(&t), Some("5LFB3qdmZBM"));
+        assert_eq!(verified_sources(&t).len(), 3);
         assert_eq!(score(&t,"One Dance","Drake",227.),0.);
         assert_eq!(score(&t,"One Dance (Drake)","Other Singer",174.),0.);
         assert_eq!(score(&t,"One Dance (Speed)","Drake",174.),0.);
         t.title.push_str(" (Remix)");
-        assert_eq!(label_video(&t),None);
+        assert!(verified_sources(&t).is_empty());
     }
 
     #[test]

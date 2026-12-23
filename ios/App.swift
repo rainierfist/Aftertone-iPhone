@@ -27,28 +27,59 @@ func engine(_ method: String, _ args: JSON) async throws -> JSONValue {
 }
 struct JSONValue: @unchecked Sendable { let value: Any }
 
-func video(_ track: JSON) async throws -> String {
-    if let title = track["title"] as? String, title.lowercased().hasPrefix("one dance"),
-       let match = try? await engine("aftertone",["cmd":"match","track":track,"candidates":[]]),
-       let original = match.value as? String { return try youtubeID(["id":original]) }
-    if let direct = try? youtubeID(track) { return direct }
-    guard let key = track["id"] as? String, let title = track["title"] as? String,
-          let artist = track["artist"] as? String else { throw Problem.message("Missing song details") }
-    // Offline catalogue entries retain their stable catalogue ID.
+func savedVideo(_ track: JSON) throws -> String? {
+    guard let key = track["id"] as? String else { return nil }
+    if let direct = try? youtubeID(track), files.fileExists(atPath:root.appendingPathComponent(direct+".m4a").path) { return direct }
     for file in try files.contentsOfDirectory(at:root,includingPropertiesForKeys:nil) where file.pathExtension == "song" {
         if let saved = try? JSONSerialization.jsonObject(with:Data(contentsOf:file)) as? JSON,
            saved["id"] as? String == key { return file.deletingPathExtension().lastPathComponent }
     }
-    let raw = try await engine("searchYtMusic",["query":artist+" "+title])
-    let rows = (raw.value as? JSON)?["tracks"] as? [JSON] ?? []
-    let candidates: [JSON] = rows.compactMap { row -> JSON? in
-        guard let id = row["video_id"] as? String, let name = row["title"] as? String else { return nil }
-        let names = (row["artists"] as? [JSON] ?? []).compactMap { $0["name"] as? String }
-        return ["id":"yt:"+id,"title":name,"artist":names.joined(separator:", "),"duration":row["duration_sec"] as? Int ?? 0]
+    return nil
+}
+
+func playableSource(_ track: JSON) async throws -> (String,URL,Int) {
+    guard let key = track["id"] as? String, let title = track["title"] as? String,
+          let artist = track["artist"] as? String else { throw Problem.message("Missing song details") }
+    var tried = Set<String>()
+    func check(_ id:String) async -> (String,URL,Int)? {
+        guard !Task.isCancelled, tried.insert(id).inserted else { return nil }
+        do {
+            let (url,size) = try await source(id)
+            let asset = AVURLAsset(url:url)
+            guard try await asset.load(.isPlayable) else { return nil }
+            if !url.isFileURL, let expected = track["duration"] as? Double, expected > 0,
+               let actual = try? await asset.load(.duration), actual.seconds.isFinite,
+               abs(actual.seconds - expected) > 20 { return nil }
+            return (id,url,size)
+        } catch { return nil }
     }
-    let match = try await engine("aftertone",["cmd":"match","track":track,"candidates":candidates])
-    guard let id = match.value as? String else { throw Problem.message("No matching recording found") }
-    return try youtubeID(["id":id])
+    let verified = (try? await engine("aftertone",["cmd":"verified","track":track]))?.value as? [String] ?? []
+    if let saved = try? savedVideo(track), verified.isEmpty || verified.contains(saved),
+       let hit = await check(saved) { return hit }
+    for id in verified {
+        if let hit = await check(id) { return hit }
+    }
+    if verified.isEmpty, let direct = try? youtubeID(track), let hit = await check(direct) { return hit }
+    var want = track
+    want["albumId"] = NSNull()
+    want["artistId"] = NSNull()
+    if key == "yt:4IbRT6Vfl_U" { want["duration"] = 174 }
+    for method in ["searchYtMusic","searchYouTube"] {
+        try Task.checkCancellation()
+        guard let raw = try? await engine(method,["query":artist+" "+title]) else { continue }
+        let rows = (raw.value as? JSON)?["tracks"] as? [JSON] ?? raw.value as? [JSON] ?? []
+        let candidates: [JSON] = rows.compactMap { row -> JSON? in
+            guard let id = (row["video_id"] ?? row["id"]) as? String, let name = row["title"] as? String else { return nil }
+            let names = (row["artists"] as? [JSON] ?? []).compactMap { $0["name"] as? String }
+            let credit = names.isEmpty ? (row["author"] as? String ?? "") : names.joined(separator:", ")
+            return ["id":"yt:"+id,"title":name,"artist":credit,"duration":row["duration_sec"] as? Int ?? 0]
+        }
+        let matches = try await engine("aftertone",["cmd":"matches","track":want,"candidates":candidates])
+        for result in matches.value as? [String] ?? [] {
+            if let id = try? youtubeID(["id":result]), let hit = await check(id) { return hit }
+        }
+    }
+    throw Problem.message("No playable matching recording found")
 }
 func youtubeID(_ track: JSON) throws -> String {
     guard let id = track["id"] as? String, id.range(of:"^yt:[A-Za-z0-9_-]{11}$",options:.regularExpression) != nil
@@ -175,23 +206,17 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
                 .compactMap { try? JSONSerialization.jsonObject(with:Data(contentsOf:$0)) as? JSON }
         case "remove","download":
             let track = a["track"] as? JSON ?? [:]
-            let id: String
-            if cmd == "remove", let savedID = try? youtubeID(track),
-               files.fileExists(atPath:root.appendingPathComponent(savedID+".song").path) {
-                id = savedID
-            } else {
-                id = try await video(track)
-            }
-            let file = root.appendingPathComponent(id+".m4a")
-            let meta = root.appendingPathComponent(id+".song")
             if cmd == "remove" {
-                try files.removeItem(at:file)
-                try? files.removeItem(at:meta)
+                guard let id = try savedVideo(track) else { throw Problem.message("Download not found") }
+                try files.removeItem(at:root.appendingPathComponent(id+".m4a"))
+                try? files.removeItem(at:root.appendingPathComponent(id+".song"))
                 return true
             }
+            let (id,url,size) = try await playableSource(track)
+            let file = root.appendingPathComponent(id+".m4a")
+            let meta = root.appendingPathComponent(id+".song")
             guard downloads.insert(id).inserted else { throw Problem.message("Already downloading") }
             defer { downloads.remove(id) }
-            let (url,size) = try await source(id)
             if !url.isFileURL {
                 let (temp,response) = try await URLSession.shared.download(from:url)
                 guard let http = response as? HTTPURLResponse, http.statusCode == 200,
