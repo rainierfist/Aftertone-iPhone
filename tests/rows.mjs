@@ -89,6 +89,15 @@ try {
  if (process.env.AFTERTONE_PREVIEW) {
    await phone.waitForTimeout(1400)
    await phone.screenshot({path:'phone-home.png'})
+   const canvas=phone.locator('.deck canvas').first()
+   const b=await canvas.boundingBox()
+   assert(b.height>1.3*await canvas.evaluate(el=>el.parentElement.clientHeight))
+   await phone.mouse.move(b.x+b.width*.68,b.y+b.height*.71)
+   await phone.mouse.down()
+   await phone.mouse.move(b.x+b.width*.68,b.y+b.height*.91,{steps:8})
+   await phone.waitForTimeout(600)
+   await phone.screenshot({path:'phone-tilt.png'})
+   await phone.mouse.up()
  }
  await phone.getByRole('button',{name:'Search',exact:true}).click()
  await phone.locator('nav .tabWave').waitFor({state:'attached',timeout:1500})

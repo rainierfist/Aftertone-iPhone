@@ -97,10 +97,14 @@ pub async fn search(ctx: &Ctx, q: &str) -> R<Value> {
     };
     // Prefer the catalogue recording over an extended upload of the same title.
     let mut ranked = Vec::new();
+    // Keep an exact catalogue hit even when the audio search only returns covers.
+    if let Some(first) = known.first().filter(|t| crate::matching::exact_query(t, q)) {
+        ranked.push(first.clone());
+    }
     for t in found {
         if let Some(original) = known.iter().find(|k| k.title.eq_ignore_ascii_case(&t.title)
             && crate::matching::canonical(&k.artist).eq_ignore_ascii_case(crate::matching::canonical(&t.artist))
-            && k.duration > 0.0 && t.duration > k.duration * 1.65) {
+            && k.duration > 0.0 && t.duration > 0.0 && (t.duration - k.duration).abs() > 15.0) {
             ranked.push(original.clone());
         } else {
             ranked.push(t);

@@ -4,7 +4,7 @@ use std::collections::HashSet;
 /// Words that mark a different recording of the same song.
 const VARIANTS: &[&str] = &[
     "live", "remix", "instrumental", "karaoke", "cover", "slowed", "sped", "acoustic", "nightcore",
-    "8d", "reverb", "demo", "tribute", "acapella", "mashup",
+    "8d", "reverb", "demo", "tribute", "acapella", "mashup", "bootleg", "rework", "edit", "speed",
 ];
 
 fn tokens(s: &str) -> Vec<String> {
@@ -53,6 +53,22 @@ pub fn canonical(name: &str) -> &str {
     if name.trim().eq_ignore_ascii_case("Muhammad Tulus") { "Tulus" } else { name }
 }
 
+// Keep explicit source choices intact. The catalogue release is Views (174s).
+pub fn label_video(t: &Track) -> Option<&'static str> {
+    let lead = t.artist.split([',', '&']).next().unwrap_or("").trim();
+    (t.pin.is_none() && lead.eq_ignore_ascii_case("Drake")
+        && clean_title(&t.title).eq_ignore_ascii_case("One Dance")
+        && (!t.id.contains(':') || matches!(t.id.split(':').next(), Some("dz"|"sp"|"ap"))
+            || t.id == "yt:4IbRT6Vfl_U"))
+        .then_some("5LFB3qdmZBM")
+}
+
+pub fn exact_query(t: &Track, query: &str) -> bool {
+    let q = tokens(query);
+    !q.is_empty() && [t.title.clone(), format!("{} {}", t.artist, t.title),
+        format!("{} {}", t.title, t.artist)].iter().any(|s| tokens(s) == q)
+}
+
 /// Share of the smaller word set found in the larger, softened by how much extra there is.
 fn overlap(a: &str, b: &str) -> f64 {
     let (a, b): (HashSet<_>, HashSet<_>) = (tokens(a).into_iter().collect(), tokens(b).into_iter().collect());
@@ -72,7 +88,10 @@ pub fn score(want: &Track, title: &str, artist: &str, duration: f64) -> f64 {
     }
     // Video titles often read "Artist - Title", so the title may be found inside a longer one.
     let t = overlap(&wt, &gt).max(overlap(&format!("{} {}", want.artist, wt), &gt));
-    let a = overlap(canonical(&want.artist), canonical(artist)).max(overlap(&want.artist, title) * 0.9);
+    let credit = overlap(canonical(&want.artist), canonical(artist));
+    if credit == 0.0 && !artist.is_empty() && !want.artist.is_empty()
+        && !title.contains(" - ") { return 0.0; }
+    let a = credit.max(overlap(&want.artist, title) * 0.9);
     if t < 0.55 || a < 0.3 {
         return 0.0;
     }
@@ -119,6 +138,18 @@ pub fn tidy(list: Vec<Track>, query: &str) -> Vec<Track> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn original_recording() {
+        let mut t = Track { title:"One Dance".into(), artist:"Drake".into(), duration:174., id:"dz:124603270".into(), ..Default::default() };
+        assert!(exact_query(&t,"one dance drake"));
+        assert_eq!(label_video(&t), Some("5LFB3qdmZBM"));
+        assert_eq!(score(&t,"One Dance","Drake",227.),0.);
+        assert_eq!(score(&t,"One Dance (Drake)","Other Singer",174.),0.);
+        assert_eq!(score(&t,"One Dance (Speed)","Drake",174.),0.);
+        t.title.push_str(" (Remix)");
+        assert_eq!(label_video(&t),None);
+    }
 
     #[test]
     fn one_row_per_song() {

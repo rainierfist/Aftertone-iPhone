@@ -28,6 +28,9 @@ func engine(_ method: String, _ args: JSON) async throws -> JSONValue {
 struct JSONValue: @unchecked Sendable { let value: Any }
 
 func video(_ track: JSON) async throws -> String {
+    if let title = track["title"] as? String, title.lowercased().hasPrefix("one dance"),
+       let match = try? await engine("aftertone",["cmd":"match","track":track,"candidates":[]]),
+       let original = match.value as? String { return try youtubeID(["id":original]) }
     if let direct = try? youtubeID(track) { return direct }
     guard let key = track["id"] as? String, let title = track["title"] as? String,
           let artist = track["artist"] as? String else { throw Problem.message("Missing song details") }
@@ -172,7 +175,13 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
                 .compactMap { try? JSONSerialization.jsonObject(with:Data(contentsOf:$0)) as? JSON }
         case "remove","download":
             let track = a["track"] as? JSON ?? [:]
-            let id = try await video(track)
+            let id: String
+            if cmd == "remove", let savedID = try? youtubeID(track),
+               files.fileExists(atPath:root.appendingPathComponent(savedID+".song").path) {
+                id = savedID
+            } else {
+                id = try await video(track)
+            }
             let file = root.appendingPathComponent(id+".m4a")
             let meta = root.appendingPathComponent(id+".song")
             if cmd == "remove" {

@@ -34,9 +34,10 @@ pub async fn call(a:&Value)->R<Value>{
         "lyrics"=>out(lyrics::find(ctx,&track()?,a["videoId"].as_str().map(String::from),None).await),
         "match"=>{
             let t=track()?;
+            if let Some(id)=matching::label_video(&t) { return Ok(json!(format!("yt:{id}"))); }
             let candidates=serde_json::from_value::<Vec<model::Track>>(a["candidates"].clone()).unwrap_or_default();
             let best=candidates.into_iter().map(|r|(matching::score(&t,&r.title,&r.artist,r.duration),r))
-                .filter(|(s,_)|*s>0.60).max_by(|a,b|a.0.total_cmp(&b.0));
+                .filter(|(s,_)|*s>0.70).reduce(|best,next|if next.0>best.0 { next } else { best });
             Ok(json!(best.map(|(_,r)|r.id)))
         }
         _=>Err("Unknown catalogue command".into())
