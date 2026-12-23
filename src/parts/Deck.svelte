@@ -314,14 +314,14 @@
     const ray = new THREE.Raycaster()
     const at = new THREE.Vector2()
     const hit = (e) => {
-      const r = host.getBoundingClientRect()
+      const r = renderer.domElement.getBoundingClientRect()
       at.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2)
       ray.setFromCamera(at, camera)
       return ray.intersectObjects([tone.drop, ...buttons, face, body, jewel], false)[0]?.object
     }
     const angle = (e) => {
       const p = disc.getWorldPosition(new THREE.Vector3()).project(camera)
-      const r = host.getBoundingClientRect()
+      const r = renderer.domElement.getBoundingClientRect()
       return Math.atan2(e.clientY - r.top - ((1 - p.y) / 2) * r.height, e.clientX - r.left - ((p.x + 1) / 2) * r.width)
     }
     function down(e) {
@@ -383,7 +383,7 @@
     // The Tone's spikes reach for it too, and for a finger on a phone.
     const lean = (e) => {
       if (!camera.position.z) return // not laid out yet
-      const r = host.getBoundingClientRect()
+      const r = renderer.domElement.getBoundingClientRect()
       const p = tone.group.getWorldPosition(new THREE.Vector3()).project(camera)
       const [dx, dy] = [e.clientX - r.left - ((p.x + 1) / 2) * r.width, e.clientY - r.top - ((1 - p.y) / 2) * r.height]
       toward.set(dx, -dy, 90)
@@ -391,7 +391,7 @@
       wake()
       if (e.pointerType !== 'mouse') return
       wantX = Math.max(-1.6, Math.min(1.6, ((e.clientX - r.left - r.width / 2) / innerWidth) * 2.4))
-      wantY = Math.max(-1.6, Math.min(1.6, ((e.clientY - r.top - r.height / 2) / innerHeight) * 2.4))
+      wantY = Math.max(-1.6, Math.min(1.6, ((e.clientY - host.getBoundingClientRect().top - host.clientHeight / 2) / innerHeight) * 2.4))
       wake()
     }
     const leave = () => { wantX = wantY = 0; wake() }
@@ -469,8 +469,12 @@
     const size = new ResizeObserver(() => {
       const { width, height } = host.getBoundingClientRect()
       if (!width || !height) return
-      renderer.setSize(width, height)
+      // Extend the frustum above the existing composition for the raised lid.
+      const extra = Math.ceil(height * .32)
+      renderer.setSize(width, height + extra)
+      renderer.domElement.style.top = -extra + 'px'
       arrange(width / height)
+      camera.setViewOffset(width, height, 0, -extra, width, height + extra)
       wake()
     })
     size.observe(host)
@@ -518,6 +522,6 @@
 {/if}
 
 <style>
-  .deck { width: 100%; height: 100%; touch-action: none; mask: linear-gradient(90deg, transparent, #000 2% 95%, transparent), linear-gradient(#000 90%, transparent); mask-composite: intersect; }
-  .deck :global(canvas) { display: block; }
+  .deck { position: relative; width: 100%; height: 100%; touch-action: none; }
+  .deck :global(canvas) { position: absolute; left: 0; display: block; pointer-events: none; mask: linear-gradient(90deg, transparent, #000 2% 95%, transparent), linear-gradient(#000 93%, transparent); mask-composite: intersect; }
 </style>

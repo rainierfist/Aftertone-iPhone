@@ -96,13 +96,17 @@
       const W = img.parentElement.clientWidth, H = img.parentElement.clientHeight
       const iw = img.naturalWidth, ih = img.naturalHeight
       if (!W || !iw) return
-      const { x, y, h } = head ?? { x: 0.5, y: 0.32, h: 0.56 } // most portraits, when nobody was found
+      const home = !!img.parentElement.parentElement.querySelector('.hero > .deck')
+      const concert = home && url === '/artists/drake.jpg'
+      const { x, y, h } = concert ? { x: .486, y: .426, h: .265 } : head ?? { x: 0.5, y: 0.32, h: 0.56 }
       const mobile = innerWidth <= 760
       const s = mobile ? Math.max(W / iw, Math.min(H / ih, W * 0.77 / (h * ih))) : Math.max(W / iw, H / ih)
       const wide = iw * s, high = ih * s
-      const left = Math.min(0, Math.max(W - wide, (mobile ? 0.5 : spot.x) * W - x * wide))
+      const left = Math.min(0, Math.max(W - wide, (mobile ? 0.5 : home ? .54 : spot.x) * W - x * wide))
       const crown = 44 - (y - h / 2) * high // the lowest the photo must start for the hair to clear the window's edge
-      const top = mobile ? Math.max(crown, H * 0.41 - y * high) : Math.max(crown, Math.min(0, Math.max(H - high, spot.y * H - y * high)))
+      const top = mobile ? Math.max(crown, H * 0.41 - y * high)
+        : home ? Math.max(crown, Math.min(215, H * .245) - y * high)
+        : Math.max(crown, Math.min(0, Math.max(H - high, spot.y * H - y * high)))
       img.style.cssText = `width: ${wide}px; height: ${high}px; left: ${left}px; top: ${top}px`
       const t = Math.max(0, -top), b = Math.max(0, top + high - H)
       img.style.setProperty('--x', `transparent ${-left}px, rgb(0 0 0 / 0.32) ${W * 0.48 - left}px, #000 ${W * 0.78 - left}px`)
