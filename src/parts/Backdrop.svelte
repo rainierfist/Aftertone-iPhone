@@ -71,9 +71,10 @@
       const deck = box.parentElement.querySelector('.hero > .deck')
       const safe = parseFloat(getComputedStyle(box.parentElement).paddingTop) - 74
       const H = box.clientHeight
-      const room = deck ? 145 : 190
+      const room = deck ? 174 : 190
       const center = Math.max(0, safe) + 60 + room / 2
-      const height = head ? Math.max(box.clientWidth, Math.min(H, (room - 16) / head.h)) : H * .8
+      const height = deck && drake ? Math.min(800, H * .98)
+        : head ? Math.max(box.clientWidth, Math.min(H, (room - 16) / head.h)) : H * (deck ? .98 : .8)
       const offset = center - height * (head?.y ?? .29)
       img.style.height = height + 'px'
       img.style.top = offset + 'px'

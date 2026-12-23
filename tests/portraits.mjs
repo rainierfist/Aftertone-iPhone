@@ -42,4 +42,20 @@ try {
      console.log(name,page,await img.boundingBox())
    }
  }
+ const desktop=await browser.newPage({viewport:{width:1366,height:840}})
+ const artist={title:'Drake',kind:'artist',art:'/artists/drake.jpg',id:246791}
+ await desktop.route('**/api/*',r=>{
+   const cmd=r.request().url().split('/').pop()
+   return r.fulfill({json:cmd==='library'?{rev:1,library:{}}:cmd==='search'?{artists:[artist],tracks:[],albums:[],playlists:[]}:cmd==='artist'?{name:'Drake',art:artist.art,fans:100000,albums:[],related:[],tracks:[]}:{world:[{artist:'Drake',title:'Radio song',id:'1',duration:200,art:''}],picked:[],indonesia:[],releases:[],albums:[],playlists:[],artists:[],like:[]}})
+ })
+ await desktop.goto('http://127.0.0.1:43129/')
+ await desktop.locator('.back img[data-set]').waitFor({timeout:30000})
+ await desktop.waitForTimeout(1700)
+ await desktop.screenshot({path:'desktop-home.png'})
+ await desktop.locator('#search').fill('Drake')
+ await desktop.getByText('Drake',{exact:true}).last().click()
+ await desktop.getByText('Change picture').waitFor()
+ await desktop.locator('.back img[data-set]').waitFor({timeout:30000})
+ await desktop.waitForTimeout(1400)
+ await desktop.screenshot({path:'desktop-drake.png'})
 } finally {await browser.close();server.httpServer.close()}

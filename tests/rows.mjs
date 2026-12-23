@@ -61,10 +61,13 @@ try {
  assert.equal(opens,1)
  assert.deepEqual(errors,[])
  console.log('Row hover, both drag directions and click passed')
+ await page.getByRole('button',{name:'Home',exact:true}).first().click()
+ await page.locator('nav .tabWave').waitFor({state:'attached',timeout:1500})
+ await page.locator('nav .tabWave').waitFor({state:'detached',timeout:3000})
  const phone=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
  phone.on('pageerror',e=>errors.push(e.stack))
  await phone.addInitScript(()=>{
-   const t = {title:'Example',artists:[{name:'Singer'}],video_id:'abcdef12345',duration_sec:195}
+   const t = {title:'Example',artists:[{name:'Drake'}],video_id:'abcdef12345',duration_sec:195}
    window.calls=[]
    window.webkit={messageHandlers:{aftertone:{postMessage:async raw=>{
      const {cmd,args} = JSON.parse(raw)
@@ -88,13 +91,15 @@ try {
    await phone.screenshot({path:'phone-home.png'})
  }
  await phone.getByRole('button',{name:'Search',exact:true}).click()
+ await phone.locator('nav .tabWave').waitFor({state:'attached',timeout:1500})
+ await phone.locator('nav .tabWave').waitFor({state:'detached',timeout:3000})
  await phone.waitForTimeout(1200)
  if (process.env.AFTERTONE_PREVIEW) await phone.screenshot({path:'phone-search.png'})
  const back = await phone.getByRole('button',{name:'Back',exact:true}).boundingBox()
  const forward = await phone.getByRole('button',{name:'Forward',exact:true}).boundingBox()
  assert(Math.abs(back.x + forward.x + forward.width - 390)<2)
  await phone.locator('#search').fill('Example')
- await phone.getByRole('button',{name:'Play Example by Singer'}).click()
+ await phone.getByRole('button',{name:'Play Example by Drake'}).click()
  await phone.waitForFunction(()=>calls.some(c=>c.cmd==='queue'))
  const q = await phone.evaluate(()=>calls.find(c=>c.cmd==='queue').args.queue.map(t=>t.title))
  assert.deepEqual(q,['Example','Radio song'])

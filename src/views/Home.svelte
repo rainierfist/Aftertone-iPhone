@@ -92,7 +92,7 @@
   @media (max-width: 760px) {
     .hero { display: flex; flex-direction: column-reverse; align-items: stretch; height: auto; margin: 0; }
     .deck { height: min(104vw, 52vh); margin: 0 -16px; }
-    .page:has(:global(.nativePortrait)) .deck { margin-top: 134px; height: min(94vw, 43vh); }
+    .page:has(:global(.nativePortrait)) .deck { margin-top: 144px; }
     .words :global(h1) { margin: 8px 0 12px; }
     .acts { margin-top: 18px; }
   }
