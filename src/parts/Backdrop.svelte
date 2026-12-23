@@ -73,7 +73,7 @@
       const H = box.clientHeight
       const room = deck ? 145 : 190
       const center = Math.max(0, safe) + 60 + room / 2
-      const height = head ? Math.min(H, (room - 16) / head.h) : H * .8
+      const height = head ? Math.max(box.clientWidth, Math.min(H, (room - 16) / head.h)) : H * .8
       const offset = center - height * (head?.y ?? .29)
       img.style.height = height + 'px'
       img.style.top = offset + 'px'
@@ -85,7 +85,7 @@
     position()
     let active = true
     if (!drake) findHead(url).then(face => {
-      if (active && face?.h > .08) { head = face; position() }
+      if (active && face?.h > .08 && face.h < .75 && face.y < .72) { head = face; position() }
     }).catch(() => {})
     return () => { active = false; resize.disconnect() }
   }
