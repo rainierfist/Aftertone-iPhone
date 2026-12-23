@@ -4,7 +4,8 @@ export const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 // Runs a view change as one continuous move. `from` is the artwork that travels into the next page.
 export function travel(change, from) {
-  if (!document.startViewTransition || calm.matches || document.hidden) return change()
+  // iOS snapshots include the persistent player and blend two complete menus together.
+  if (matchMedia("(max-width: 760px)").matches || !document.startViewTransition || calm.matches || document.hidden) return change()
   if (from) from.style.viewTransitionName = 'cover'
   const t = document.startViewTransition(async () => {
     if (from) from.style.viewTransitionName = ''

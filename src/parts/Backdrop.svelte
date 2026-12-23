@@ -84,7 +84,7 @@
   }
 </script>
 
-<div class={['back', { low }]} aria-hidden="true">
+<div class={['back', { low, libraryArt: figure === 0 && look?.hue === 128 }]} aria-hidden="true">
   {#if found}{#key found}<img src={sized(found, sharp)} alt="" {@attach place(found)} />{/key}
   {:else if found === ''}<i style:--figure="url(/figures/{figure}.webp)" style:--x="{[204, 250, 204][figure]}px"></i><i class="two" style:--figure="url(/figures/{figure}b.webp)" style:--x="{[204, 250, 204][figure]}px"></i>{#if tag}<p>{tag}</p>{/if}{/if}
 </div>
@@ -108,6 +108,7 @@
       mask-composite: intersect;
       opacity: 0.55;
     }
+    .libraryArt i { mask-position: center, 53% 19%; mask-size: auto, auto 65%; }
     img { mask: linear-gradient(transparent, #000 24%, #000 52%, transparent 95%); opacity: 0; }
     .back { mask: linear-gradient(#000 56%, transparent 100%); }
     img:global([data-set]) { opacity: 0.68; }

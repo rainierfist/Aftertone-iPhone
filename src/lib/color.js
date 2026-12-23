@@ -51,9 +51,9 @@ const recent = [] // the last two colours
 let shown = '' // the heading on screen
 
 async function choose({ key, art, hue }) {
-  if (hue !== undefined) return [hue, ...INKS].find((h) => apart(h, tint.h) > 42 || h === tint.h)
+  if (hue !== undefined) return hue
   const old = chosen.get(key)
-  if (old !== undefined && (key === shown || apart(old, tint.h) > 42)) return old
+  if (old !== undefined) return old
   const found = art ? await read(sized(art, 250)).catch(() => []) : [] // some hosts do not allow reading pixels
   const start = [...key].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7)
   const spare = INKS.map((_, i) => INKS[(start + i) % INKS.length])
@@ -70,8 +70,8 @@ let base = null, queued = false, run = 0
 async function apply() {
   queued = false
   const look = claims.at(-1) ?? base
-  if (!look) return
   const id = ++run
+  if (!look) return
   const h = await choose(look)
   if (id !== run) return
   shown = look.key ?? ''
@@ -80,7 +80,9 @@ async function apply() {
   if (recent.length > 2) recent.shift()
   tint.h = h
   const root = document.documentElement.style
-  root.setProperty('--h', h.toFixed(1))
+  // Unwrap around the currently visible hue, including interrupted transitions.
+  const visible = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--h')) || 0
+  root.setProperty('--h', (h + 360 * Math.round((visible-h)/360)).toFixed(1))
   root.setProperty('--c', tint.c)
   root.setProperty('--bright', (0.75 + 0.09 * Math.exp(-(((h - 118) / 48) ** 2))).toFixed(3)) // yellow and lime need more light
   dispatchEvent(new Event('worn'))

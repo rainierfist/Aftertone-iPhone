@@ -93,7 +93,7 @@ pub async fn search(ctx: &Ctx, q: &str) -> R<Value> {
             }
             t
         }).collect(),
-        _ => known,
+        _ => known.clone(),
     };
     // Prefer the catalogue recording over an extended upload of the same title.
     let mut ranked = Vec::new();

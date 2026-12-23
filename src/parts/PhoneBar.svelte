@@ -37,7 +37,7 @@
   {/if}
   <nav>
     {#each tabs as [view, label, icon]}
-      <button class={{ on: on(view) }} onclick={() => go(view, view === 'search' ? { q: '', source: 'all' } : {})}><Icon name={icon} size={23} />{label}</button>
+      <button class={{ on: on(view) }} onclick={() => nav.view.name !== view && go(view, view === 'search' ? { q: '', source: 'all' } : {})}><Icon name={icon} size={23} />{label}</button>
     {/each}
   </nav>
 </footer>

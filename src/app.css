@@ -89,6 +89,8 @@ ol > li:nth-child(-n + 14), article:nth-child(-n + 8) > .open { animation: rise 
 
 @media (max-width: 760px) {
   body { font-size: 15px; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; overscroll-behavior: none; }
+  .page { animation: enter-page 150ms ease-out; }
+  @keyframes enter-page { from { opacity: 0.65; } }
   .page { padding: calc(env(safe-area-inset-top) + 74px) 16px calc(env(safe-area-inset-bottom) + 170px); }
   ::-webkit-scrollbar { display: none; }
 }

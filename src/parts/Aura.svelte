@@ -70,6 +70,11 @@ void main() {
     flat()
     load(old)
     load(now)
+    const previous = document.createElement("canvas")
+    previous.width = previous.height = 32
+    const mix = previous.getContext("2d")
+    mix.drawImage(small,0,0)
+    let target = pen.getImageData(0,0,32,32)
 
     let frame, last = 0, t = 40, fade = 1, swell = 0, gone = false
     function draw(ms) {
@@ -81,7 +86,7 @@ void main() {
       const moving = player.playing && !calm.matches
       t += dt * (moving ? 0.8 + swell * 1.6 : 0.12)
       swell += (energy() - swell) * (1 - Math.exp(-6 * dt))
-      fade = Math.min(1, fade + dt / 1.1)
+      fade = Math.min(1, fade + dt / 0.46)
       gl.viewport(0, 0, canvas.width, canvas.height)
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, old)
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, now)
@@ -111,7 +116,15 @@ void main() {
       const id = ++asked
       const show = () => {
         if (id !== asked || gone) return
-        ;[old, now] = [now, old]
+        // Preserve the actual intermediate colour when another tab interrupts a fade.
+        const dest = pen.getImageData(0,0,32,32)
+        pen.putImageData(target,0,0)
+        mix.globalAlpha = fade * fade * (3 - 2 * fade)
+        mix.drawImage(small,0,0)
+        pen.drawImage(previous,0,0)
+        load(old)
+        target = dest
+        pen.putImageData(dest,0,0)
         load(now)
         fade = 0
         wake()
@@ -120,8 +133,8 @@ void main() {
       if (!url) return void (timer = setTimeout(() => { flat(); show() }, 120))
       const img = new Image()
       img.crossOrigin = 'anonymous'
-      img.onload = () => { pen.filter = 'blur(1px)'; pen.drawImage(img, 0, 0, 32, 32); try { pen.getImageData(0, 0, 1, 1); stain() } catch { flat() } show() }
-      img.onerror = () => { flat(); show() }
+      img.onload = () => { if (id !== asked || gone) return; pen.filter = 'blur(1px)'; pen.drawImage(img, 0, 0, 32, 32); try { pen.getImageData(0, 0, 1, 1); stain() } catch { flat() } show() }
+      img.onerror = () => { if (id !== asked || gone) return; flat(); show() }
       timer = setTimeout(() => (img.src = sized(url, 250)), 120) // song and colour often change together
     })
     $effect(() => { player.playing; wake() })
