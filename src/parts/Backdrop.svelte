@@ -123,6 +123,8 @@
     opacity: 0.8; mask: linear-gradient(transparent, #000 19%, #000 48%, transparent 94%);
     animation: portraitIn 320ms ease-out;
   }
+  /* Keep the face in the open space above the artist name. */
+  img.nativePortrait[src="/artists/drake.jpg"] { height: min(57svh, 125vw); }
   @keyframes portraitIn { from { opacity: 0; } }
   @keyframes unveil { from { opacity: 0; scale: 1.08; filter: blur(16px); } }
   @media (max-width: 760px) {
