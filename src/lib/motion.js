@@ -1,6 +1,38 @@
 import { tick } from 'svelte'
+import { cubicOut } from 'svelte/easing'
 
 export const calm = matchMedia('(prefers-reduced-motion: reduce)')
+
+// How things within a page come and go. Nothing appears, disappears or jumps in a single frame.
+
+/** Fades in or out where it is. */
+export function melt(node, { ms = 220, delay = 0, grow = 1 } = {}) {
+  const full = +getComputedStyle(node).opacity
+  return { duration: calm.matches ? 0 : ms, delay: calm.matches ? 0 : delay, easing: cubicOut,
+    css: (t, u) => `opacity: ${t * full};${grow === 1 ? '' : ` scale: ${1 - u * (1 - grow)};`}` }
+}
+/** Fades out above what takes its place, which can settle at once. */
+export function giveWay(node, { ms = 180, delay = 0 } = {}) {
+  const { offsetTop: top, offsetLeft: left, offsetWidth: width } = node
+  Object.assign(node.style, { position: 'absolute', top: `${top}px`, left: `${left}px`, width: `${width}px`, margin: 0, pointerEvents: 'none' })
+  return melt(node, { ms, delay })
+}
+/** Opens up room for itself, or gives it back. */
+export function fold(node, { ms = 300 } = {}) {
+  if (calm.matches) return { duration: 0 }
+  const s = getComputedStyle(node)
+  const gap = parseFloat(getComputedStyle(node.parentElement).rowGap) || 0
+  const sides = ['height', 'padding-top', 'padding-bottom', 'margin-top', 'border-top-width', 'border-bottom-width'].map((k) => [k, parseFloat(s.getPropertyValue(k)) || 0])
+  const below = parseFloat(s.marginBottom) || 0
+  return { duration: ms, easing: cubicOut,
+    css: (t) => `overflow: clip; min-height: 0; opacity: ${t}; ${sides.map(([k, v]) => `${k}: ${v * t}px`).join('; ')}; margin-bottom: ${below * t - gap * (1 - t)}px` }
+}
+/** For `animate:`: what stays moves to its new place. Rows far outside the window are left alone. */
+export function shift(node, { from, to }) {
+  const [x, y] = [from.left - to.left, from.top - to.top]
+  const near = Math.min(from.top, to.top) < innerHeight + 100 && Math.max(from.bottom, to.bottom) > -100
+  return { duration: calm.matches || !near || !(x || y) ? 0 : 340, easing: cubicOut, css: (t, u) => `translate: ${x * u}px ${y * u}px` }
+}
 
 // Runs a view change as one continuous move. `from` is the artwork that travels into the next page.
 export function travel(change, from) {
@@ -9,7 +41,7 @@ export function travel(change, from) {
   if (from) from.style.viewTransitionName = 'cover'
   const t = document.startViewTransition(async () => {
     if (from) from.style.viewTransitionName = ''
-    change()
+    await change()
     await tick()
   })
   t.ready.catch(() => {}) // a quicker click simply replaces the move in progress

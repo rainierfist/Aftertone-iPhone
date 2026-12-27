@@ -21,3 +21,13 @@ export const sized = (url, px) =>
   (url || '').replace('http://stream.localhost/', STREAM).replace(/\/1000x1000(-|bb)/, `/${px}x${px}$1`).replace(/=w\d+-h\d+/, `=w${px}-h${px}`)
 
 export const isLink = (s) => /^(https?:\/\/|spotify:|(www\.|open\.|music\.|m\.)?[a-z0-9-]+\.(com|be|link|net|org)\/)\S+$/i.test(s.trim())
+
+// A list may hold a song twice. Each copy gets a name of its own that stays with it when others come and go.
+export const named = (tracks) => {
+  const seen = new Map()
+  return tracks.map((t) => {
+    const n = seen.get(t.id) ?? 0
+    seen.set(t.id, n + 1)
+    return { t, key: n ? `${t.id} ${n}` : t.id }
+  })
+}

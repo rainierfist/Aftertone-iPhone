@@ -4,6 +4,7 @@
   import { go } from '../lib/nav.svelte.js'
   import Case from './Case.svelte'
   import Icon from './Icon.svelte'
+  import { fold, melt, giveWay } from '../lib/motion.js'
   let links = $state('')
   let jobs = $state([]) // { name, note, list }
   let picker
@@ -41,9 +42,9 @@
   <p class="dim">Links work for public playlists on Spotify, Apple Music, Deezer, YouTube, YouTube Music and SoundCloud. The name, cover, owner and description come along. For private lists, or Spotify lists over 100 songs, choose a CSV file exported from your account.</p>
   <ul aria-live="polite">
     {#each jobs as j}
-      <li>
-        {#if j.list}<button onclick={() => go('mine', { id: j.list.id })}><Case url={j.list.art} track={j.list.art ? null : j.list.tracks[0]} size={48} /><span><strong class="clip">{j.list.title}</strong><small class="dim">{j.note}</small></span><Icon name="forward" size={18} /></button>
-        {:else}<span><strong class="clip">{j.name}</strong><small class="dim">{j.note}</small></span>{/if}
+      <li in:fold>
+        {#if j.list}<button in:melt onclick={() => go('mine', { id: j.list.id })}><Case url={j.list.cover || j.list.art} track={j.list.cover || j.list.art ? null : j.list.tracks[0]} size={48} /><span><strong class="clip">{j.list.title}</strong><small class="dim">{j.note}</small></span><Icon name="forward" size={18} /></button>
+        {:else}<span out:giveWay><strong class="clip">{j.name}</strong><small class="dim">{j.note}</small></span>{/if}
       </li>
     {/each}
   </ul>

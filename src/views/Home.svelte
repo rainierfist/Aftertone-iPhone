@@ -20,6 +20,7 @@
   import { afterglow } from '../lib/afterglow.js'
   import { songLook } from '../lib/color.js'
   import { nav, showStage } from '../lib/nav.svelte.js'
+  import { giveWay } from '../lib/motion.js'
   let { active = true } = $props()
   let data = $state(cached)
   let error = $state('')
@@ -73,7 +74,7 @@
   {:else if error}
     <div class="note">The charts could not be loaded. {error}<br /><button class="pill" onclick={load}>Try again</button></div>
   {:else}
-    <p class="note">Loading the charts…</p>
+    <p class="note" out:giveWay>Loading the charts…</p>
   {/if}
 </div>
 

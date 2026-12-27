@@ -1,7 +1,7 @@
 <script>
   import { invoke } from '../lib/api.svelte.js'
   import { patchTrack } from '../lib/library.svelte.js'
-  import { tilt } from '../lib/motion.js'
+  import { tilt, melt, calm } from '../lib/motion.js'
   import { sized } from '../lib/format.js'
   import { isBlank, photoOf, picked } from '../lib/pictures.js'
   // `artist` is the name when the picture shows a person.
@@ -28,6 +28,13 @@
     if (++tries < 4) setTimeout(() => (failed = ''), 2500 * tries)
   }
 
+  // A picture still on its way fades in when it is there; the one before it stays beneath until then.
+  function develop(img) {
+    if (img.complete || calm.matches) return
+    img.style.opacity = 0
+    img.onload = () => { img.style.opacity = ''; img.animate([{ opacity: 0 }, { opacity: 1 }], 280) }
+  }
+
   function whenSeen(node) {
     if (src || !track?.id.startsWith('sp:')) return
     const io = new IntersectionObserver(async ([e]) => {
@@ -47,15 +54,15 @@
 
 <span class={{ round, lean }} style:--size={typeof size === 'number' ? `${size}px` : size} {@attach whenSeen} {@attach lean && tilt}>
   {#if src && failed !== src}
-    <img src={sized(src, px)} alt="" loading="lazy" draggable="false" onerror={retry} />
+    {#key src}<img src={sized(src, px)} alt="" loading="lazy" draggable="false" onerror={retry} {@attach develop} out:melt={{ ms: 700 }} />{/key}
   {/if}
 </span>
 
 <style>
-  span { display: block; width: var(--size); aspect-ratio: 1; border-radius: 5px; overflow: hidden; background: var(--raise); flex: none; }
+  span { display: block; position: relative; width: var(--size); aspect-ratio: 1; border-radius: 5px; overflow: hidden; background: var(--raise); flex: none; }
   .lean { transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); position: relative; will-change: transform; }
   .lean::after { content: ''; position: absolute; inset: 0; border-radius: inherit; opacity: 0; transition: opacity 0.35s; pointer-events: none; background: radial-gradient(circle at var(--lx, 50%) var(--ly, 50%), rgb(255 255 255 / 0.32), transparent 55%); mix-blend-mode: soft-light; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.25); }
   .lean:global([data-lit])::after { opacity: 1; }
   .round { border-radius: 50%; }
-  img { width: 100%; height: 100%; object-fit: cover; }
+  img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 </style>

@@ -1,5 +1,6 @@
 <script>
   import { iphone, native } from '../lib/iphone.js'
+  import { melt } from '../lib/motion.js'
   import { nav, go } from '../lib/nav.svelte.js'
   import { player, current, playNext, enqueue } from '../lib/player.svelte.js'
   import { library, local, isLiked, toggleLike, addTo, createPlaylist, save, toast } from '../lib/library.svelte.js'
@@ -28,7 +29,7 @@
 
 <svelte:window onclick={() => (nav.menu = null)} onkeydown={(e) => e.key === 'Escape' && (nav.menu = null)} onresize={() => (nav.menu = null)} />
 
-<div class="menu" bind:this={el} style:left="{x}px" style:top="{y}px" role="menu">
+<div class="menu" bind:this={el} style:left="{x}px" style:top="{y}px" role="menu" out:melt={{ ms: 150, grow: 0.97 }}>
   <button role="menuitem" onclick={act(playNext)}>Play next</button>
   <button role="menuitem" onclick={act(enqueue)}>Add to queue</button>
   <button role="menuitem" onclick={act(toggleLike)}>{isLiked(m.track) ? 'Remove from liked songs' : 'Like'}</button>

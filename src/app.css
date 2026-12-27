@@ -1,5 +1,7 @@
 /* One hue and chroma, read from the playing artwork, colour the whole app. */
 @property --h { syntax: '<number>'; inherits: true; initial-value: 25; }
+@property --r { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --veil { syntax: '<number>'; inherits: true; initial-value: 1; }
 @property --c { syntax: '<number>'; inherits: true; initial-value: 0.19; }
 
 :root {
@@ -52,7 +54,7 @@ img { display: block; -webkit-user-drag: none; }
 .icon.on { color: var(--accent); }
 .play { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--accent); color: var(--on-accent); flex: none; transition: transform 0.15s; }
 .play:hover { transform: scale(1.05); }
-.pill { padding: 8px 16px; border-radius: 99px; background: var(--raise); font-weight: 600; white-space: nowrap; }
+.pill { transition: background 0.2s, color 0.2s, transform 0.2s; padding: 8px 16px; border-radius: 99px; background: var(--raise); font-weight: 600; white-space: nowrap; }
 .pill:hover { background: var(--hover); }
 .pill.on { background: var(--text); color: var(--bg); }
 .pill:active { transform: scale(0.95); }
@@ -75,8 +77,9 @@ img { display: block; -webkit-user-drag: none; }
 .icon { transition: color 0.15s, background 0.15s, transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.6); }
 .icon.on svg { animation: pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.6); }
 .toasts p, dialog[open], .menu { animation: rise 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
-ol > li:nth-child(-n + 14), article:nth-child(-n + 8) > .open { animation: rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) calc(min(sibling-index(), 14) * 28ms) backwards; }
+article:nth-child(-n + 8) > .open { animation: rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) calc(min(sibling-index(), 14) * 28ms) backwards; }
 @keyframes pop { 40% { transform: scale(1.28); } }
+.note { animation: rise 0.34s cubic-bezier(0.16, 1, 0.3, 1); }
 @keyframes rise { from { opacity: 0; translate: 0 14px; } }
 ::view-transition-old(root) { animation: 0.16s ease-in both fade; }
 ::view-transition-new(root) { animation: 0.34s cubic-bezier(0.16, 1, 0.3, 1) both arrive; }

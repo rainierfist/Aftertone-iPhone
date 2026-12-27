@@ -10,20 +10,22 @@
   import { afterglow } from '../lib/afterglow.js'
   import { go } from '../lib/nav.svelte.js'
   import Pictures from '../parts/Pictures.svelte'
+  import { fold, melt, giveWay } from '../lib/motion.js'
   let { id, seed } = $props()
   let picking = $state(false)
   const short = (n) => Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n)
 </script>
 
 {#await invoke('artist', { id })}
-  <div class="page">
-    {#if seed}<header><div class="cover"><Art url={seed.art} artist={seed.title} size="var(--art, 208px)" round /></div><div><Poster text={seed.title} /></div></header>{:else}<p class="note">Loading…</p>{/if}
+  <!-- The name already stands where it will stay, and the picture waits where the photo is to appear. -->
+  <div class="page" out:giveWay={{ ms: 260, delay: 160 }}>
+    {#if seed}<header class="hero"><div class="cover"><Art url={seed.art} artist={seed.title} size="var(--art)" round /></div><Poster text={seed.title} tall={150} /></header>{:else}<p class="note">Loading…</p>{/if}
   </div>
 {:then a}
-  <div class="page">
+  <div class="page" in:melt={{ ms: 420 }}>
     <Backdrop photo={a.art?.includes('/artist//') ? '' : a.art} artist={{ id, name: a.name }} tracks={a.tracks} look={{ key: `artist ${a.name}`, art: a.art }} />
     <header class="hero">
-      <Poster text={a.name} tall={150} />
+      <Poster text={a.name} tall={150} still={!!seed} />
       <dl>
         <div><dt>{short(a.fans)}</dt><dd>Fans on Deezer</dd></div>
         <div><dt>{a.albums.length}</dt><dd>Albums and singles</dd></div>
@@ -35,7 +37,7 @@
         <button class="icon" onclick={() => shufflePlay(a.tracks, a.name)} aria-label="Shuffle"><Icon name="shuffle" size={22} /></button>
         <button class={['pill', { on: picking }]} onclick={() => (picking = !picking)} aria-expanded={picking}>Change picture</button>
       </div>
-      {#if picking}<Pictures name={a.name} art={a.art?.includes('/artist//') ? '' : a.art} />{/if}
+      {#if picking}<div class="room" transition:fold><Pictures name={a.name} art={a.art?.includes('/artist//') ? '' : a.art} /></div>{/if}
     </header>
     <Tracks tracks={a.tracks} context={a.name} />
     <Cards title="Albums and singles" items={a.albums} tall />
@@ -46,15 +48,14 @@
 {/await}
 
 <style>
-  .hero { display: block !important; max-width: min(640px, 56%); min-height: 400px; padding-top: 40px; }
+  .hero { --art: 230px; max-width: min(640px, 56%); min-height: 400px; padding-top: 40px; }
+  .room { display: grid; }
   dl { display: flex; gap: 38px; }
   dt { font: 800 34px/1 var(--display); letter-spacing: -0.045em; }
   dd { margin: 0; color: var(--dim); font-size: 13px; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
-  header { display: flex; align-items: center; gap: 36px; --art: 230px; }
-  header > div:last-child { min-width: 0; flex: 1; max-width: 760px; }
-  .cover { view-transition-name: cover; }
-  @media (max-width: 760px) { header { --art: 116px; gap: 18px; } .hero { padding-top: 190px; min-height: 0; max-width: none; } dl { gap: 24px; } dt { font-size: 23px; } }
+  .cover { view-transition-name: cover; position: absolute; top: 120px; right: 9%; }
+  @media (max-width: 760px) { .cover { top: 96px; right: auto; } .hero { --art: 150px; padding-top: 190px; min-height: 0; max-width: none; } dl { gap: 24px; } dt { font-size: 23px; } }
   header :global(h1) { margin-bottom: 16px; }
   .acts { display: flex; align-items: center; gap: 12px; margin: 24px 0 18px; }
 </style>

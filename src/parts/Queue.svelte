@@ -3,14 +3,16 @@
   import Art from './Art.svelte'
   import { player, current, start, removeAt } from '../lib/player.svelte.js'
   import { library, save } from '../lib/library.svelte.js'
-  const upcoming = $derived(player.queue.slice(player.index + 1, player.index + 101))
+  import { named } from '../lib/format.js'
+  import { melt, shift, giveWay } from '../lib/motion.js'
+  const upcoming = $derived(named(player.queue.slice(player.index + 1, player.index + 101)))
 </script>
 
 <div class="queue">
   {#if current()}
     {#if player.context}<p class="dim from clip">Playing from {player.context}</p>{/if}
-    {#each upcoming as t, i (t.id + i)}
-      <div class="row">
+    {#each upcoming as { t, key }, i (key)}
+      <div class="row" animate:shift in:melt out:melt={{ ms: 160 }}>
         <button class="go" onclick={() => start(player.index + 1 + i)}>
           <Art track={t} />
           <span><strong class="clip">{t.title}</strong><small class="clip dim">{t.artist}</small></span>
@@ -18,7 +20,7 @@
         <button class="icon" onclick={() => removeAt(player.index + 1 + i)} aria-label="Remove {t.title}"><Icon name="close" size={15} /></button>
       </div>
     {:else}
-      <p class="dim">Nothing is lined up after this song.</p>
+      <p class="dim" in:melt={{ delay: 120 }} out:giveWay>Nothing is lined up after this song.</p>
     {/each}
   {:else}
     <p class="dim">Songs you play next line up here.</p>

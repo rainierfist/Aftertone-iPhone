@@ -1,7 +1,7 @@
 <script>
   // A title set like a poster: as large as its longest line allows.
   import { headline } from '../lib/format.js'
-  let { text: full, tall = 120 } = $props()
+  let { text: full, tall = 120, still = false } = $props() // `still` where the same words stood a moment ago
 
   const lines = $derived.by(() => {
     const text = headline(full)
@@ -37,7 +37,7 @@
   }
 </script>
 
-<h1 aria-label={full} {@attach fit}>
+<h1 class={{ still }} aria-label={full} {@attach fit}>
   {#key full}
     {#each lines as line, i}
       <span class="line" aria-hidden="true" style:--i={i}><span>{line}</span></span>
@@ -50,5 +50,6 @@
   h1:global([data-set]) { opacity: 1; }
   .line { display: block; white-space: nowrap; overflow: clip; overflow-clip-margin: 0.24em; }
   .line > span { display: inline-block; animation: up 0.8s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i) * 80ms) backwards; }
+  .still .line > span { animation: none; }
   @keyframes up { from { transform: translateY(70%) scaleY(0.2); opacity: 0; } }
 </style>

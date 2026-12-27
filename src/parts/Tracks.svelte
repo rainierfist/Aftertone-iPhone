@@ -4,10 +4,18 @@
   import { player, current, playList, toggle, prepare, warm } from '../lib/player.svelte.js'
   import { isLiked, toggleLike } from '../lib/library.svelte.js'
   import { go, openMenu } from '../lib/nav.svelte.js'
-  import { clock } from '../lib/format.js'
+  import { clock, named } from '../lib/format.js'
+  import { melt, shift, calm } from '../lib/motion.js'
+  import { untrack } from 'svelte'
   let { tracks, radio = false, context = '', playlist = null, album = true } = $props()
   const albums = $derived(album && tracks.some((t) => t.album))
   const isNow = (t) => current()?.id === t.id
+
+  const rows = $derived(named(tracks))
+  // The first rows of a new list rise in one after another. Rows that only move up later do not start over.
+  const enter = (li, i) => {
+    if (i < 14 && !calm.matches) li.animate([{ opacity: 0, translate: '0 14px' }, { opacity: 1, translate: '0 0' }], { duration: 500, delay: i * 28, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' })
+  }
 
   // Once the page rests, the first songs in sight are opened ahead of a click.
   function sight(ol) {
@@ -28,8 +36,8 @@
 </script>
 
 <ol class={{ album: albums }} {@attach sight}>
-  {#each tracks as t, i (t.id + i)}
-    <li class={{ now: isNow(t) }} onpointerenter={() => prepare(t)} onpointerleave={() => prepare()} oncontextmenu={(e) => openMenu(e, t, { playlist })}>
+  {#each rows as { t, key }, i (key)}
+    <li class={{ now: isNow(t) }} animate:shift out:melt={{ ms: 160 }} {@attach (li) => enter(li, untrack(() => i))} onpointerenter={() => prepare(t)} onpointerleave={() => prepare()} oncontextmenu={(e) => openMenu(e, t, { playlist })}>
       <button class="main" onclick={() => (isNow(t) ? toggle() : radio ? playList([t], 0, context) : playList(tracks, i, context))} aria-label="{isNow(t) && player.playing ? 'Pause' : 'Play'} {t.title} by {t.artist}">
         <span class="n">
           <i class="dim">{i + 1}</i>

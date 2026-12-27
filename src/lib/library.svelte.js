@@ -1,10 +1,13 @@
 import { invoke, desktop } from './api.svelte.js'
 import { playlistsIn } from './csv.js'
+import { choosePhoto, dropPhoto } from './photos.js'
 
 // Everything the listener owns. Saved as one JSON file by the backend.
 export const library = $state({
   liked: [],
-  playlists: [], // { id, title, tracks }, and for imported ones { from, kind, art, subtitle, detail, count }
+  // { id, title, tracks, detail }, for imported ones also { from, kind, art, subtitle, count }, and the
+  // listener's own photos: { cover, back }
+  playlists: [],
   history: [], // most recent first
   folders: [],
   volume: 0.8,
@@ -118,6 +121,28 @@ export function createPlaylist(title, tracks = [], info = {}) {
   library.playlists.unshift(p)
   save()
   return p
+}
+
+/** When a playlist was made, which its id begins with. */
+export const madeOn = (p) => new Date(parseInt(p.id.slice(0, 8), 36))
+
+/** Lets the listener choose a playlist's `cover` or `back`ground, or takes it away. */
+export async function picture(playlist, kind, away = false) {
+  try {
+    const url = away ? '' : await choosePhoto(kind, playlist[kind])
+    if (url === null) return
+    if (away) dropPhoto(playlist[kind])
+    playlist[kind] = url
+    save()
+  } catch (e) { toast(String(e?.message ?? e)) }
+}
+
+export function removePlaylist(id) {
+  const gone = library.playlists.find((p) => p.id === id)
+  if (!gone) return
+  library.playlists = library.playlists.filter((p) => p.id !== id)
+  save()
+  for (const photo of [gone.cover, gone.back]) if (photo) dropPhoto(photo)
 }
 
 const songs = (n) => `${n} ${n === 1 ? 'song' : 'songs'}`

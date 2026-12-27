@@ -79,6 +79,12 @@ func playableSource(_ track: JSON) async throws -> (String,URL,Int) {
     }
     throw Problem.message("No playable matching recording found")
 }
+// The listener's own photos for playlists, as `/picture/<id>.jpg` in the page.
+func pictureFile(_ url: String) -> URL? {
+    guard let name = url.components(separatedBy:"/picture/").last, url.contains("/picture/"),
+          name.range(of:"^[0-9A-F-]{36}\\.jpg$",options:.regularExpression) != nil else { return nil }
+    return root.appendingPathComponent("pictures").appendingPathComponent(name)
+}
 func youtubeID(_ track: JSON) throws -> String {
     guard let id = track["id"] as? String, id.range(of:"^yt:[A-Za-z0-9_-]{11}$",options:.regularExpression) != nil
     else { throw Problem.message("Invalid song") }
@@ -151,7 +157,7 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
         guard let url = task.request.url, url.host == "app",
               let dir = Bundle.main.resourceURL?.appendingPathComponent("dist"),
               !url.pathComponents.contains(".."),
-              let data = try? Data(contentsOf:dir.appendingPathComponent(String(url.path.dropFirst())))
+              let data = try? Data(contentsOf:pictureFile(url.path) ?? dir.appendingPathComponent(String(url.path.dropFirst())))
         else { task.didFailWithError(URLError(.fileDoesNotExist)); return }
         let mime = ["js":"text/javascript","css":"text/css","html":"text/html","woff2":"font/woff2","webp":"image/webp"][url.pathExtension] ?? UTType(filenameExtension:url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
         task.didReceive(URLResponse(url:url,mimeType:mime,expectedContentLength:data.count,textEncodingName:nil))
@@ -203,6 +209,17 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
             library = next
             revision += 1
             return ["rev":revision]
+        case "picture":
+            var url = ""
+            if let text = a["data"] as? String, !text.isEmpty {
+                guard let bytes = Data(base64Encoded:text), bytes.starts(with:[0xff,0xd8]) else { throw Problem.message("That is not a photo") }
+                url = "/picture/" + UUID().uuidString + ".jpg"
+                let file = pictureFile(url)!
+                try files.createDirectory(at:file.deletingLastPathComponent(),withIntermediateDirectories:true)
+                try bytes.write(to:file,options:.atomic)
+            }
+            if let old = pictureFile(a["old"] as? String ?? "") { try? files.removeItem(at:old) }
+            return url
         case "local_tracks":
             return try files.contentsOfDirectory(at:root,includingPropertiesForKeys:nil)
                 .filter { $0.pathExtension == "song" && files.fileExists(atPath:$0.deletingPathExtension().appendingPathExtension("m4a").path) }

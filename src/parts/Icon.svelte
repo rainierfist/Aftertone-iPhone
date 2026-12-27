@@ -1,5 +1,8 @@
 <script>
+  import { calm } from '../lib/motion.js'
   let { name, size = 18 } = $props()
+  // One sign turns into the next, as when play becomes pause.
+  const turn = (_, { back = false } = {}) => ({ duration: calm.matches ? 0 : back ? 130 : 240, css: (t) => `opacity: ${t}; scale: ${0.6 + t * 0.4}` })
   const fill = {
     play: 'M8 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8A.8.8 0 0 0 8 5.2z',
     pause: 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z',
@@ -31,10 +34,17 @@
     down: 'M5.5 9.5L12 16l6.5-6.5',
     phone: 'M8 3.5h8a1.500 1.500 0 0 1 1.500 1.500v14a1.500 1.500 0 0 1-1.500 1.500H8A1.500 1.500 0 0 1 6.500 19V5A1.500 1.500 0 0 1 8 3.500zM11 17.500h2',
     list: 'M4 6h16M4 12h16M4 18h16',
+    camera: 'M4 8.500h3.200L8.800 6h6.400l1.600 2.500H20V18.500H4zM12 10.200a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
   }
 </script>
 
 <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-  {#if fill[name]}<path d={fill[name]} fill="currentColor" />
-  {:else}<path d={line[name]} fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />{/if}
+  {#key name}<g in:turn out:turn={{ back: true }}>
+    {#if fill[name]}<path d={fill[name]} fill="currentColor" />
+    {:else}<path d={line[name]} fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />{/if}
+  </g>{/key}
 </svg>
+
+<style>
+  g { transform-origin: 12px 12px; }
+</style>

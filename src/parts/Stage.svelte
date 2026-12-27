@@ -16,13 +16,26 @@
   import { desktop } from '../lib/api.svelte.js'
   import { claim, songLook } from '../lib/color.js'
   import { clock } from '../lib/format.js'
-  import { calm } from '../lib/motion.js'
+  import { calm, melt } from '../lib/motion.js'
+  import { cubicOut } from 'svelte/easing'
   let { open = true, shown = open } = $props() // `shown` starts the motion; on a phone it follows `open` by two frames
   const track = $derived(current() ?? library.history[0]) // the last song stands in while the player is prepared out of sight
-  $effect(() => open && track && claim(songLook(track)))
+  // The song's colours are worn while the player is open. A phone changes colour in one step, so it does that halfway,
+  // when one side is gone and the other is not there yet.
+  let worn = $state(false)
+  $effect(() => {
+    if (!nav.phone || calm.matches) return void (worn = open)
+    const on = shown
+    const t = setTimeout(() => (worn = on), 100)
+    return () => clearTimeout(t)
+  })
+  $effect(() => worn && track && claim(songLook(track)))
   const deck = import('./Deck.svelte') // carries the 3D engine, so it loads only when needed
   let panel = $state('deck') // deck | video, and on a phone also lyrics | queue
   const flip = (to) => (panel = panel === to ? 'deck' : to)
+
+  // The small cover beside the title makes its own room.
+  const widen = (node) => ({ duration: calm.matches ? 0 : 300, easing: cubicOut, css: (t) => `width: ${t * 48}px; margin-right: ${(t - 1) * 12}px; opacity: ${t}; overflow: clip` })
 
   function slide(node) {
     let motion
@@ -73,11 +86,17 @@
         <button class="icon" onclick={(e) => openMenu(e, track)} aria-label="More"><Icon name="more" size={24} /></button>
       </header>
       <div class="view">
-        {#if panel === 'lyrics'}<Lyrics big active={open} />{:else if panel === 'queue'}<Queue />{:else if panel === 'video'}<Video />{:else}{#await deck then { default: Deck }}<Deck idle={track} active={open} />{/await}{/if}
+        <!-- The disc player stays ready beneath the other views, so each of them only fades over it. -->
+        <div class={['pane', { away: panel !== 'deck' }]}>{#await deck then { default: Deck }}<Deck idle={track} active={open && panel === 'deck'} />{/await}</div>
+        {#key panel}
+          {#if panel !== 'deck'}<div class="pane" in:melt|global={{ ms: 280, delay: 60 }} out:melt|global={{ ms: 160 }}>
+            {#if panel === 'lyrics'}<Lyrics big active={open} />{:else if panel === 'queue'}<Queue />{:else}<Video />{/if}
+          </div>{/if}
+        {/key}
       </div>
       <div class="title">
-        {#if panel === 'lyrics' || panel === 'queue'}<Art {track} size={48} />{/if}
-        <div>
+        {#if panel === 'lyrics' || panel === 'queue'}<div class="small" transition:widen><Art {track} size={48} /></div>{/if}
+        <div class="name">
           <strong class="clip">{track.title}</strong>
           <By {track} />
         </div>
@@ -99,16 +118,16 @@
       </div>
     {:else}
       {#if desktop}<div class="grip" data-tauri-drag-region></div>{/if}
-      {#if panel === 'video'}<Video />
-      {:else}
+      <div class="base" inert={panel === 'video'}>
         <Backdrop tracks={[track]} low />
         <div class="cover">
-          <div class="object">{#await deck then { default: Deck }}<Deck idle={track} active={open} />{/await}</div>
+          <div class="object">{#await deck then { default: Deck }}<Deck idle={track} active={open && panel === 'deck'} />{/await}</div>
           <Poster text={track.title} tall={92} />
           <div class="names"><By {track} /></div>
         </div>
-        <Lyrics big active={open} />
-      {/if}
+        <Lyrics big active={open && panel === 'deck'} />
+      </div>
+      {#if panel === 'video'}<div class="film" transition:melt={{ ms: 320 }}><Video /></div>{/if}
       <div class="modes" {@attach glass}>
         <button class={{ on: panel === 'deck' }} aria-pressed={panel === 'deck'} onclick={() => (panel = 'deck')}>Player</button>
         <button class={{ on: panel === 'video' }} aria-pressed={panel === 'video'} onclick={() => (panel = 'video')}>Video</button>
@@ -121,13 +140,15 @@
 <style>
   section { position: absolute; inset: 0; z-index: 10; padding: 84px 44px 124px; display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); gap: 3vw; overflow: hidden; visibility: hidden; }
   .closed { pointer-events: none; }
-  section > :global(.back) { height: 100%; }
+  .base { display: contents; }
+  .film { position: absolute; inset: 0; }
+  section > .base > :global(.back) { height: 100%; }
   .cover { display: flex; flex-direction: column; min-height: 0; min-width: 0; justify-content: center; }
   .object { flex: 1; min-height: 0; margin: 0 -24px 4px -44px; }
   .names { margin-top: 10px; font-size: 17px; font-weight: 550; }
   .grip { position: absolute; z-index: 20; inset: 0 0 auto; height: 66px; }
   .modes { position: absolute; top: 14px; right: 168px; display: flex; gap: 2px; height: 46px; padding: 5px; border-radius: 23px; z-index: 21; }
-  .modes button { padding: 0 16px; border-radius: 18px; font-weight: 650; }
+  .modes button { transition: background 0.2s, color 0.2s; padding: 0 16px; border-radius: 18px; font-weight: 650; }
   .modes button:hover { background: var(--hover); }
   .modes .on { background: var(--text) !important; color: var(--bg); }
   .modes .shut { padding: 0 9px; }
@@ -135,10 +156,13 @@
   .phone { will-change: transform, opacity; z-index: 30; padding: calc(env(safe-area-inset-top) + 8px) 22px calc(env(safe-area-inset-bottom) + 14px); grid-template: auto minmax(0, 1fr) auto auto auto auto auto / minmax(0, 1fr); gap: 0; }
   .phone header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 -10px; }
   .phone header .icon { width: 44px; height: 44px; color: var(--text); }
-  .view { min-height: 0; margin: 0 -14px 10px; }
+  .view { min-height: 0; margin: 0 -14px 10px; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+  .pane { grid-area: 1 / 1; min-width: 0; min-height: 0; transition: opacity 0.28s ease-out 0.06s, visibility 0.28s 0.06s; }
+  .away { opacity: 0; visibility: hidden; transition: opacity 0.16s ease-out, visibility 0.16s; }
   .title { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
-  .title div { display: grid; flex: 1; min-width: 0; justify-items: start; }
-  .title div > * { max-width: 100%; }
+  .name { display: grid; flex: 1; min-width: 0; justify-items: start; }
+  .name > * { max-width: 100%; }
+  .small { flex: none; }
   .title strong { font: 800 25px/1 var(--display); letter-spacing: -0.045em; text-transform: uppercase; color: var(--ink); padding-bottom: 3px; }
   .title .icon { width: 44px; height: 44px; }
   .times { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; font-variant-numeric: tabular-nums; margin-top: 4px; }
@@ -149,5 +173,5 @@
   .repeat { position: relative; }
   .one::after { content: '1'; position: absolute; right: 7px; top: 7px; font-size: 11px; font-weight: 800; }
   .panels { display: flex; justify-content: center; gap: 10px; }
-  .panels .pill { min-height: 44px; padding: 0 18px; }
+  .panels .pill { transition: background 0.2s, color 0.2s; min-height: 44px; padding: 0 18px; }
 </style>

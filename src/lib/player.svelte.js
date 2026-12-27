@@ -427,8 +427,16 @@ export function useVersion(page) {
   start(player.index)
 }
 
-audio.addEventListener('timeupdate', () => (player.time = audio.currentTime))
-audio.addEventListener('durationchange', () => Number.isFinite(audio.duration) && (player.duration = audio.duration))
+// Safari counts YouTube's files twice (see ios/Length.swift), so there the length the source states ends the song.
+const doubled = () => player.media?.duration > 0 && audio.duration > player.media.duration * 1.8
+audio.addEventListener('timeupdate', () => {
+  player.time = audio.currentTime
+  if (!doubled() || audio.currentTime < player.media.duration) return
+  audio.pause()
+  audio.currentTime = 0
+  next(true)
+})
+audio.addEventListener('durationchange', () => Number.isFinite(audio.duration) && (player.duration = doubled() ? player.media.duration : audio.duration))
 audio.addEventListener('play', () => (player.playing = true))
 audio.addEventListener('pause', () => !player.loading && !audio.ended && (player.playing = false))
 audio.addEventListener('playing', () => (player.loading = false))

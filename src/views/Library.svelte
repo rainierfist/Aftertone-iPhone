@@ -8,6 +8,7 @@
   import Import from '../parts/Import.svelte'
   import Backdrop from '../parts/Backdrop.svelte'
   import { total } from '../lib/format.js'
+  import { fold, melt, shift, giveWay } from '../lib/motion.js'
   let bring = $state(false)
   const fixed = $derived([['liked', 'Liked songs', 'heart', library.liked], ['history', 'Recently played', 'clock', library.history], ['files', iphone ? 'Downloads' : 'Files on your PC', 'folder', local.tracks]])
 </script>
@@ -22,12 +23,12 @@
   {/each}
   </div>
   <header><h2>Playlists</h2><button class="icon" onclick={() => go('mine', { id: createPlaylist('New playlist').id })} aria-label="New playlist"><Icon name="plus" size={24} /></button><button class={['pill', { on: bring }]} onclick={() => (bring = !bring)} aria-expanded={bring}>Import playlists</button></header>
-  {#if bring}<Import />{/if}
+  {#if bring}<div class="room" transition:fold><Import /></div>{/if}
   <div class="grid">
   {#each library.playlists as p (p.id)}
-    <button class="row" onclick={() => go('mine', { id: p.id })}><Case url={p.art} track={p.art ? null : p.tracks[0]} size={64} /><span><strong class="clip">{p.title}</strong><small class="dim">{total(p.tracks)}{p.subtitle ? ` · ${p.subtitle}` : ''}</small></span></button>
+    <button class="row" onclick={() => go('mine', { id: p.id })} animate:shift in:melt out:melt={{ ms: 200, grow: 0.94 }}><Case url={p.cover || p.art} track={p.cover || p.art ? null : p.tracks[0]} size={64} /><span><strong class="clip">{p.title}</strong><small class="dim">{total(p.tracks)}{p.subtitle ? ` · ${p.subtitle}` : ''}</small></span></button>
   {:else}
-    <p class="dim">Import a playlist from Spotify, Apple Music, Deezer or YouTube, or start a new one.</p>
+    <p class="dim" in:melt={{ delay: 160 }} out:giveWay>Import a playlist from Spotify, Apple Music, Deezer or YouTube, or start a new one.</p>
   {/each}
   </div>
 </div>
@@ -40,5 +41,6 @@
   .row:hover { background: oklch(from var(--solid) calc(l + 0.1) c h / 0.9); }
   .row i { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--accent); color: var(--on-accent); flex: none; }
   .row span { display: grid; min-width: 0; }
+  .room { display: grid; }
   strong { font-size: 16px; font-weight: 650; }
 </style>

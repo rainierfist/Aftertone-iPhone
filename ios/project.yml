@@ -9,6 +9,7 @@ targets:
     sources:
       - App.swift
       - Music.swift
+      - Length.swift
       - Assets.xcassets
       - path: ../dist
         type: folder
@@ -29,6 +30,7 @@ targets:
         CFBundleShortVersionString: "0.1.0"
         CFBundleVersion: "2"
         UIBackgroundModes: [audio]
+        NSCameraUsageDescription: A photo you take can become a playlist cover.
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIUserInterfaceStyle: Dark

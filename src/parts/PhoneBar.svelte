@@ -4,6 +4,7 @@
   import Swap from './Swap.svelte'
   import { afterglow, tabWave } from '../lib/afterglow.js'
   import { glass } from '../lib/glass.js'
+  import { fold } from '../lib/motion.js'
   import { player, current, toggle, next, seek } from '../lib/player.svelte.js'
   import { nav, go, showStage, drawn } from '../lib/nav.svelte.js'
   let bar = $state()
@@ -26,7 +27,7 @@
 
 <footer class={['glass', { pending: player.loading }]} bind:this={bar} {@attach glass}>
   {#if track}
-    <div class="mini" style:--done={player.duration ? position / player.duration : 0}>
+    <div class="mini" transition:fold style:--done={player.duration ? position / player.duration : 0}>
       <button class="open" onclick={() => showStage(true)} aria-label="Open player">
         <Case {track} size={44} spin={player.playing && !player.loading} out />
         <span><strong><Swap text={track.title} /></strong><small class="dim"><Swap text={player.loading ? 'Finding song…' : track.artist} /></small></span>

@@ -7,6 +7,7 @@
   import { glass } from '../lib/glass.js'
   import { isLink } from '../lib/format.js'
   import { iphone } from '../lib/iphone.js'
+  import { melt } from '../lib/motion.js'
   const win = desktop && getCurrentWindow()
   let text = $state('')
   let timer
@@ -44,7 +45,7 @@
     <form class={['glass', { pending: busy.count }]} {@attach glass} onsubmit={(e) => { e.preventDefault(); submit() }}>
       <Icon name="search" />
       <input id="search" bind:value={text} oninput={typed} placeholder={nav.phone ? 'Search or paste a link' : 'Search, or paste a link from any music service'} spellcheck="false" autocomplete="off" aria-label="Search or paste a link" />
-      {#if link}<button class="open">Open link</button>{/if}
+      {#if link}<button class="open" transition:melt={{ grow: 0.8 }}>Open link</button>{/if}
     </form>
     {#if nav.phone}<button class="icon" disabled={!nav.forward.length} onclick={() => step('forward', 'back')} aria-label="Forward"><Icon name="forward" /></button>{/if}
   </div>

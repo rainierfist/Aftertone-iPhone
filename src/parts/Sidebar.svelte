@@ -3,19 +3,24 @@
   import { tabWave } from '../lib/afterglow.js'
   import Art from './Art.svelte'
   import { glass } from '../lib/glass.js'
-  import { nav, go, home } from '../lib/nav.svelte.js'
+  import { nav, open, drawn } from '../lib/nav.svelte.js'
+  import { fold } from '../lib/motion.js'
   import { library } from '../lib/library.svelte.js'
   const items = $derived([['home', 'Home', 'home'], ...(nav.phone ? [['search', 'Search', 'search']] : []), ['library', 'Library', 'list'], ['liked', 'Liked', 'heart'], ...(nav.phone ? [] : [['phone', 'iPhone', 'phone']])])
-  const open = (view) => (view === 'home' ? home() : go(view, view === 'search' ? { q: '', source: 'all' } : {}))
+  // The light starts first; the page, which is heavier, follows two frames later.
+  function press(e, view, params) {
+    tabWave(e)
+    drawn(() => open(view, params))
+  }
 </script>
 
 <nav {@attach glass}>
   {#each items as [view, label, icon]}
-    <button class={{ on: nav.view.name === view }} onclick={(e) => { tabWave(e); open(view) }}><Icon name={icon} size={22} />{label}</button>
+    <button class={{ on: nav.view.name === view }} onclick={(e) => press(e, view, view === 'search' ? { q: '', source: 'all' } : {})}><Icon name={icon} size={22} />{label}</button>
   {/each}
-  {#if library.playlists.length}<hr />{/if}
+  {#if library.playlists.length}<hr transition:fold />{/if}
   {#each library.playlists.slice(0, 4) as p (p.id)}
-    <button class={['list', { on: nav.view.name === 'mine' && nav.view.id === p.id }]} onclick={() => go('mine', { id: p.id })} aria-label={p.title} title={p.title}><Art url={p.art} track={p.art ? null : p.tracks[0]} size={42} /></button>
+    <button class={['list', { on: nav.view.name === 'mine' && nav.view.id === p.id }]} onclick={(e) => press(e, 'mine', { id: p.id })} aria-label={p.title} title={p.title} transition:fold><Art url={p.cover || p.art} track={p.cover || p.art ? null : p.tracks[0]} size={42} /></button>
   {/each}
 </nav>
 

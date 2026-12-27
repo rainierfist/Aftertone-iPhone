@@ -9,6 +9,7 @@
   import Tracks from '../parts/Tracks.svelte'
   import Cards from '../parts/Cards.svelte'
   import Backdrop from '../parts/Backdrop.svelte'
+  import { giveWay } from '../lib/motion.js'
   import { nav } from '../lib/nav.svelte.js'
   import { local, library, searched, toast } from '../lib/library.svelte.js'
   let { q, source } = $props()
@@ -65,19 +66,20 @@
       if (desktop || iphone) invoke('spotify_search',{query:q}).catch(e=>toast(String(e)))
       else window.open('https://open.spotify.com/search/'+encodeURIComponent(q)+'/playlists','_blank','noopener')
     }}>Search Spotify ↗</button>
-    <p class="note">{iphone ? 'Deezer playlists · YouTube Music fallback' : 'Deezer playlists · Paste a public Spotify playlist link in Search to open it here.'}</p>
+    <p class="note" out:giveWay>{iphone ? 'Deezer playlists · YouTube Music fallback' : 'Deezer playlists · Paste a public Spotify playlist link in Search to open it here.'}</p>
   {/if}
   {#if !q}
-    <p class="note">{#if iphone}Search by song or artist, or paste a Spotify, Deezer or Apple Music link. Choose Downloads to search offline.{:else}Search every source at once, or paste a song, album or playlist link from Spotify, Apple Music, Deezer, YouTube or SoundCloud.{/if}</p>
+    <p class="note" out:giveWay>{#if iphone}Search by song or artist, or paste a Spotify, Deezer or Apple Music link. Choose Downloads to search offline.{:else}Search every source at once, or paste a song, album or playlist link from Spotify, Apple Music, Deezer, YouTube or SoundCloud.{/if}</p>
   {:else if error}
-    <p class="note">That search did not go through. {error}</p>
+    <p class="note" out:giveWay>That search did not go through. {error}</p>
   {:else if !result}
-    <p class="note">Searching…</p>
+    <p class="note" out:giveWay>Searching…</p>
   {:else if source === 'playlists' && result.playlists?.length}
-    <Cards title="Playlists" items={result.playlists} wrap />
+    <div out:giveWay><Cards title="Playlists" items={result.playlists} wrap /></div>
   {:else if !result.tracks.length && !result.albums?.length && !result.artists?.length}
-    <p class="note">Nothing matches “{q}” here. Try another source above.</p>
+    <p class="note" out:giveWay>Nothing matches “{q}” here. Try another source above.</p>
   {:else}
+    <div class="found" out:giveWay>
     <Tracks tracks={source === 'all' ? result.tracks.slice(0, 8) : result.tracks} radio context="Search: {q}" />
     <Cards title="Artists" items={result.artists} />
     <Cards title="Albums" items={result.albums} />
@@ -85,6 +87,7 @@
       <h2>More songs</h2>
       <Tracks tracks={result.tracks.slice(8)} radio context="Search: {q}" />
     {/if}
+    </div>
   {/if}
 </div>
 

@@ -295,7 +295,7 @@ try {
    await phone.waitForTimeout(1200)
    await phone.screenshot({path:'phone-library.png'})
  }
- await phone.locator('summary').filter({hasText:'3d 0h 0m'}).click()
+ await phone.getByRole('button',{name:/^Settings/}).filter({hasText:'3d 0h 0m'}).click()
  await phone.getByText('Run refresh shortcut').click()
  await phone.waitForFunction(()=>calls.some(c=>c.cmd==='refresh'))
  await phone.getByText('Open SideStore').click()

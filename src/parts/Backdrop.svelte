@@ -24,10 +24,11 @@
   import { iphone } from '../lib/iphone.js'
   import { claim } from '../lib/color.js'
   import { sized } from '../lib/format.js'
+  import { melt } from '../lib/motion.js'
   // `figure` picks the drawing, `tag` is printed across it; `low` keeps the picture quiet behind busy content;
   // `look` is what the page takes its colour from; `spot` is the clear part of the page where the head goes:
-  // its middle, as fractions of the backdrop's width and height.
-  let { photo = '', tracks = [], artist = null, figure = 0, tag = '', low = false, look = null, spot = { x: 0.64, y: 0.46 } } = $props()
+  // its middle, as fractions of the backdrop's width and height. `own` is a photo the listener chose for the page.
+  let { own = '', photo = '', tracks = [], artist = null, figure = 0, tag = '', low = false, look = null, spot = { x: 0.64, y: 0.46 } } = $props()
 
   $effect(() => look && claim({ ...look }))
   const lead = $derived.by(() => {
@@ -46,6 +47,7 @@
   const who = $derived(lead && `${lead.id ?? ''}|${lead.name}`)
   let found = $state(null) // null while looking, '' when there is no photo
   $effect(() => {
+    if (own) return void (found = own)
     const key = who
     const chosen = library.photos[lead?.name?.toLowerCase()] ?? picked(lead?.name)[0]
     if (chosen) return void (found = chosen)
@@ -54,10 +56,10 @@
     found = null
     let live = true
     const [id, name] = [lead.id ?? null, lead.name ?? '']
-    const own = photo && !photo.includes('/artist//') ? photo : ''
-    if (iphone && own) return void (found = own)
-    const first = own ? Promise.resolve(own) : invoke('portrait', { id, name })
-    first.then((url) => iphone && url ? url : best(url, name)).then((url) => { if (url) photos.set(key, url); if (live) found = url }, () => live && (found = own))
+    const given = photo && !photo.includes('/artist//') ? photo : ''
+    if (iphone && given) return void (found = given)
+    const first = given ? Promise.resolve(given) : invoke('portrait', { id, name })
+    first.then((url) => iphone && url ? url : best(url, name)).then((url) => { if (url) photos.set(key, url); if (live) found = url }, () => live && (found = given))
     return () => (live = false)
   })
 
@@ -119,15 +121,15 @@
   }
 </script>
 
-<div class={['back', { low, libraryArt: figure === 0 && look?.hue === 128 }]} aria-hidden="true">
+<div class={['back', { low, libraryArt: figure === 0 && look?.hue === 128 }]} aria-hidden="true" out:melt={{ ms: 360 }}>
   {#if found}{#key found}
     {#if iphone}
-      <img class="nativePortrait" src={sized(found, low ? 360 : 720)} alt="" {@attach framePortrait} onanimationend={(e) => (e.currentTarget.style.animation = 'none')} onerror={() => found = ''} />
+      <img class="nativePortrait" src={sized(found, low ? 360 : 720)} alt="" {@attach framePortrait} out:melt={{ ms: 420 }} onanimationend={(e) => (e.currentTarget.style.animation = 'none')} onerror={() => found = ''} />
     {:else}
-      <img src={sized(found, sharp)} alt="" {@attach place(found)} />
+      <img src={sized(found, sharp)} alt="" {@attach place(found)} out:melt={{ ms: 420 }} />
     {/if}
   {/key}
-  {:else if found === ''}<i style:--figure="url(/figures/{figure}.webp)" style:--x="{[204, 250, 204][figure]}px"></i><i class="two" style:--figure="url(/figures/{figure}b.webp)" style:--x="{[204, 250, 204][figure]}px"></i>{#if tag}<p>{tag}</p>{/if}{/if}
+  {:else if found === ''}<i out:melt style:--figure="url(/figures/{figure}.webp)" style:--x="{[204, 250, 204][figure]}px"></i><i class="two" out:melt style:--figure="url(/figures/{figure}b.webp)" style:--x="{[204, 250, 204][figure]}px"></i>{#if tag}<p transition:melt>{tag}</p>{/if}{/if}
 </div>
 
 <style>

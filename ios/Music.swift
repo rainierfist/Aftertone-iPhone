@@ -220,7 +220,7 @@ final class Music: NSObject {
         }
     }
     private func seek(_ t:Double) {
-        let target = effectiveEnd.map { min(t, $0) } ?? t
+        let target = effectiveEnd.map { min(t, $0 - 0.2) } ?? t // so the end is always played into
         player.seek(to:CMTime(seconds:max(0,target),preferredTimescale:600))
     }
     private func next(_ auto:Bool) {
@@ -269,8 +269,10 @@ final class Music: NSObject {
                 let (resolved,url,_) = try await playableSource(track)
                 guard token == serial else { return }
                 videoID = resolved
+                let length = await songLength(url)
                 guard token == serial else { return }
                 let item = AVPlayerItem(url:url)
+                if let length { stopAt(length,item,token) }
                 let beat = BeatMeter()
                 meter = beat
                 item.preferredForwardBufferDuration = 4
@@ -289,7 +291,6 @@ final class Music: NSObject {
                         if item.status == .readyToPlay {
                             self.loading = false
                             self.publish()
-                            await self.correctEnd(item,track:track,token:token)
                         }
                     }
                 }
@@ -308,29 +309,13 @@ final class Music: NSObject {
         next(true)
     }
 
-    private func correctEnd(_ item: AVPlayerItem, track: JSON, token: Int) async {
-        let actual = item.duration.seconds
-        guard actual.isFinite, actual >= 180 else { return }
-        let key = track["id"] as? String ?? ""
-        var expected = track["duration"] as? Double ?? 0
-        if key.hasPrefix("yt:") {
-            guard actual >= 240 else { return }
-            var input = track
-            input["albumId"] = NSNull()
-            input["artistId"] = NSNull()
-            let hint = try? await engine("aftertone", ["cmd":"recording_length","track":input,"duration":actual])
-            expected = hint?.value as? Double ?? 0
-        }
-        guard serial == token, player.currentItem === item, expected >= 60,
-              (1.8...2.2).contains(actual / expected), effectiveEnd == nil else { return }
-        effectiveEnd = expected
-        let stop = CMTime(seconds:expected,preferredTimescale:600)
+    private func stopAt(_ length: Double,_ item: AVPlayerItem,_ token: Int) {
+        effectiveEnd = length
+        let stop = CMTime(seconds:length,preferredTimescale:600)
         item.forwardPlaybackEndTime = stop
         boundary = player.addBoundaryTimeObserver(forTimes:[NSValue(time:stop)],queue:.main) { [weak self] in
             Task { @MainActor in self?.finish(token) }
         }
-        if seconds >= expected { finish(token) }
-        else { publish() }
     }
     private func fail(_ reason:String) {
         loading = false

@@ -3,6 +3,7 @@
   import Icon from '../parts/Icon.svelte'
   import Backdrop from '../parts/Backdrop.svelte'
   import { library, save, toast } from '../lib/library.svelte.js'
+  import { melt, giveWay } from '../lib/motion.js'
   let link = $state(null)
   let busy = $state(false)
 
@@ -34,7 +35,7 @@
 <div class="page">
   <Backdrop look={{ hue: 262 }} figure={2} tag="Take it outside." />
   <h1>Aftertone on your iPhone</h1>
-  {#if link}
+  {#if link}<div in:melt={{ ms: 320 }} out:giveWay>
     <div class="pair">
       <div class="qr" aria-label="QR code">{@html link.qr}</div>
       <ol>
@@ -46,10 +47,10 @@
     </div>
     <p class="dim">Your PC finds and sends the music, so keep Aftertone open here while you listen. If Windows asks about network access, allow it on private networks. The code holds a private key: anyone on your Wi-Fi who scans it can use your player.</p>
     <div class="acts"><button class="pill" onclick={off}>Turn off</button><button class="pill" onclick={forget}>Sign out all phones</button></div>
-  {:else}
+  </div>{:else}<div in:melt={{ ms: 320 }} out:giveWay>
     <p class="lead">The same player, library and playlists on your phone, with songs that keep playing when the screen is locked.</p>
     <button class="start" disabled={busy} onclick={on}><Icon name="phone" />Turn on for iPhone</button>
-  {/if}
+  </div>{/if}
 </div>
 
 <style>
