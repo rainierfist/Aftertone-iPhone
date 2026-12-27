@@ -26,7 +26,7 @@
       return
     }
     const touch = matchMedia("(pointer: coarse)").matches
-    renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.5 : 2))
+    renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.25 : 2))
     renderer.shadowMap.enabled = true
     host.append(renderer.domElement)
 
@@ -387,7 +387,7 @@
       const p = tone.group.getWorldPosition(new THREE.Vector3()).project(camera)
       const [dx, dy] = [e.clientX - r.left - ((p.x + 1) / 2) * r.width, e.clientY - r.top - ((1 - p.y) / 2) * r.height]
       toward.set(dx, -dy, 90)
-      alertUntil = performance.now() + 2600
+      if (e.pointerType === 'mouse' && dx * dx + dy * dy < 45 * 45) alertUntil = performance.now() + 160
       wake()
       if (e.pointerType !== 'mouse') return
       wantX = Math.max(-1.6, Math.min(1.6, ((e.clientX - r.left - r.width / 2) / innerWidth) * 2.4))
@@ -454,7 +454,7 @@
       disc.scale.setScalar(deck.scale.x)
       disc.visible = (home < 0.995 || peek > 0.05) && have
 
-      const awake = tone.update(now, dt, { loud, still, searching, playing: player.playing && !player.loading, alert: now < alertUntil || !!drag, toward })
+      const awake = tone.update(now, dt, { loud, still, searching, playing: player.playing && !player.loading, alert: now < alertUntil || drag?.what === tone.drop, toward })
       const changing = recolour(dt)
       display(now)
       renderer.render(scene, camera)

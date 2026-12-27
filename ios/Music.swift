@@ -9,15 +9,40 @@ import WebKit
 private final class BeatMeter {
     private let lock = NSLock()
     private var peak: Float = 0
-    private var baseline: Float = 0.015
+    private var floor: Float = 0
+    private var previous: Float?
+    private var bass: Float = 0
+    private var sum: Float = 0
+    private var count = 0
+    private var cooldown = 0
     var floatPCM = false
+    var window = 882
+    var filter: Float = 0.024
 
-    func capture(_ rms: Float) {
-        guard lock.try() else { return }
-        baseline += (rms - baseline) * 0.04
-        let pulse = min(1, max(0, rms - baseline * 0.7) * 7)
-        peak = max(peak, pulse, min(0.35, rms * 1.8))
-        lock.unlock()
+    func capture(_ samples: UnsafePointer<Float>, frames: Int, channels: Int) {
+        guard channels > 0 else { return }
+        for frame in 0..<frames {
+            let sample = samples[frame * channels]
+            bass += filter * (sample - bass)
+            sum += (bass * bass * 4 + sample * sample) / 5
+            count += 1
+            if count < window { continue }
+            let level = log(0.008 + sqrt(sum / Float(count)))
+            let rise = max(0, level - (previous ?? level))
+            let threshold = max(0.16, floor * 2.4)
+            if cooldown > 0 { cooldown -= 1 }
+            if cooldown == 0, level > -3.8, rise > threshold {
+                cooldown = 8
+                if lock.try() {
+                    peak = max(peak, min(1, 0.32 + (rise - threshold) * 1.6))
+                    lock.unlock()
+                }
+            }
+            floor += (min(rise, 0.7) - floor) * 0.055
+            previous = level
+            sum = 0
+            count = 0
+        }
     }
 
     func sample() -> Float {
@@ -41,6 +66,10 @@ private final class BeatMeter {
                 let desc = format.pointee
                 meter.floatPCM = desc.mFormatID == kAudioFormatLinearPCM &&
                     (desc.mFormatFlags & kAudioFormatFlagIsFloat) != 0 && desc.mBitsPerChannel == 32
+                if desc.mSampleRate > 0 {
+                    meter.window = max(1, Int(desc.mSampleRate * 0.02))
+                    meter.filter = Float(1 - exp(-2 * Double.pi * 175 / desc.mSampleRate))
+                }
             },
             unprepare: nil,
             process: { tap, frames, _, buffers, framesOut, flagsOut in
@@ -50,15 +79,10 @@ private final class BeatMeter {
                 let list = UnsafeMutableAudioBufferListPointer(buffers)
                 guard let first = list.first, let data = first.mData else { return }
                 let samples = data.assumingMemoryBound(to: Float.self)
-                let count = min(Int(first.mDataByteSize) / MemoryLayout<Float>.size,
-                                framesOut.pointee * Int(first.mNumberChannels))
-                var sum: Float = 0
-                var used: Float = 0
-                for i in stride(from: 0, to: count, by: 4) {
-                    sum += samples[i] * samples[i]
-                    used += 1
-                }
-                if used > 0 { meter.capture(sqrt(sum / used)) }
+                let channels = Int(first.mNumberChannels)
+                guard channels > 0 else { return }
+                let count = min(Int(first.mDataByteSize) / MemoryLayout<Float>.size / channels, framesOut.pointee)
+                meter.capture(samples, frames: count, channels: channels)
             }
         )
         var result: MTAudioProcessingTap?
@@ -91,6 +115,7 @@ final class Music: NSObject {
     private var boundary: Any?
     private var effectiveEnd: Double?
     private var meter: BeatMeter?
+    private var meterTick = 0
 
     private var seconds: Double {
         let t = player.currentTime().seconds
@@ -122,12 +147,21 @@ final class Music: NSObject {
         bind(center.changePlaybackPositionCommand) { m,e in
             if let event = e as? MPChangePlaybackPositionCommandEvent { m.seek(event.positionTime) }
         }
-        clock = player.addPeriodicTimeObserver(forInterval: CMTime(seconds:0.2,preferredTimescale:600),queue:.main) { [weak self] _ in
-            Task { @MainActor in self?.publish() }
+        clock = player.addPeriodicTimeObserver(forInterval: CMTime(seconds:0.05,preferredTimescale:600),queue:.main) { [weak self] _ in
+            Task { @MainActor in self?.tick() }
         }
         NotificationCenter.default.addObserver(self,selector:#selector(interrupt(_:)),name:AVAudioSession.interruptionNotification,object:nil)
         NotificationCenter.default.addObserver(self,selector:#selector(route(_:)),name:AVAudioSession.routeChangeNotification,object:nil)
         NotificationCenter.default.addObserver(self,selector:#selector(refresh),name:UIApplication.didBecomeActiveNotification,object:nil)
+    }
+    private func tick() {
+        let pulse = meter?.sample() ?? 0
+        if pulse > 0, player.timeControlStatus == .playing, UIApplication.shared.applicationState == .active {
+            web?.callAsyncJavaScript("window.aftertoneBeat?.(serial, pulse)",
+                                     arguments:["serial":serial,"pulse":pulse],in:nil,in:.page,completionHandler:nil)
+        }
+        meterTick = (meterTick + 1) % 4
+        if meterTick == 0 { publish() }
     }
     @objc private func refresh() { publish() }
     @objc private func interrupt(_ n: Notification) {
@@ -285,8 +319,7 @@ final class Music: NSObject {
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
         if UIApplication.shared.applicationState == .background && error == nil { return }
         let rate = player.timeControlStatus == .playing ? player.rate : 0
-        let energy = meter?.sample() ?? 0
-        var state:JSON = ["time":seconds,"rate":rate,"energy":energy,"duration":duration,"playing":wantsPlay,"loading":loading,
+        var state:JSON = ["time":seconds,"rate":rate,"duration":duration,"playing":wantsPlay,"loading":loading,
                          "index":index,"generation":generation,"serial":serial,"id":track["id"] as? String ?? ""]
         state["error"] = error
         state["videoId"] = videoID

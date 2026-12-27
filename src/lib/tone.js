@@ -100,7 +100,7 @@ export function makeTone() {
       return new THREE.Vector4(Math.cos(a) * s, y, Math.sin(a) * s, 0)
     }) },
   }
-  const geometry = new THREE.IcosahedronGeometry(1, matchMedia("(pointer: coarse)").matches ? 28 : 48)
+  const geometry = new THREE.IcosahedronGeometry(1, matchMedia("(pointer: coarse)").matches ? 20 : 48)
   const at = geometry.attributes.position
   const heart = new Float32Array(at.count)
   const d = new THREE.Vector3()
@@ -155,7 +155,7 @@ export function makeTone() {
       const u = uniforms
       const awake = playing || searching || alert ? 1 : 0
       u.uAwake.value = near(u.uAwake.value, awake, awake ? 4 : 1.4, dt)
-      u.uLoud.value = near(u.uLoud.value, still ? 0 : loud, loud > u.uLoud.value ? 24 : 6, dt)
+      u.uLoud.value = near(u.uLoud.value, still ? 0 : loud, loud > u.uLoud.value ? 38 : 14, dt)
       u.uSearch.value = near(u.uSearch.value, searching && !still ? 1 : 0, 5, dt)
       u.uHeart.value = near(u.uHeart.value, now < heartUntil ? 1 : 0, 9, dt)
       if (!still) u.uTime.value += dt * (0.25 + u.uAwake.value * 0.9 + u.uLoud.value * 1.6)
@@ -168,15 +168,14 @@ export function makeTone() {
       dir.copy(toward).applyQuaternion(drop.getWorldQuaternion(turn).invert()).normalize()
       aim.lerp(dir, 1 - Math.exp(-17 * dt)).normalize()
       u.uSpikes.value.forEach((s, i) => {
-        // Each spike answers a different part of the beat, so the crown keeps changing.
-        const own = Math.max(0, Math.sin(now / (210 + (i % 7) * 46) + i * 1.9))
-        const beat = playing && !still ? l ** 1.6 * (0.18 + 0.85 * own) : 0
+        const weight = 0.55 + 0.45 * Math.abs(Math.sin(i * 1.9))
+        const beat = playing && !still ? l * weight : 0
         // Spikes on the pointer's side bend toward it and stretch; the beat still drives them all.
         const facing = Math.max(0, base[i].dot(aim)) ** 2 * reach
         dir.copy(base[i]).addScaledVector(aim, facing * 0.38).normalize()
         s.x = dir.x; s.y = dir.y; s.z = dir.z
         const to = beat * (1 + facing * 0.5) + facing * (0.74 + 0.14 * Math.sin(now / 170 + i * 1.9))
-        s.w = near(s.w, to, to > s.w ? 30 : 7, dt)
+        s.w = near(s.w, to, to > s.w ? 42 : 16, dt)
       })
 
       const heart = u.uHeart.value
@@ -189,7 +188,7 @@ export function makeTone() {
 
       for (const b of beads) {
         const o = b.userData
-        o.out = near(o.out, playing && !still && !heart ? Math.min(1, 0.25 + l * 1.2) : 0, 2.6, dt)
+        o.out = near(o.out, playing && !still && !heart ? Math.min(1, l * 1.2) : 0, 9, dt)
         o.a += dt * (0.7 + l * 1.8)
         const r = 0.5 + o.out * 0.95
         b.position.set(Math.cos(o.a) * r, Math.sin(o.a * 0.8 + o.tilt * 3) * r * Math.sin(o.tilt) * 0.8, Math.sin(o.a) * r * 0.8)

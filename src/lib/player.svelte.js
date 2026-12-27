@@ -2,6 +2,7 @@ import { iphone, native } from './iphone.js'
 import { invoke, desktop, aac, STREAM } from './api.svelte.js'
 import { library, patchTrack, remember, save, toast } from './library.svelte.js'
 import { wear } from './color.js'
+import { beatAt, detectBeats } from './beats.js'
 
 export const player = $state({
   queue: [],
@@ -34,9 +35,13 @@ let failures = 0
 let unshuffled = null
 let beat = null
 
-/** How loud the song is right now, 0 to 1. */
-let nativeEnergy = 0
-export const energy = () => (player.playing && (iphone ? nativeEnergy : beat?.[Math.floor(audio.currentTime * 20)])) || 0
+let nativeBeat = { value: 0, received: 0 }
+export function energy() {
+  if (!player.playing || player.loading) return 0
+  if (!iphone) return beatAt(beat, audio.currentTime)
+  const elapsed = performance.now() - nativeBeat.received
+  return elapsed < 225 ? nativeBeat.value * Math.exp(-elapsed / 75) : 0
+}
 
 // Phones only allow sound that a tap started. Playing a silent moment on the first tap opens the
 // element up for the songs that follow, which take a few seconds to find.
@@ -213,13 +218,6 @@ async function findLyrics(id, track, media) {
   if (id === run && current()?.id === track.id) player.lyrics = found
 }
 
-// Loudness 20 times a second, for things that move with the music.
-function loudness(pcm) {
-  const out = new Float32Array(Math.floor(pcm.length / 400))
-  for (let i = 0; i < out.length; i++) for (let j = 0; j < 400; j += 4) out[i] = Math.max(out[i], Math.abs(pcm[i * 400 + j]))
-  return out
-}
-
 /** Where a song's moments fall in a video: video time = song time * speed + shift. Null when the two
  *  are different recordings. */
 export async function lineUp(soundKey) {
@@ -301,7 +299,7 @@ async function drawWave(id, media) {
     })
     const top = Math.max(...peaks) || 1
     player.peaks = peaks.map((p) => (p / top) ** 1.4)
-    beat = loudness(pcm)
+    beat = detectBeats(pcm)
   } catch {
     // Without a waveform the seek bar stays a plain line.
   }
@@ -441,9 +439,14 @@ function syncQueue() {
   if (iphone) return native('queue',queueState()).catch(toast)
 }
 let lastStart = -1
+if (iphone) window.aftertoneBeat = (serial, value) => {
+  if (serial === lastStart && player.playing && !player.loading) {
+    nativeBeat = { value: Math.max(0, Math.min(1, Number(value) || 0)), received: performance.now() }
+  }
+}
 if (iphone) window.aftertoneState = s => {
   if (s.generation !== run || player.queue[s.index]?.id !== s.id) return
-  nativeEnergy = s.rate > 0 ? Math.max(0, Math.min(1, Number(s.energy) || 0)) : 0
+  if (s.rate <= 0 || s.serial !== lastStart) nativeBeat = { value: 0, received: 0 }
   nativeClock = { time: s.time, rate: s.playing && !s.loading && !s.error ? Number(s.rate) || 0 : 0, received: performance.now() }
   player.index = s.index
   player.playing = s.playing
