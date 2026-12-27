@@ -1,0 +1,54 @@
+name: Build SideStore with the sign-in fix
+on:
+  push:
+    branches: [sidestore]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Official source with the two patches
+        run: |
+          git clone -q --filter=blob:none https://github.com/SideStore/SideStore.git src
+          cd src
+          git checkout -q a6cb0e7b
+          git submodule update -q --init --recursive
+          test "$(git -C Dependencies/SideSign rev-parse HEAD)" = 752d1ef602aa792a432ffa1e71646dc1ecf7363c
+          git -C Dependencies/SideSign apply --ignore-whitespace "$GITHUB_WORKSPACE/patches/SideSign.patch"
+          git apply --ignore-whitespace "$GITHUB_WORKSPACE/patches/SideStore.patch"
+          git status --short; git -C Dependencies/SideSign status --short
+      - name: Tools
+        run: |
+          brew install -q ldid xcbeautify
+          sudo xcode-select -s /Applications/Xcode_27.2.app || ls /Applications | grep Xcode
+          xcodebuild -version
+      - name: Build
+        working-directory: src
+        run: |
+          set -o pipefail
+          V=$(python3 scripts/ci/workflow.py get-marketing-version | tail -1)
+          python3 scripts/ci/workflow.py set-marketing-version "$V-signin+a6cb0e7b"
+          mkdir -p ../out
+          NSUnbufferedIO=YES make -B build 2>&1 | tee ../out/build.log | xcbeautify --quiet
+          make fakesign
+          make ipa
+          cp SideStore.ipa ../out/
+      - name: Look inside
+        run: |
+          mkdir look && cd look && unzip -q ../out/SideStore.ipa
+          strings -a Payload/SideStore.app/SideStore > ../bin.txt || true
+          find Payload/SideStore.app/Frameworks -type f -maxdepth 2 -exec strings -a {} + >> ../bin.txt 2>/dev/null || true
+          grep -c "X-Apple-I-Client-Bundle-Id" ../bin.txt; grep -c "X-Apple-Client-App-Name" ../bin.txt; grep -c "<Mac OS X;" ../bin.txt
+          (cd ../out && shasum -a 256 SideStore.ipa | tee SHA256SUMS.txt)
+      - name: Hand over
+        if: always()
+        run: |
+          cd out || exit 0
+          tail -c 200000 build.log > log-tail.txt; rm -f build.log
+          git init -q -b sidestore-build
+          git -c user.name=Aftertone -c user.email=aftertone@localhost add -A
+          git -c user.name=Aftertone -c user.email=aftertone@localhost commit -qm "SideStore build ${{ github.run_id }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" sidestore-build
