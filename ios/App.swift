@@ -42,15 +42,12 @@ func playableSource(_ track: JSON) async throws -> (String,URL,Int) {
           let artist = track["artist"] as? String else { throw Problem.message("Missing song details") }
     var tried = Set<String>()
     func check(_ id:String) async -> (String,URL,Int)? {
-        guard !Task.isCancelled, tried.insert(id).inserted else { return nil }
+        guard !Task.isCancelled, tried.count < 4, tried.insert(id).inserted else { return nil }
         do {
             let (url,size) = try await source(id)
-            let asset = AVURLAsset(url:url)
-            guard try await asset.load(.isPlayable) else { return nil }
-            if !url.isFileURL, let expected = track["duration"] as? Double, expected > 0,
-               let actual = try? await asset.load(.duration), actual.seconds.isFinite,
-               abs(actual.seconds - expected) > 20 { return nil }
-            return (id,url,size)
+            // AVPlayer opens the selected stream once. Probing every candidate
+            // as an AVURLAsset can download media before playback even starts.
+            return Task.isCancelled ? nil : (id,url,size)
         } catch { return nil }
     }
     let verified = (try? await engine("aftertone",["cmd":"verified","track":track]))?.value as? [String] ?? []
@@ -66,6 +63,7 @@ func playableSource(_ track: JSON) async throws -> (String,URL,Int) {
     if key == "yt:4IbRT6Vfl_U" { want["duration"] = 174 }
     for method in ["searchYtMusic","searchYouTube"] {
         try Task.checkCancellation()
+        if tried.count >= 4 { break }
         guard let raw = try? await engine(method,["query":artist+" "+title]) else { continue }
         let rows = (raw.value as? JSON)?["tracks"] as? [JSON] ?? raw.value as? [JSON] ?? []
         let candidates: [JSON] = rows.compactMap { row -> JSON? in

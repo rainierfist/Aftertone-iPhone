@@ -16,6 +16,7 @@ final class Music: NSObject {
     private weak var web: WKWebView?
     private var end: NSObjectProtocol?
     private var failure: NSObjectProtocol?
+    private var loadingTask: Task<Void,Never>?
 
     private var seconds: Double {
         let t = player.currentTime().seconds
@@ -110,17 +111,21 @@ final class Music: NSObject {
         wantsPlay = true
         publish()
         let bg = UIApplication.shared.beginBackgroundTask(withName:"Load next song",expirationHandler:nil)
-        Task {
+        loadingTask?.cancel()
+        let track = queue[i]
+        loadingTask = Task {
             defer { if bg != .invalid { UIApplication.shared.endBackgroundTask(bg) } }
             do {
                 let session = AVAudioSession.sharedInstance()
                 try session.setCategory(.playback,mode:.default)
                 try session.setActive(true)
-                let (resolved,url,_) = try await playableSource(queue[i])
+                let (resolved,url,_) = try await playableSource(track)
                 guard token == serial else { return }
                 videoID = resolved
                 guard token == serial else { return }
                 let item = AVPlayerItem(url:url)
+                item.preferredForwardBufferDuration = 8
+                item.canUseNetworkResourcesForLiveStreamingWhilePaused = false
                 end = NotificationCenter.default.addObserver(forName:AVPlayerItem.didPlayToEndTimeNotification,object:item,queue:.main) { [weak self] _ in
                     Task { @MainActor in if self?.serial == token { self?.next(true) } }
                 }

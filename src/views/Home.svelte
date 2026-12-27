@@ -15,7 +15,7 @@
   import Tracks from '../parts/Tracks.svelte'
   import Backdrop from '../parts/Backdrop.svelte'
   import { library, favourites } from '../lib/library.svelte.js'
-  import { player, current, playList, toggle, warm } from '../lib/player.svelte.js'
+  import { player, current, playList, toggle } from '../lib/player.svelte.js'
   import { afterglow } from '../lib/afterglow.js'
   import { songLook } from '../lib/color.js'
   import { nav, showStage } from '../lib/nav.svelte.js'
@@ -26,20 +26,21 @@
   const lead = $derived(playing ?? recent[0] ?? data?.indonesia[0] ?? data?.world[0])
   const deck = import('../parts/Deck.svelte') // carries the 3D engine
   // Before anything plays, the room takes its colour from the song on offer.
-  $effect(() => { if (!playing && lead?.art) { nav.offer = lead; warm([lead]) } })
+  $effect(() => { if (!playing && lead?.art) nav.offer = lead })
   const begin = () => (playing ? toggle() : playList(recent.length ? library.history : data.indonesia.length ? data.indonesia : data.world, 0, recent.length ? 'Recently played' : 'Top songs'))
 
-  const stamp = (seeds) => `${Math.floor(Date.now() / 3 / 3600e3)} ${JSON.stringify(seeds)}`
+  const stamp = () => String(Math.floor(Date.now() / (3 * 3600e3)))
   async function load() {
     error = ''
     const seeds = favourites()
     try {
       data = cached = await invoke('home', { seeds })
-      localStorage.setItem('homeFor', (made = stamp(seeds)))
+      localStorage.setItem('homeFor', (made = stamp()))
       localStorage.setItem('home-v3', JSON.stringify(data))
     } catch (e) { error = e }
   }
-  if (made !== stamp(favourites()) || !cached) load()
+  // Use the last successful home response on repeat launches within the same interval.
+  if (!cached || made !== stamp()) load()
 </script>
 
 <div class="page">
