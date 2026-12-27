@@ -9,10 +9,10 @@ export function tabWave({ currentTarget: button }) {
     light.setAttribute('aria-hidden', 'true')
     button.append(light)
     const sweep = light.animate([
-      { opacity: 0, transform: 'translateY(12px) scale(.86)' },
-      { opacity: .8, transform: 'translateY(0) scale(1)', offset: .36 },
-      { opacity: 0, transform: 'translateY(-8px) scale(1.05)' },
-    ], { duration: 340, easing: 'ease-out' })
+      { opacity: 0, transform: 'translateY(15px) scale(.82)' },
+      { opacity: 1, transform: 'translateY(0) scale(1)', offset: .31 },
+      { opacity: 0, transform: 'translateY(-13px) scale(1.08)' },
+    ], { duration: 430, easing: 'ease-out' })
     sweep.finished.then(() => light.remove(), () => light.remove())
   } else {
     const box = button.getBoundingClientRect()
@@ -25,6 +25,18 @@ export function tabWave({ currentTarget: button }) {
     { transform: 'scale(1)' }, { transform: 'scale(.94)', offset: .2 },
     { transform: 'translateY(-1px) scale(1.04)', offset: .57 }, { transform: 'none' }
   ], { id: 'tab-press', duration: 320, easing: 'ease-out' })
+}
+
+export function phonePress(event) {
+  if (calm.matches || !matchMedia('(max-width: 760px)').matches) return
+  const button = event.target.closest?.('button:not(:disabled)')
+  if (!button || button.closest('footer nav')) return
+  for (const animation of button.getAnimations()) {
+    if (animation.id === 'phone-press') animation.cancel()
+  }
+  button.animate([{ scale: '.95' }, { scale: '1' }], {
+    id: 'phone-press', duration: 220, easing: 'cubic-bezier(.15,.75,.3,1)',
+  })
 }
 
 // The app's signature. When something completes, a wave of light in the song's colours crosses the

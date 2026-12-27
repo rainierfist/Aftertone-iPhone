@@ -15,15 +15,16 @@
   import { desktop } from '../lib/api.svelte.js'
   import { claim, songLook } from '../lib/color.js'
   import { clock } from '../lib/format.js'
+  let { open = true } = $props()
   const track = $derived(current())
-  $effect(() => track && claim(songLook(track)))
+  $effect(() => open && track && claim(songLook(track)))
   const deck = import('./Deck.svelte') // carries the 3D engine, so it loads only when needed
   let panel = $state('deck') // deck | video, and on a phone also lyrics | queue
   const flip = (to) => (panel = panel === to ? 'deck' : to)
 </script>
 
 {#if track}
-  <section class={{ phone: nav.phone }}>
+  <section class={{ phone: nav.phone, closed: nav.phone && !open }} inert={!open}>
     {#if nav.phone}
       <header>
         <button class="icon" onclick={() => showStage(false)} aria-label="Close player"><Icon name="down" size={26} /></button>
@@ -31,7 +32,7 @@
         <button class="icon" onclick={(e) => openMenu(e, track)} aria-label="More"><Icon name="more" size={24} /></button>
       </header>
       <div class="view">
-        {#if panel === 'lyrics'}<Lyrics big />{:else if panel === 'queue'}<Queue />{:else if panel === 'video'}<Video />{:else}{#await deck then { default: Deck }}<Deck />{/await}{/if}
+        {#if panel === 'lyrics'}<Lyrics big active={open} />{:else if panel === 'queue'}<Queue />{:else if panel === 'video'}<Video />{:else}{#await deck then { default: Deck }}<Deck active={open} />{/await}{/if}
       </div>
       <div class="title">
         {#if panel === 'lyrics' || panel === 'queue'}<Art {track} size={48} />{/if}
@@ -90,6 +91,12 @@
   .modes .shut { padding: 0 9px; }
 
   .phone { z-index: 30; padding: calc(env(safe-area-inset-top) + 8px) 22px calc(env(safe-area-inset-bottom) + 14px); grid-template: auto minmax(0, 1fr) auto auto auto auto auto / minmax(0, 1fr); gap: 0; }
+  .phone {
+    transition: opacity 220ms ease, translate 260ms cubic-bezier(.2,.78,.28,1), visibility 0s;
+  }
+  .phone.closed { opacity: 0; translate: 0 34px; visibility: hidden; pointer-events: none; transition-delay: 0s, 0s, 260ms; }
+  @starting-style { .phone:not(.closed) { opacity: 0; translate: 0 34px; } }
+  @media (prefers-reduced-motion: reduce) { .phone, .phone.closed { transition: none; translate: none; } }
   .phone header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 -10px; }
   .phone header .icon { width: 44px; height: 44px; color: var(--text); }
   .view { min-height: 0; margin: 0 -14px 10px; }

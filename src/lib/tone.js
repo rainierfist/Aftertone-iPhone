@@ -155,7 +155,7 @@ export function makeTone() {
       const u = uniforms
       const awake = playing || searching || alert ? 1 : 0
       u.uAwake.value = near(u.uAwake.value, awake, awake ? 4 : 1.4, dt)
-      u.uLoud.value = near(u.uLoud.value, still ? 0 : loud, loud > u.uLoud.value ? 38 : 14, dt)
+      u.uLoud.value = near(u.uLoud.value, still ? 0 : loud, loud > u.uLoud.value ? 48 : 12, dt)
       u.uSearch.value = near(u.uSearch.value, searching && !still ? 1 : 0, 5, dt)
       u.uHeart.value = near(u.uHeart.value, now < heartUntil ? 1 : 0, 9, dt)
       if (!still) u.uTime.value += dt * (0.25 + u.uAwake.value * 0.9 + u.uLoud.value * 1.6)
@@ -168,13 +168,17 @@ export function makeTone() {
       dir.copy(toward).applyQuaternion(drop.getWorldQuaternion(turn).invert()).normalize()
       aim.lerp(dir, 1 - Math.exp(-17 * dt)).normalize()
       u.uSpikes.value.forEach((s, i) => {
-        const weight = 0.55 + 0.45 * Math.abs(Math.sin(i * 1.9))
-        // A quiet pulse keeps the silhouette alive between detected hits.
-        const breathing = 0.11 + 0.035 * Math.sin(u.uTime.value * 2.6 + i * 0.7)
-        const beat = playing && !still ? (breathing + l * 1.65) * weight : 0
+        const axis = base[i]
+        const phase = u.uTime.value * 2.3 + axis.x * 4 - axis.y * 3 + axis.z * 2
+        const crest = Math.pow(0.5 + 0.5 * Math.sin(phase), 2)
+        const height = 0.25 + 0.75 * Math.abs(Math.sin(i * 2.39996))
+        const flow = (0.035 + 0.22 * crest) * height
+        const accent = l * (0.18 + 1.95 * height * (0.36 + 0.64 * crest))
+        const beat = playing && !still ? flow + accent : 0
         // Spikes on the pointer's side bend toward it and stretch; the beat still drives them all.
-        const facing = Math.max(0, base[i].dot(aim)) ** 2 * reach
-        dir.copy(base[i]).addScaledVector(aim, facing * 0.38).normalize()
+        const facing = Math.max(0, axis.dot(aim)) ** 2 * reach
+        const bend = playing && !still ? Math.sin(phase - 0.6) * (0.09 + 0.08 * crest) : 0
+        dir.set(axis.x - axis.z * bend, axis.y, axis.z + axis.x * bend).addScaledVector(aim, facing * 0.38).normalize()
         s.x = dir.x; s.y = dir.y; s.z = dir.z
         const to = beat * (1 + facing * 0.5) + facing * (0.74 + 0.14 * Math.sin(now / 170 + i * 1.9))
         s.w = near(s.w, to, to > s.w ? 42 : 16, dt)
@@ -185,7 +189,7 @@ export function makeTone() {
       if (heart > 0.02) spin = near(spin, Math.round(spin / (Math.PI * 2)) * Math.PI * 2, 7, dt)
       drop.rotation.set(0, spin, 0)
       const beat = 1 + heart * 0.12 * Math.abs(Math.sin(now / 130))
-      drop.scale.setScalar((0.86 + u.uAwake.value * 0.08 + l * 0.1) * beat)
+      drop.scale.setScalar((0.86 + u.uAwake.value * 0.08 + l * 0.18) * beat)
       drop.position.y = still ? 0 : Math.sin(now / 1100) * 0.05 * u.uAwake.value
 
       for (const b of beads) {

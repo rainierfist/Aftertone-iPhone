@@ -18,6 +18,7 @@
   import Artist from './views/Artist.svelte'
   import { nav, showStage } from './lib/nav.svelte.js'
   import { glass } from './lib/glass.js'
+  import { phonePress } from './lib/afterglow.js'
   import { desktop, invoke } from './lib/api.svelte.js'
   import { library, load, toast, toasts } from './lib/library.svelte.js'
   import { player, audio, toggle, next, previous, seek, setVolume, current } from './lib/player.svelte.js'
@@ -33,10 +34,12 @@
     return () => { clearTimeout(timer); node.removeEventListener('scroll', show) }
   }
   let ready = $state(false)
+  let mobilePlayerOpened = $state(false)
   let peek = $state(false) // the menu was pulled in over the full player
   let from = 0
   const pull = (e) => { if (e.buttons && e.clientX - from > 24) peek = true }
   $effect(() => { if (!nav.stage) peek = false })
+  $effect(() => { if (nav.phone && nav.stage) mobilePlayerOpened = true })
 
   load().catch((e) => toast(`Your library could not be read: ${e}`)).finally(() => {
     audio.volume = library.volume ** 2
@@ -71,7 +74,7 @@
   }
 </script>
 
-<svelte:window onkeydown={keys} onpointerdown={(e) => peek && !e.target.closest('.edge') && (peek = false)} />
+<svelte:window onkeydown={keys} onclick={phonePress} onpointerdown={(e) => peek && !e.target.closest('.edge') && (peek = false)} />
 
 <Aura />
 <div class={['app', { full: nav.stage, side: nav.side && !nav.phone, phone: nav.phone }]}>
@@ -107,8 +110,10 @@
       <div class="body">{#if nav.side === 'lyrics'}<Lyrics />{:else}<Queue />{/if}</div>
     </aside>
   {/if}
-  {#if nav.stage}<Stage />{/if}
-  {#if nav.phone}{#if !nav.stage}<PhoneBar />{/if}{:else}<Dock />{/if}
+  {#if nav.stage || (nav.phone && mobilePlayerOpened)}<Stage open={nav.stage} />{/if}
+  {#if nav.phone}
+    <div class="phoneDock" inert={nav.stage}><PhoneBar /></div>
+  {:else}<Dock />{/if}
 </div>
 {#if nav.menu}<Menu />{/if}
 {#if nav.versions}<Versions close={() => (nav.versions = false)} />{/if}
@@ -125,6 +130,14 @@
   main:global(.scrolling)::-webkit-scrollbar-thumb { background-color: var(--line); }
   main::-webkit-scrollbar-thumb:hover, main::-webkit-scrollbar-thumb:active { background-color: var(--dim); }
   .full main { visibility: hidden; }
+  .phone main { transition: visibility 0s; }
+  .phone.full main { transition-delay: 240ms; }
+  .phoneDock { position: absolute; inset: auto 0 0; z-index: 20; pointer-events: none; transition: opacity 180ms ease, translate 230ms cubic-bezier(.2,.8,.25,1); }
+  .phoneDock:not([inert]) > :global(footer) { pointer-events: auto; }
+  .full .phoneDock { opacity: 0; translate: 0 8px; pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .phone.full main, .phoneDock { transition: none; }
+  }
   .grip { position: absolute; z-index: 11; inset: 0 0 auto; height: 66px; }
   .full .grip { display: none; }
   .edge { display: contents; }

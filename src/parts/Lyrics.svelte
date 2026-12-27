@@ -4,7 +4,7 @@
   import { library, save } from '../lib/library.svelte.js'
   import { timeWords } from '../lib/words.js'
   import { iphone } from '../lib/iphone.js'
-  let { big = false } = $props()
+  let { big = false, active: visible = true } = $props()
   let box = $state()
   let touched = -Infinity // when the listener last scrolled by hand
 
@@ -69,7 +69,7 @@
     }
     const loop = () => { paint(); frame = requestAnimationFrame(loop) }
     $effect(() => {
-      if (!player.playing) return
+      if (!visible || !player.playing) return
       frame = requestAnimationFrame(loop)
       return () => cancelAnimationFrame(frame)
     })
@@ -77,6 +77,7 @@
   }
 
   $effect(() => {
+    if (!visible) return
     const line = box?.querySelector(`[data-i="${Math.max(0, active)}"]`)
     if (!lyrics || !line || performance.now() - touched < 3500) return
     const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches
