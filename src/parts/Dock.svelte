@@ -2,11 +2,10 @@
   import Icon from './Icon.svelte'
   import Case from './Case.svelte'
   import Swap from './Swap.svelte'
-  import By from './By.svelte'
   import { afterglow } from '../lib/afterglow.js'
   import { glass } from '../lib/glass.js'
   import Wave from './Wave.svelte'
-  import { player, current, toggle, next, previous, toggleShuffle, cycleRepeat, setVolume } from '../lib/player.svelte.js'
+  import { player, current, toggle, next, previous, toggleShuffle, cycleRepeat, setVolume, visit } from '../lib/player.svelte.js'
   import { library, isLiked, toggleLike } from '../lib/library.svelte.js'
   import { nav, showStage, openMenu } from '../lib/nav.svelte.js'
   import { clock } from '../lib/format.js'
@@ -26,7 +25,7 @@
       <button bind:this={art} onclick={() => showStage(!nav.stage)} aria-label={nav.stage ? 'Close full view' : 'Open full view'}><Case {track} size={58} spin={player.playing && !player.loading} out /></button>
       <div>
         <strong><Swap text={track.title} /></strong>
-        <By {track} />
+        <button class="clip dim link" onclick={() => visit('artist', track)}><Swap text={track.artist} /></button>
       </div>
       <button class={['icon', { on: isLiked(track) }]} onclick={(e) => { if (!isLiked(track)) afterglow(bar, e.currentTarget); toggleLike(track) }} aria-label={isLiked(track) ? 'Remove from liked songs' : 'Like'}><Icon name={isLiked(track) ? 'hearted' : 'heart'} /></button>
       <button class="icon" onclick={(e) => openMenu(e, track)} aria-label="More"><Icon name="more" /></button>
@@ -56,7 +55,7 @@
 </footer>
 
 <style>
-  footer { position: absolute; z-index: 20; left: 16px; right: 16px; bottom: 16px; height: 90px; padding: 0 22px 0 16px; border-radius: 30px; display: grid; grid-template-columns: minmax(200px, 360px) auto minmax(120px, 1fr) auto; align-items: center; gap: 22px; }
+  footer { position: absolute; z-index: 20; left: 16px; right: 16px; bottom: 16px; height: 90px; padding: 0 22px 0 16px; border-radius: 30px; display: grid; grid-template-columns: minmax(200px, 290px) auto minmax(120px, 1fr) auto; align-items: center; gap: 22px; }
   .song { display: flex; align-items: center; gap: 12px; min-width: 0; }
   .song div { display: grid; justify-items: start; min-width: 0; flex: 1; }
   .song div > * { max-width: 100%; }

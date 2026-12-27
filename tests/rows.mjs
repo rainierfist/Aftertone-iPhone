@@ -93,11 +93,10 @@ try {
    const [artist,sign,album]=[...el.children].map(e=>e.getBoundingClientRect()), mid=r=>r.top+r.height/2
    return {names:[...el.querySelectorAll('button')].map(b=>b.textContent),level:Math.max(Math.abs(mid(sign)-mid(artist)),Math.abs(mid(album)-mid(artist))),inOrder:artist.right<sign.left && sign.right<album.left}
  }
- for (const place of ['.app > section .by','footer .by']) {
-   const row = await desk.locator(place).evaluate(oneRow)
-   assert.deepEqual([row.names,row.inOrder],[['Drake','Views'],true],place)
-   assert(row.level<0.6,`${place}: the sign stands ${row.level} px off the middle`)
- }
+ const deskRow = await desk.locator('.app > section .by').evaluate(oneRow)
+ assert.deepEqual([deskRow.names,deskRow.inOrder],[['Drake','Views'],true])
+ assert(deskRow.level<0.6,`The sign stands ${deskRow.level} px off the middle`)
+ assert.deepEqual(await desk.locator('footer .song').evaluate(el=>[el.textContent.includes('Drake'),el.textContent.includes('Views')]),[true,false],'The mini player names the artist only')
  assert(await desk.evaluate(()=>{
    const r=document.querySelector('footer.glass').getBoundingClientRect()
    return !!document.elementFromPoint(r.left+r.width*.7,r.bottom-6)?.closest('footer')
@@ -128,7 +127,7 @@ try {
      if(cmd==='aftertone' && args.cmd==='portrait')return ''
      if(cmd==='aftertone' && args.cmd==='lookup')return {id:'dz:5',title:'Example',artist:'Drake',album:'Views',artistId:7,albumId:8,art:'',duration:195}
      if(cmd==='aftertone' && args.cmd==='artist')return {name:'Drake',art:'',fans:1,albums:[],tracks:[],related:[]}
-     if(cmd==='expiry')return Date.now()+3*86400000
+     if(cmd==='expiry')return Date.now()+3*86400000-30000
      if(cmd==='library')return {rev:1,library:{}}
      if(cmd==='getYtmHome')return {shelves:[{tracks:[{...t,title:'Radio song',video_id:'abcdef98765'}],albums:Array.from({length:8},(_,i)=>({browse_id:'A'+i,title:'Album '+i,thumbnail_url:'/icon.png',year:2020}))}]}
      if(cmd==='searchYtMusic')return {playlists:[{playlist_id:'PL1',title:'Popular Indonesia'}],tracks:[t,{...t,title:'Other result',video_id:'abcdef12346'}]}
