@@ -33,6 +33,21 @@ pub async fn call(a:&Value)->R<Value>{
         "spotify_art"=>out(links::spotify_art(ctx,a["id"].as_str().unwrap_or("")).await?),
         "lyrics"=>out(lyrics::find(ctx,&track()?,a["videoId"].as_str().map(String::from),None).await),
         "verified"=>out(matching::verified_sources(&track()?)),
+        "recording_length"=>{
+            let mut t = track()?;
+            let duration = a["duration"].as_f64().unwrap_or_default();
+            t.duration = 0.0;
+            let query = format!("{} {}", t.artist, matching::clean_title(&t.title));
+            let rows = tokio::time::timeout(std::time::Duration::from_secs(3), deezer::catalogue(ctx, &query))
+                .await.ok().and_then(Result::ok).unwrap_or_default();
+            let matched = rows.iter().find(|r| {
+                matching::clean_title(&t.title).eq_ignore_ascii_case(&matching::clean_title(&r.title))
+                    && matching::canonical(&t.artist).eq_ignore_ascii_case(matching::canonical(&r.artist))
+                    && matching::score(&t, &r.title, &r.artist, 0.0) > 0.75
+                    && r.duration >= 60.0 && (1.8..=2.2).contains(&(duration / r.duration))
+            });
+            Ok(json!(matched.map(|r| r.duration)))
+        }
         "match"|"matches"=>{
             let t=track()?;
             let candidates=serde_json::from_value::<Vec<model::Track>>(a["candidates"].clone()).unwrap_or_default();

@@ -1,6 +1,77 @@
 import AVFoundation
+import AudioToolbox
+import MediaToolbox
 import MediaPlayer
 import WebKit
+
+// Reads audio the player has already decoded. The audio thread skips writes
+// when the UI is sampling so it never waits on the visualizer.
+private final class BeatMeter {
+    private let lock = NSLock()
+    private var peak: Float = 0
+    private var baseline: Float = 0.015
+    var floatPCM = false
+
+    func capture(_ rms: Float) {
+        guard lock.try() else { return }
+        baseline += (rms - baseline) * 0.04
+        let pulse = min(1, max(0, rms - baseline * 0.7) * 7)
+        peak = max(peak, pulse, min(0.35, rms * 1.8))
+        lock.unlock()
+    }
+
+    func sample() -> Float {
+        lock.lock()
+        defer { peak = 0; lock.unlock() }
+        return peak
+    }
+
+    func mix(for track: AVAssetTrack) -> AVAudioMix? {
+        var callbacks = MTAudioProcessingTapCallbacks(
+            version: kMTAudioProcessingTapCallbacksVersion_0,
+            clientInfo: Unmanaged.passUnretained(self).toOpaque(),
+            init: { _, client, storage in
+                if let client {
+                    storage.pointee = Unmanaged<BeatMeter>.fromOpaque(client).retain().toOpaque()
+                }
+            },
+            finalize: { tap in Unmanaged<BeatMeter>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).release() },
+            prepare: { tap, _, format in
+                let meter = Unmanaged<BeatMeter>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).takeUnretainedValue()
+                let desc = format.pointee
+                meter.floatPCM = desc.mFormatID == kAudioFormatLinearPCM &&
+                    (desc.mFormatFlags & kAudioFormatFlagIsFloat) != 0 && desc.mBitsPerChannel == 32
+            },
+            unprepare: nil,
+            process: { tap, frames, _, buffers, framesOut, flagsOut in
+                guard MTAudioProcessingTapGetSourceAudio(tap, frames, buffers, flagsOut, nil, framesOut) == noErr else { return }
+                let meter = Unmanaged<BeatMeter>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).takeUnretainedValue()
+                guard meter.floatPCM, framesOut.pointee > 0 else { return }
+                let list = UnsafeMutableAudioBufferListPointer(buffers)
+                guard let first = list.first, let data = first.mData else { return }
+                let samples = data.assumingMemoryBound(to: Float.self)
+                let count = min(Int(first.mDataByteSize) / MemoryLayout<Float>.size,
+                                framesOut.pointee * Int(first.mNumberChannels))
+                var sum: Float = 0
+                var used: Float = 0
+                for i in stride(from: 0, to: count, by: 4) {
+                    sum += samples[i] * samples[i]
+                    used += 1
+                }
+                if used > 0 { meter.capture(sqrt(sum / used)) }
+            }
+        )
+        var result: Unmanaged<MTAudioProcessingTap>?
+        guard MTAudioProcessingTapCreate(kCFAllocatorDefault, &callbacks,
+                                          kMTAudioProcessingTapCreationFlag_PostEffects, &result) == noErr,
+              let tap = result?.takeRetainedValue() else { return nil }
+        let input = AVMutableAudioMixInputParameters(track: track)
+        input.audioTapProcessor = tap
+        let mix = AVMutableAudioMix()
+        mix.inputParameters = [input]
+        return mix
+    }
+}
 
 @MainActor
 final class Music: NSObject {
@@ -17,12 +88,16 @@ final class Music: NSObject {
     private var end: NSObjectProtocol?
     private var failure: NSObjectProtocol?
     private var loadingTask: Task<Void,Never>?
+    private var boundary: Any?
+    private var effectiveEnd: Double?
+    private var meter: BeatMeter?
 
     private var seconds: Double {
         let t = player.currentTime().seconds
         return t.isFinite ? t : 0
     }
     private var duration: Double {
+        if let effectiveEnd { return effectiveEnd }
         if let n = player.currentItem?.duration.seconds, n.isFinite { return n }
         return queue.indices.contains(index) ? queue[index]["duration"] as? Double ?? 0 : 0
     }
@@ -78,7 +153,8 @@ final class Music: NSObject {
         }
     }
     private func seek(_ t:Double) {
-        player.seek(to:CMTime(seconds:max(0,t),preferredTimescale:600))
+        let target = effectiveEnd.map { min(t, $0) } ?? t
+        player.seek(to:CMTime(seconds:max(0,target),preferredTimescale:600))
     }
     private func next(_ auto:Bool) {
         if auto && mode == "one" { open(index); return }
@@ -101,6 +177,10 @@ final class Music: NSObject {
         serial += 1
         let token = serial
         index = i
+        if let boundary { player.removeTimeObserver(boundary) }
+        boundary = nil
+        effectiveEnd = nil
+        meter = nil
         status = nil
         if let end { NotificationCenter.default.removeObserver(end) }
         if let failure { NotificationCenter.default.removeObserver(failure) }
@@ -124,11 +204,13 @@ final class Music: NSObject {
                 videoID = resolved
                 guard token == serial else { return }
                 let item = AVPlayerItem(url:url)
+                let beat = BeatMeter()
+                meter = beat
                 item.preferredForwardBufferDuration = 4
                 item.preferredPeakBitRate = 160_000
                 item.canUseNetworkResourcesForLiveStreamingWhilePaused = false
                 end = NotificationCenter.default.addObserver(forName:AVPlayerItem.didPlayToEndTimeNotification,object:item,queue:.main) { [weak self] _ in
-                    Task { @MainActor in if self?.serial == token { self?.next(true) } }
+                    Task { @MainActor in self?.finish(token) }
                 }
                 failure = NotificationCenter.default.addObserver(forName:AVPlayerItem.failedToPlayToEndTimeNotification,object:item,queue:.main) { [weak self] _ in
                     Task { @MainActor in if self?.serial == token { self?.fail("Playback interrupted. Tap play to retry.") } }
@@ -137,13 +219,51 @@ final class Music: NSObject {
                     Task { @MainActor in
                         guard let self, self.serial == token else { return }
                         if item.status == .failed { self.fail("Audio unavailable. Try another song.") }
-                        if item.status == .readyToPlay { self.loading = false; self.publish() }
+                        if item.status == .readyToPlay {
+                            self.loading = false
+                            self.publish()
+                            await self.correctEnd(item,track:track,token:token)
+                        }
                     }
                 }
                 player.replaceCurrentItem(with:item)
+                Task {
+                    guard let tracks = try? await item.asset.loadTracks(withMediaType: .audio),
+                          let first = tracks.first, self.serial == token, self.player.currentItem === item else { return }
+                    item.audioMix = beat.mix(for: first)
+                }
                 if wantsPlay { player.play() }
             } catch { if token == serial { fail(error.localizedDescription) } }
         }
+    }
+    private func finish(_ token: Int) {
+        guard token == serial, wantsPlay else { return }
+        next(true)
+    }
+
+    private func correctEnd(_ item: AVPlayerItem, track: JSON, token: Int) async {
+        let actual = item.duration.seconds
+        guard actual.isFinite, actual >= 180 else { return }
+        let key = track["id"] as? String ?? ""
+        var expected = track["duration"] as? Double ?? 0
+        if key.hasPrefix("yt:") {
+            guard actual >= 240 else { return }
+            var input = track
+            input["albumId"] = NSNull()
+            input["artistId"] = NSNull()
+            let hint = try? await engine("aftertone", ["cmd":"recording_length","track":input,"duration":actual])
+            expected = hint?.value as? Double ?? 0
+        }
+        guard serial == token, player.currentItem === item, expected >= 60,
+              (1.8...2.2).contains(actual / expected), effectiveEnd == nil else { return }
+        effectiveEnd = expected
+        let stop = CMTime(seconds:expected,preferredTimescale:600)
+        item.forwardPlaybackEndTime = stop
+        boundary = player.addBoundaryTimeObserver(forTimes:[NSValue(time:stop)],queue:.main) { [weak self] in
+            Task { @MainActor in self?.finish(token) }
+        }
+        if seconds >= expected { finish(token) }
+        else { publish() }
     }
     private func fail(_ reason:String) {
         loading = false
@@ -165,7 +285,8 @@ final class Music: NSObject {
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
         if UIApplication.shared.applicationState == .background && error == nil { return }
         let rate = player.timeControlStatus == .playing ? player.rate : 0
-        var state:JSON = ["time":seconds,"rate":rate,"duration":duration,"playing":wantsPlay,"loading":loading,
+        let energy = meter?.sample() ?? 0
+        var state:JSON = ["time":seconds,"rate":rate,"energy":energy,"duration":duration,"playing":wantsPlay,"loading":loading,
                          "index":index,"generation":generation,"serial":serial,"id":track["id"] as? String ?? ""]
         state["error"] = error
         state["videoId"] = videoID

@@ -35,7 +35,8 @@ let unshuffled = null
 let beat = null
 
 /** How loud the song is right now, 0 to 1. */
-export const energy = () => (player.playing && beat?.[Math.floor(audio.currentTime * 20)]) || 0
+let nativeEnergy = 0
+export const energy = () => (player.playing && (iphone ? nativeEnergy : beat?.[Math.floor(audio.currentTime * 20)])) || 0
 
 // Phones only allow sound that a tap started. Playing a silent moment on the first tap opens the
 // element up for the songs that follow, which take a few seconds to find.
@@ -442,6 +443,7 @@ function syncQueue() {
 let lastStart = -1
 if (iphone) window.aftertoneState = s => {
   if (s.generation !== run || player.queue[s.index]?.id !== s.id) return
+  nativeEnergy = s.rate > 0 ? Math.max(0, Math.min(1, Number(s.energy) || 0)) : 0
   nativeClock = { time: s.time, rate: s.playing && !s.loading && !s.error ? Number(s.rate) || 0 : 0, received: performance.now() }
   player.index = s.index
   player.playing = s.playing
