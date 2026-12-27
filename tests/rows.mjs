@@ -179,6 +179,22 @@ try {
  await closePlayer.click()
  await closePlayer.waitFor({state:'hidden'})
  console.log('iPhone player reused its canvas across close and reopen')
+ // The page and the player must never show through each other: how strongly the weaker of the two is seen, at worst.
+ for (const name of ['Open player','Close player']) {
+   const both = await phone.evaluate(async name=>{
+     const seen=el=>getComputedStyle(el).visibility==='hidden' ? 0 : +getComputedStyle(el).opacity
+     const main=document.querySelector('main'), player=document.querySelector('section.phone')
+     document.querySelector(`[aria-label="${name}"]`).click()
+     let worst=0
+     for(const start=performance.now();performance.now()-start<700;){
+       await new Promise(requestAnimationFrame)
+       worst=Math.max(worst,Math.min(seen(main),seen(player)))
+     }
+     return worst
+   },name)
+   assert(both<0.25,`${name}: page and player both visible at ${both.toFixed(2)}`)
+ }
+ console.log('iPhone page and player never show through each other')
  await phone.getByRole('button',{name:'More for Example'}).click()
  await phone.getByRole('menuitem',{name:'Save offline'}).click()
  await phone.waitForFunction(()=>calls.some(c=>c.cmd==='download'))

@@ -28,7 +28,7 @@
     let visible = false
     $effect(() => {
       const showing = open
-      const away = nav.phone ? 'translate3d(0,64px,0)' : 'translate3d(0,44px,0)'
+      const away = 'translate3d(0,44px,0)'
       const previous = visible ? getComputedStyle(node) : null
       const start = previous
         ? { opacity: previous.opacity, transform: previous.transform }
@@ -45,10 +45,10 @@
       }
       visible = true
       const current = motion = node.animate([start, end], {
-        duration: nav.phone ? (showing ? 300 : 270) : showing ? 420 : 130,
-        delay: nav.phone || previous || !showing ? 0 : 50,
+        duration: showing ? 420 : 130,
+        delay: previous || !showing ? 0 : nav.phone ? 90 : 50, // a phone's bars leave first
         fill: 'backwards',
-        easing: showing ? 'cubic-bezier(.17,.8,.24,1)' : nav.phone ? 'cubic-bezier(.42,0,.68,1)' : 'ease-out',
+        easing: showing ? 'cubic-bezier(.17,.8,.24,1)' : 'ease-out',
       })
       current.finished.then(() => {
         if (motion !== current) return
@@ -130,7 +130,7 @@
   .modes .on { background: var(--text) !important; color: var(--bg); }
   .modes .shut { padding: 0 9px; }
 
-  .phone { z-index: 30; padding: calc(env(safe-area-inset-top) + 8px) 22px calc(env(safe-area-inset-bottom) + 14px); grid-template: auto minmax(0, 1fr) auto auto auto auto auto / minmax(0, 1fr); gap: 0; }
+  .phone { will-change: transform, opacity; z-index: 30; padding: calc(env(safe-area-inset-top) + 8px) 22px calc(env(safe-area-inset-bottom) + 14px); grid-template: auto minmax(0, 1fr) auto auto auto auto auto / minmax(0, 1fr); gap: 0; }
   .phone header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 -10px; }
   .phone header .icon { width: 44px; height: 44px; color: var(--text); }
   .view { min-height: 0; margin: 0 -14px 10px; }

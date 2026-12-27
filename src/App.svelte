@@ -134,16 +134,19 @@
   main:global(.scrolling)::-webkit-scrollbar-thumb { background-color: var(--line); }
   main::-webkit-scrollbar-thumb:hover, main::-webkit-scrollbar-thumb:active { background-color: var(--dim); }
   /* What leaves goes first and what arrives waits a moment, so the page and the player never show through each other. */
-  .app:not(.phone) :is(main, aside) { transition: opacity 300ms cubic-bezier(.2,.7,.3,1) 60ms, visibility 300ms 60ms; }
+  main, aside { transition: opacity 300ms cubic-bezier(.2,.7,.3,1) 60ms, visibility 300ms 60ms; }
   .full:not(.phone) :is(main, aside) { opacity: 0; visibility: hidden; transition-duration: 110ms; transition-delay: 0s; }
   .pageTop { display: contents; }
-  .phone main, .phone .pageTop > :global(header) { transition: opacity 230ms ease; }
-  .phone.full main, .phone.full .pageTop > :global(header) { opacity: 0; pointer-events: none; }
-  .phoneDock { position: absolute; inset: auto 0 0; z-index: 20; pointer-events: none; transition: opacity 180ms ease, translate 230ms cubic-bezier(.2,.8,.25,1); }
+  .phone main { transition-delay: 110ms; } /* nothing hides the page behind a phone's player, so it waits until that is gone */
+  .phone.full main { opacity: 0; pointer-events: none; transition-duration: 110ms; transition-delay: 0s; }
+  /* A phone's two bars leave over the window's edges. Fading them would switch their frosted glass off and on in Safari. */
+  .phoneDock, .phone .pageTop > :global(header) { will-change: translate; transition: translate 380ms cubic-bezier(.2,.8,.25,1) 40ms; }
+  .full .phoneDock, .phone.full .pageTop > :global(header) { translate: 0 calc(190px + env(safe-area-inset-bottom)); pointer-events: none; transition: translate 160ms cubic-bezier(.4,0,.9,.7); }
+  .phone.full .pageTop > :global(header) { translate: 0 calc(-80px - env(safe-area-inset-top)); }
+  .phoneDock { position: absolute; inset: auto 0 0; z-index: 20; pointer-events: none; }
   .phoneDock:not([inert]) > :global(footer) { pointer-events: auto; }
-  .full .phoneDock { opacity: 0; translate: 0 8px; pointer-events: none; }
   @media (prefers-reduced-motion: reduce) {
-    .app:not(.phone) :is(main, aside), .phone main, .phone .pageTop > :global(header), .phoneDock { transition: none; }
+    main, aside, .phone .pageTop > :global(header), .phoneDock { transition: none; }
   }
   .grip { position: absolute; z-index: 11; inset: 0 0 auto; height: 66px; }
   .full .grip { display: none; }

@@ -2,6 +2,7 @@
 // spikes, they reach for the pointer wherever it is in the window, a search sends a wave around it, silence lets it settle into a pearl, and liking a song
 // turns it into a heart for a moment.
 import * as THREE from 'three'
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { paints } from './color.js'
 
 const SPIKES = 40
@@ -86,12 +87,19 @@ export function tones() {
   return goal
 }
 
+// Three gives every triangle corners of its own. Shared, they are a sixth as many, and each one is costly to place.
+function ball(detail) {
+  const geometry = new THREE.IcosahedronGeometry(1, detail)
+  geometry.deleteAttribute('uv')
+  return mergeVertices(geometry)
+}
+
 // The drop's body and, for every point of it, how far out the heart's surface lies. Slow to work out, so both
 // CD players share one.
 let shared
 function body() {
   if (shared) return shared
-  const geometry = new THREE.IcosahedronGeometry(1, matchMedia("(pointer: coarse)").matches ? 20 : 48)
+  const geometry = ball(48)
   const at = geometry.attributes.position
   const heart = new Float32Array(at.count)
   const d = new THREE.Vector3()
@@ -133,7 +141,7 @@ export function makeTone() {
   group.add(drop)
 
   // Beads that break away on loud moments and fall back in.
-  const small = new THREE.IcosahedronGeometry(1, 10)
+  const small = ball(10)
   small.setAttribute('aHeart', new THREE.BufferAttribute(new Float32Array(small.attributes.position.count).fill(1), 1))
   const calmUniforms = { ...uniforms, uSpikes: { value: uniforms.uSpikes.value.map((s) => new THREE.Vector4(s.x, s.y, s.z, 0)) }, uHeart: { value: 0 }, uSearch: { value: 0 }, uPoke: { value: 0 } }
   const beadMaterial = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: calmUniforms })

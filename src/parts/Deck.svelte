@@ -27,7 +27,9 @@
       return
     }
     const touch = matchMedia("(pointer: coarse)").matches
-    renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.25 : 2))
+    // A phone gets every pixel its screen has, and gives some back only when its frames come late (see `pace`).
+    let ratio = Math.min(devicePixelRatio, touch ? 3 : 2)
+    renderer.setPixelRatio(ratio)
     renderer.shadowMap.enabled = true
     host.append(renderer.domElement)
 
@@ -40,7 +42,7 @@
     const key = new THREE.DirectionalLight(0xfff6ec, 1.35)
     key.position.set(-2.4, 4, 5)
     key.castShadow = true
-    key.shadow.mapSize.setScalar(touch ? 512 : 1024)
+    key.shadow.mapSize.setScalar(1024)
     key.shadow.radius = 6
     key.shadow.bias = -0.0006
     Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 14 })
@@ -411,16 +413,32 @@
     const near = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt))
     const ease = (x) => x * x * (3 - 2 * x)
     const step = (a, b, by) => (a < b ? Math.min(b, a + by) : Math.max(b, a - by))
+    // Compares the time between frames before and after a step down. When a step does not help, the delay comes
+    // from elsewhere (Low Power Mode allows 30 frames a second), so the sharpness is given back for good.
+    let count = 0, total = 0, before = touch ? 0 : -1
+    function pace(gap) {
+      if (before < 0 || gap > 100 || ++count <= 0) return
+      total += gap
+      if (count < 50) return
+      const each = total / count
+      count = total = 0
+      if (before && each > before - 1) { before = -1; renderer.setPixelRatio((ratio += 0.5)) }
+      else if (each > 19 && ratio > 1.5) { before = each; renderer.setPixelRatio((ratio -= 0.5)) }
+      else before = 0
+    }
     function draw(now) {
       frame = null
       if (!active && !stale) return
       stale = false
       reflect()
-      const dt = Math.min(0.033, (now - last) / 1000 || 0.016)
+      const gap = now - last
+      const dt = Math.min(0.033, gap / 1000 || 0.016)
       last = now
       const still = calm.matches
       const jump = still || unseen
       unseen = !active
+      if (jump) count = -60 // a page that is still arriving does not count
+      pace(gap)
       const have = !!shown && !!track
       const searching = player.loading && !player.media
 
