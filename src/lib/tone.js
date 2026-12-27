@@ -169,7 +169,9 @@ export function makeTone() {
       aim.lerp(dir, 1 - Math.exp(-17 * dt)).normalize()
       u.uSpikes.value.forEach((s, i) => {
         const weight = 0.55 + 0.45 * Math.abs(Math.sin(i * 1.9))
-        const beat = playing && !still ? l * weight : 0
+        // A quiet pulse keeps the silhouette alive between detected hits.
+        const breathing = 0.11 + 0.035 * Math.sin(u.uTime.value * 2.6 + i * 0.7)
+        const beat = playing && !still ? (breathing + l * 1.65) * weight : 0
         // Spikes on the pointer's side bend toward it and stretch; the beat still drives them all.
         const facing = Math.max(0, base[i].dot(aim)) ** 2 * reach
         dir.copy(base[i]).addScaledVector(aim, facing * 0.38).normalize()
@@ -188,7 +190,7 @@ export function makeTone() {
 
       for (const b of beads) {
         const o = b.userData
-        o.out = near(o.out, playing && !still && !heart ? Math.min(1, l * 1.2) : 0, 9, dt)
+        o.out = near(o.out, playing && !still && !heart ? Math.min(1, 0.12 + l * 1.3) : 0, 9, dt)
         o.a += dt * (0.7 + l * 1.8)
         const r = 0.5 + o.out * 0.95
         b.position.set(Math.cos(o.a) * r, Math.sin(o.a * 0.8 + o.tilt * 3) * r * Math.sin(o.tilt) * 0.8, Math.sin(o.a) * r * 0.8)

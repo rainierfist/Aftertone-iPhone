@@ -3,15 +3,28 @@ import { calm } from './motion.js'
 export function tabWave({ currentTarget: button }) {
   if (calm.matches) return
   button.parentElement.querySelector('.tabWave')?.remove()
-  const box = button.getBoundingClientRect()
-  afterglow(button, { clientX: box.left + box.width / 2, clientY: box.bottom + 5 })
-  button.lastElementChild.classList.add('tabWave')
+  if (matchMedia('(max-width: 760px)').matches) {
+    const light = document.createElement('i')
+    light.className = 'tabWave mobileTabWave'
+    light.setAttribute('aria-hidden', 'true')
+    button.append(light)
+    const sweep = light.animate([
+      { opacity: 0, transform: 'translateY(12px) scale(.86)' },
+      { opacity: .8, transform: 'translateY(0) scale(1)', offset: .36 },
+      { opacity: 0, transform: 'translateY(-8px) scale(1.05)' },
+    ], { duration: 340, easing: 'ease-out' })
+    sweep.finished.then(() => light.remove(), () => light.remove())
+  } else {
+    const box = button.getBoundingClientRect()
+    afterglow(button, { clientX: box.left + box.width / 2, clientY: box.bottom + 5 })
+    button.lastElementChild.classList.add('tabWave')
+  }
   const icon = button.querySelector('svg')
   icon?.getAnimations().filter(a => a.id === 'tab-press').forEach(a => a.cancel())
   icon?.animate([
-    { transform: 'scale(1)' }, { transform: 'scale(.88)', offset: .18 },
-    { transform: 'translateY(-2px) scale(1.09)', offset: .58 }, { transform: 'none' }
-  ], { id: 'tab-press', duration: 450, easing: 'ease-out' })
+    { transform: 'scale(1)' }, { transform: 'scale(.94)', offset: .2 },
+    { transform: 'translateY(-1px) scale(1.04)', offset: .57 }, { transform: 'none' }
+  ], { id: 'tab-press', duration: 320, easing: 'ease-out' })
 }
 
 // The app's signature. When something completes, a wave of light in the song's colours crosses the

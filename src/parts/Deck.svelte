@@ -12,7 +12,7 @@
   import { tint } from '../lib/color.js'
   import { calm } from '../lib/motion.js'
   // `idle` is the song offered before anything plays: its disc waits in the case.
-  let { idle = null, onplay } = $props()
+  let { idle = null, onplay, active = true } = $props()
   let failed = $state(false)
   const track = $derived(current() ?? idle)
   const press = () => (current() ? toggle() : onplay?.())
@@ -382,7 +382,7 @@
     // The player leans toward the pointer wherever it is in the window.
     // The Tone's spikes reach for it too, and for a finger on a phone.
     const lean = (e) => {
-      if (!camera.position.z) return // not laid out yet
+      if (!active || !camera.position.z) return
       const r = renderer.domElement.getBoundingClientRect()
       const p = tone.group.getWorldPosition(new THREE.Vector3()).project(camera)
       const [dx, dy] = [e.clientX - r.left - ((p.x + 1) / 2) * r.width, e.clientY - r.top - ((1 - p.y) / 2) * r.height]
@@ -402,6 +402,7 @@
     const step = (a, b, by) => (a < b ? Math.min(b, a + by) : Math.max(b, a - by))
     function draw(now) {
       frame = null
+      if (!active) return
       const dt = Math.min(0.033, (now - last) / 1000 || 0.016)
       last = now
       const still = calm.matches
@@ -464,11 +465,15 @@
       if (!settled) wake()
     }
     function wake() {
-      if (!frame && !gone && !document.hidden) frame = requestAnimationFrame(draw)
+      if (active && !frame && !gone && !document.hidden) frame = requestAnimationFrame(draw)
     }
+    let lastWidth = 0, lastHeight = 0
     const size = new ResizeObserver(() => {
       const { width, height } = host.getBoundingClientRect()
       if (!width || !height) return
+      if (width === lastWidth && height === lastHeight) { wake(); return }
+      lastWidth = width
+      lastHeight = height
       // Extend the frustum above the existing composition for the raised lid.
       const extra = Math.ceil(height * .32)
       renderer.setSize(width, height + extra)

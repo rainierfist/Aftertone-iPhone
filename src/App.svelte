@@ -46,7 +46,7 @@
 
   $effect(() => {
     nav.view.name, nav.view.id, nav.view.url
-    main?.scrollTo(0, 0)
+    if (!nav.phone) main?.scrollTo(0, 0)
   })
   // The audio element reports time four times a second; lyrics need finer steps.
   $effect(() => {
@@ -81,12 +81,21 @@
   {#if !nav.phone || nav.stage}<div class={['edge', { tucked: nav.stage, open: peek }]} role="presentation" onpointerdown={(e) => (from = e.clientX)} onpointermove={pull}><Sidebar /></div>{/if}
   <main bind:this={main} {@attach scrollActivity}>
     {#if ready}
-      {#if nav.view.name === 'home'}<Home />
-      {:else if nav.view.name === 'search'}<Search q={nav.view.q} source={nav.view.source} />
-      {:else if nav.view.name === 'artist'}<Artist id={nav.view.id} seed={nav.view.seed} />
-      {:else if nav.view.name === 'library'}<Library />
-      {:else if nav.view.name === 'phone'}<Phone />
-      {:else}<Collection view={nav.view} />{/if}
+      {#if nav.phone}
+        <div class="pageView" data-mobile-page="home" hidden={nav.view.name !== 'home'}>
+          <Home active={nav.view.name === 'home'} />
+        </div>
+      {/if}
+      {#if !nav.phone || nav.view.name !== 'home'}
+        <div class="pageView" data-mobile-page={nav.view.name}>
+          {#if nav.view.name === 'home'}<Home />
+          {:else if nav.view.name === 'search'}<Search q={nav.view.q} source={nav.view.source} />
+          {:else if nav.view.name === 'artist'}<Artist id={nav.view.id} seed={nav.view.seed} />
+          {:else if nav.view.name === 'library'}<Library />
+          {:else if nav.view.name === 'phone'}<Phone />
+          {:else}<Collection view={nav.view} />{/if}
+        </div>
+      {/if}
     {/if}
   </main>
   {#if nav.side && !nav.phone && !nav.stage}
@@ -108,6 +117,8 @@
 <style>
   .app { --l: 128px; --r: 44px; height: 100%; }
   main { position: absolute; inset: 0; overflow: hidden auto; mask: linear-gradient(transparent 34px, #000 86px); }
+  .app:not(.phone) .pageView { display: contents; }
+  .pageView[hidden] { display: none; }
   .side main { right: 398px; --r: 18px; }
   main::-webkit-scrollbar-track { margin-top: 78px; margin-bottom: 122px; }
   main::-webkit-scrollbar-thumb { background-color: transparent; }

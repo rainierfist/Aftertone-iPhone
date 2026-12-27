@@ -2,6 +2,7 @@
   // The last home screen shows at once, also after a restart, while a new one loads.
   let cached = JSON.parse(localStorage.getItem('home-v3') ?? 'null')
   let made = localStorage.getItem('homeFor') ?? '' // whose taste it was made for, and in which hours
+  const deck = import('../parts/Deck.svelte')
 </script>
 
 <script>
@@ -19,14 +20,14 @@
   import { afterglow } from '../lib/afterglow.js'
   import { songLook } from '../lib/color.js'
   import { nav, showStage } from '../lib/nav.svelte.js'
+  let { active = true } = $props()
   let data = $state(cached)
   let error = $state('')
   const recent = $derived(library.history.slice(0, 7))
   const playing = $derived(current())
   const lead = $derived(playing ?? recent[0] ?? data?.indonesia[0] ?? data?.world[0])
-  const deck = import('../parts/Deck.svelte') // carries the 3D engine
   // Before anything plays, the room takes its colour from the song on offer.
-  $effect(() => { if (!playing && lead?.art) nav.offer = lead })
+  $effect(() => { if (active && !playing && lead?.art) nav.offer = lead })
   const begin = () => (playing ? toggle() : playList(recent.length ? library.history : data.indonesia.length ? data.indonesia : data.world, 0, recent.length ? 'Recently played' : 'Top songs'))
 
   const stamp = () => String(Math.floor(Date.now() / (3 * 3600e3)))
@@ -43,9 +44,9 @@
   if (!cached || made !== stamp()) load()
 </script>
 
-<div class="page">
+<div class="page" class:mobileHome={iphone}>
   {#if lead}
-    <Backdrop tracks={[lead]} look={songLook(lead)} spot={nav.phone ? { x: 0.84, y: 0.36 } : { x: 0.72, y: 0.27 }} />
+    <Backdrop tracks={[lead]} look={active && !nav.stage ? songLook(lead) : null} spot={nav.phone ? { x: 0.84, y: 0.36 } : { x: 0.72, y: 0.27 }} />
     <section class="hero">
       <div class="words">
         <p class="dim">{playing ? (player.playing ? 'Now playing' : 'Paused') : recent.length ? 'Pick up where you left off' : iphone && !data?.indonesia.length ? 'Top songs' : 'Number one in Indonesia'}</p>
@@ -56,7 +57,7 @@
           {#if playing}<button class="pill" onclick={() => showStage(true)}>{iphone ? 'Now playing' : 'Lyrics and video'}</button>{/if}
         </div>
       </div>
-      <div class="deck">{#if !nav.stage}{#await deck then { default: Deck }}<Deck idle={lead} onplay={begin} />{/await}{/if}</div>
+      <div class="deck">{#if iphone || !nav.stage}{#await deck then { default: Deck }}<Deck idle={lead} onplay={begin} active={active && !nav.stage} />{/await}{/if}</div>
     </section>
   {/if}
   {#if data}
@@ -93,7 +94,7 @@
   @media (max-width: 760px) {
     .hero { display: flex; flex-direction: column-reverse; align-items: stretch; height: auto; margin: 0; }
     .deck { height: min(104vw, 52vh); margin: 0 -16px; }
-    .page:has(:global(.nativePortrait)) .deck { margin-top: 144px; }
+    .mobileHome .deck { margin-top: 144px; }
     .words :global(h1) { margin: 8px 0 12px; }
     .acts { margin-top: 18px; }
   }

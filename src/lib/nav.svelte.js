@@ -11,11 +11,13 @@ async function reveal(direction, offset = 0) {
   if (!main || revision !== id) return
   main.scrollTop = offset
   if (calm.matches) return
-  // Only move the new content. The header, mini-player and background stay live.
-  motion = main.animate([
-    { opacity: 0.3, transform: 'translate3d(' + direction * 34 + 'px,0,0)' },
-    { opacity: 1, transform: 'translate3d(0,0,0)' }
-  ], { duration: direction ? 280 : 175, easing: 'cubic-bezier(.2,.8,.2,1)' })
+  const page = main.querySelector('[data-mobile-page]:not([hidden])')
+  if (!page) return
+  const shift = nav.view.name === 'home' ? 0 : direction * 10
+  motion = page.animate([
+    { opacity: 0.82, translate: shift ? shift + 'px 0' : 'none' },
+    { opacity: 1, translate: shift ? '0px 0' : 'none' }
+  ], { duration: 190, easing: 'cubic-bezier(.2,.75,.3,1)' })
 }
 function rememberView() {
   return nav.phone ? { ...nav.view, scrollY: document.querySelector('main')?.scrollTop || 0 } : nav.view
