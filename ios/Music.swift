@@ -8,7 +8,8 @@ import WebKit
 // when the UI is sampling so it never waits on the visualizer.
 private final class BeatMeter {
     private let lock = NSLock()
-    private var peak: Float = 0
+    private var hits: [[Double]] = [] // when each beat falls in the song, and how hard
+    private var found: [[Double]] = []
     private var floor: Float = 0
     private var previous: Float?
     private var bass: Float = 0
@@ -16,13 +17,41 @@ private final class BeatMeter {
     private var count = 0
     private var cooldown = 0
     var floatPCM = false
-    var window = 882
-    var filter: Float = 0.024
+    private var rate = 44_100.0
+    private var window = 882
+    private var filter: Float = 0.024
+    private var low: [LowPass] = []
 
-    func capture(_ samples: UnsafePointer<Float>, frames: Int, channels: Int) {
-        guard channels > 0 else { return }
+    // Two of these keep what lies below 3.5 kHz, the band the desktop listens to. Cymbals would hide the beats.
+    private struct LowPass {
+        let a: Float, b: Float, c: Float
+        var x: Float = 0, y: Float = 0
+        init(_ rate: Double, _ q: Double) {
+            let w = 2 * Double.pi * 3500 / rate, s = sin(w) / (2 * q)
+            a = Float((1 - cos(w)) / 2 / (1 + s))
+            b = Float(-2 * cos(w) / (1 + s))
+            c = Float((1 - s) / (1 + s))
+        }
+        mutating func run(_ v: Float) -> Float {
+            let out = a * v + x
+            x = 2 * a * v - b * out + y
+            y = a * v - c * out
+            return out
+        }
+    }
+
+    func prepare(_ rate: Double) {
+        self.rate = rate
+        window = max(1, Int(rate * 0.02))
+        filter = Float(1 - exp(-2 * Double.pi * 175 / rate))
+        low = [LowPass(rate, 0.541), LowPass(rate, 1.307)]
+    }
+
+    func capture(_ left: UnsafePointer<Float>, _ right: UnsafePointer<Float>, frames: Int, stride: Int, start: Double) {
+        guard low.count == 2 else { return }
         for frame in 0..<frames {
-            let sample = samples[frame * channels]
+            let once = low[0].run((left[frame * stride] + right[frame * stride]) / 2)
+            let sample = low[1].run(once)
             bass += filter * (sample - bass)
             sum += (bass * bass * 4 + sample * sample) / 5
             count += 1
@@ -33,10 +62,12 @@ private final class BeatMeter {
             if cooldown > 0 { cooldown -= 1 }
             if cooldown == 0, level > -3.8, rise > threshold {
                 cooldown = 8
-                if lock.try() {
-                    peak = max(peak, min(1, 0.32 + (rise - threshold) * 1.6))
-                    lock.unlock()
-                }
+                found.append([start + Double(frame - window) / rate, Double(min(1, 0.32 + (rise - threshold) * 1.6))])
+            }
+            if !found.isEmpty, lock.try() {
+                hits += found
+                found.removeAll(keepingCapacity: true)
+                lock.unlock()
             }
             floor += (min(rise, 0.7) - floor) * 0.055
             previous = level
@@ -45,10 +76,10 @@ private final class BeatMeter {
         }
     }
 
-    func sample() -> Float {
+    func take() -> [[Double]] {
         lock.lock()
-        defer { peak = 0; lock.unlock() }
-        return peak
+        defer { hits.removeAll(); lock.unlock() }
+        return hits
     }
 
     func mix(for track: AVAssetTrack) -> AVAudioMix? {
@@ -66,23 +97,25 @@ private final class BeatMeter {
                 let desc = format.pointee
                 meter.floatPCM = desc.mFormatID == kAudioFormatLinearPCM &&
                     (desc.mFormatFlags & kAudioFormatFlagIsFloat) != 0 && desc.mBitsPerChannel == 32
-                if desc.mSampleRate > 0 {
-                    meter.window = max(1, Int(desc.mSampleRate * 0.02))
-                    meter.filter = Float(1 - exp(-2 * Double.pi * 175 / desc.mSampleRate))
-                }
+                if desc.mSampleRate > 0 { meter.prepare(desc.mSampleRate) }
             },
             unprepare: nil,
             process: { tap, frames, _, buffers, framesOut, flagsOut in
-                guard MTAudioProcessingTapGetSourceAudio(tap, frames, buffers, flagsOut, nil, framesOut) == noErr else { return }
+                var range = CMTimeRange.invalid
+                guard MTAudioProcessingTapGetSourceAudio(tap, frames, buffers, flagsOut, &range, framesOut) == noErr else { return }
                 let meter = Unmanaged<BeatMeter>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).takeUnretainedValue()
                 guard meter.floatPCM, framesOut.pointee > 0 else { return }
                 let list = UnsafeMutableAudioBufferListPointer(buffers)
                 guard let first = list.first, let data = first.mData else { return }
-                let samples = data.assumingMemoryBound(to: Float.self)
+                let left = data.assumingMemoryBound(to: Float.self)
                 let channels = Int(first.mNumberChannels)
                 guard channels > 0 else { return }
+                // Both sides of a stereo song: woven into one buffer, or each in its own.
+                var right = left
+                if channels > 1 { right = left + 1 }
+                else if list.count > 1, let other = list[1].mData { right = other.assumingMemoryBound(to: Float.self) }
                 let count = min(Int(first.mDataByteSize) / MemoryLayout<Float>.size / channels, framesOut.pointee)
-                meter.capture(samples, frames: count, channels: channels)
+                meter.capture(left, right, frames: count, stride: channels, start: range.start.isNumeric ? range.start.seconds : 0)
             }
         )
         var result: MTAudioProcessingTap?
@@ -155,10 +188,10 @@ final class Music: NSObject {
         NotificationCenter.default.addObserver(self,selector:#selector(refresh),name:UIApplication.didBecomeActiveNotification,object:nil)
     }
     private func tick() {
-        let pulse = meter?.sample() ?? 0
-        if pulse > 0, player.timeControlStatus == .playing, UIApplication.shared.applicationState == .active {
-            web?.callAsyncJavaScript("window.aftertoneBeat?.(serial, pulse)",
-                                     arguments:["serial":serial,"pulse":pulse],in:nil,in:.page,completionHandler:nil)
+        let hits = meter?.take() ?? []
+        if !hits.isEmpty, UIApplication.shared.applicationState == .active {
+            web?.callAsyncJavaScript("window.aftertoneBeat?.(serial, hits)",
+                                     arguments:["serial":serial,"hits":hits],in:nil,in:.page,completionHandler:nil)
         }
         meterTick = (meterTick + 1) % 4
         if meterTick == 0 { publish() }

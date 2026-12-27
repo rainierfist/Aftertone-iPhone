@@ -17,4 +17,9 @@ for (const at of arrivals) {
   assert.equal(beatAt(beats, at + 0.3), 0, 'Spike did not settle')
 }
 assert.ok(detectBeats(new Float32Array(rate)).every(x => x === 0))
+// An iPhone hands its beats over one by one, each at its own moment of the song.
+const handed = []
+for (const at of arrivals) handed[Math.floor(at / 0.02)] = 1
+assert.ok(beatAt(handed, 1.02) > 0.7)
+assert.equal(beatAt(handed, 1.3), 0)
 console.log('Beat attacks, decay between hits, and silence passed')

@@ -69,10 +69,10 @@ try {
  // The full player on a computer: ready beforehand, behind the dock, and never moved as a still picture of the page.
  const desk=await browser.newPage({viewport:{width:1360,height:860}})
  desk.on('pageerror',e=>errors.push(e.stack))
- const song={id:'dz:1',title:'Example',artist:'Drake',album:'Views',duration:195,art:'/icon.png'}
+ const song={id:'dz:1',title:'Example',artist:'Drake',album:'Views',artistId:7,albumId:8,duration:195,art:'/icon.png'}
  await desk.route('**/api/*',r=>{
    const cmd = r.request().url().split('/').pop()
-   return r.fulfill({json:cmd==='library'?{rev:1,library:{history:[song]}}:cmd==='home'?home:cmd==='portrait'?'':cmd==='resolve'?{key:'none',duration:195}:[]})
+   return r.fulfill({json:cmd==='library'?{rev:1,library:{history:[song]}}:cmd==='home'?home:cmd==='portrait'?'':cmd==='resolve'?{key:'none',duration:195}:cmd==='album'?{title:'Views',kind:'album',tracks:[]}:[]})
  })
  await desk.addInitScript(()=>{
    window.pictures=0
@@ -88,8 +88,16 @@ try {
  await desk.evaluate(()=>{window.canvases=[...document.querySelectorAll('canvas')]})
  await desk.getByRole('button',{name:'Open full view',exact:true}).click()
  await desk.waitForFunction(()=>document.querySelector('.app > section').getAnimations().some(a=>a.playState==='running'))
- const names = await desk.locator('.app > section .cover p').allTextContents()
- assert.deepEqual(names.map(t=>t.trim()),['Drake','Views'],'Artist and album stand on rows of their own')
+ // "Artist, album" share a row, with the sign level between them.
+ const oneRow = el=>{
+   const [artist,sign,album]=[...el.children].map(e=>e.getBoundingClientRect()), mid=r=>r.top+r.height/2
+   return {names:[...el.querySelectorAll('button')].map(b=>b.textContent),level:Math.max(Math.abs(mid(sign)-mid(artist)),Math.abs(mid(album)-mid(artist))),inOrder:artist.right<sign.left && sign.right<album.left}
+ }
+ for (const place of ['.app > section .by','footer .by']) {
+   const row = await desk.locator(place).evaluate(oneRow)
+   assert.deepEqual([row.names,row.inOrder],[['Drake','Views'],true],place)
+   assert(row.level<0.6,`${place}: the sign stands ${row.level} px off the middle`)
+ }
  assert(await desk.evaluate(()=>{
    const r=document.querySelector('footer.glass').getBoundingClientRect()
    return !!document.elementFromPoint(r.left+r.width*.7,r.bottom-6)?.closest('footer')
@@ -103,6 +111,11 @@ try {
  assert.equal(await desk.evaluate(()=>window.pictures),0)
  assert.deepEqual(errors,[])
  console.log('Desktop player opened behind the dock, Home closed it, both kept their canvas')
+ await desk.getByRole('button',{name:'Open full view',exact:true}).click()
+ await desk.locator('.app.full').waitFor()
+ await desk.locator('.app > section .by button',{hasText:'Views'}).click()
+ await desk.locator('.app:not(.full) h1',{hasText:'Views'}).waitFor({timeout:4000})
+ console.log('Desktop artist and album share a row, and the album opened from the player')
  await desk.close()
  const phone=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
  phone.on('pageerror',e=>errors.push(e.stack))
@@ -113,6 +126,8 @@ try {
      const {cmd,args} = JSON.parse(raw)
      calls.push({cmd,args})
      if(cmd==='aftertone' && args.cmd==='portrait')return ''
+     if(cmd==='aftertone' && args.cmd==='lookup')return {id:'dz:5',title:'Example',artist:'Drake',album:'Views',artistId:7,albumId:8,art:'',duration:195}
+     if(cmd==='aftertone' && args.cmd==='artist')return {name:'Drake',art:'',fans:1,albums:[],tracks:[],related:[]}
      if(cmd==='expiry')return Date.now()+3*86400000
      if(cmd==='library')return {rev:1,library:{}}
      if(cmd==='getYtmHome')return {shelves:[{tracks:[{...t,title:'Radio song',video_id:'abcdef98765'}],albums:Array.from({length:8},(_,i)=>({browse_id:'A'+i,title:'Album '+i,thumbnail_url:'/icon.png',year:2020}))}]}
@@ -126,6 +141,18 @@ try {
  })
  phone.setDefaultTimeout(5000)
  await phone.goto('http://127.0.0.1:43127/')
+ // Nothing beyond the screen's edges may scroll or zoom the page: that once left the search bar under the clock.
+ const still = async when=>{
+   const over = await phone.evaluate(()=>{const e=document.scrollingElement;e.scrollTop=500;const at=e.scrollTop;e.scrollTop=0;return [at,e.scrollHeight-e.clientHeight,scrollY]})
+   assert.deepEqual(over,[0,0,0],'The page can scroll '+when)
+ }
+ // The control really gets the tap, whatever lies over it unseen.
+ const free = async (name,what)=>assert(await what.evaluate(el=>{
+   const r=el.getBoundingClientRect(), hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)
+   return r.top>=0 && r.bottom<=innerHeight && (el===hit || el.contains(hit))
+ }),name+' cannot be tapped')
+ assert.match(await phone.locator('meta[name=viewport]').getAttribute('content'),/maximum-scale=1, user-scalable=no/)
+ assert.equal(await phone.evaluate(()=>getComputedStyle(document.documentElement).touchAction),'manipulation')
  const homeCanvas = phone.locator('[data-mobile-page="home"] canvas').first()
  await homeCanvas.evaluate(el => { window.homeCanvas = el })
  if (process.env.AFTERTONE_PREVIEW) {
@@ -178,9 +205,16 @@ try {
  await phone.getByRole('button',{name:'Open player',exact:true}).click()
  await closePlayer.waitFor()
  assert(await stageCanvas.evaluate(el => el === window.stageCanvas))
+ await phone.waitForTimeout(600)
+ await still('under the player')
+ await free('Close player',closePlayer)
  await closePlayer.click()
  await closePlayer.waitFor({state:'hidden'})
- console.log('iPhone player reused its canvas across close and reopen')
+ await phone.waitForTimeout(600)
+ await still('behind the closed player')
+ await free('Search field',phone.locator('#search'))
+ await free('Search tab',phone.getByRole('button',{name:'Search',exact:true}))
+ console.log('iPhone player reused its canvas across close and reopen; nothing scrolls away or hides under it')
  // The page and the player must never show through each other: how strongly the weaker of the two is seen, at worst.
  for (const name of ['Open player','Close player']) {
    const both = await phone.evaluate(async name=>{
@@ -225,6 +259,21 @@ try {
  })
  assert.deepEqual(light,{moved:['opacity','transform'],fade:'0s'})
  console.log('iPhone tab light runs without the page')
+ // A song from YouTube came without its album; the catalogue filled it in. Its row stays in the lyrics view too.
+ await phone.getByRole('button',{name:'Open player',exact:true}).click()
+ await closePlayer.waitFor()
+ for (const view of ['player','lyrics']) {
+   if (view==='lyrics') await phone.locator('.panels').getByRole('button',{name:'Lyrics',exact:true}).click()
+   const row = await phone.locator('.title .by').evaluate(oneRow)
+   assert.deepEqual([row.names,row.inOrder],[['Drake','Views'],true],'In the '+view)
+   assert(row.level<0.6,`${view}: the sign stands ${row.level} px off the middle`)
+ }
+ await phone.locator('.panels').getByRole('button',{name:'Lyrics',exact:true}).click()
+ await phone.locator('.title .by button',{hasText:'Drake'}).tap()
+ await phone.locator('.app:not(.full) [data-mobile-page="artist"] h1',{hasText:'Drake'}).waitFor()
+ await phone.getByRole('button',{name:'Back',exact:true}).click()
+ await phone.locator('#search').waitFor()
+ console.log('iPhone artist and album share a row, and the artist opened from the player')
  await phone.getByRole('button',{name:'More for Example'}).click()
  await phone.getByRole('menuitem',{name:'Save offline'}).click()
  await phone.waitForFunction(()=>calls.some(c=>c.cmd==='download'))

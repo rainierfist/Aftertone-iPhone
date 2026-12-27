@@ -20,6 +20,7 @@ pub async fn call(a:&Value)->R<Value>{
         "search"=>deezer::search_with_budget(ctx,q,Some(std::time::Duration::from_secs(3))).await,
         "deezer"=>out(deezer::catalogue(ctx,q).await?),
         "home"=>deezer::home(ctx,serde_json::from_value(a["seeds"].clone()).unwrap_or_default()).await,
+        "lookup"=>out(deezer::lookup(ctx,&track()?).await),
         "album"=>out(deezer::album(ctx,id).await?),
         "playlist"=>out(deezer::playlist(ctx,id).await?),
         "playlists"=>out(deezer::playlists(ctx,q).await?),

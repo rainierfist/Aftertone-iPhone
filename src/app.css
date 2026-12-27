@@ -24,6 +24,7 @@
 
 * { box-sizing: border-box; margin: 0; }
 html, body, #app { height: 100%; overflow: hidden; }
+html { touch-action: manipulation; } /* quick taps never zoom the page */
 body {
   background: var(--bg);
   color: var(--text);

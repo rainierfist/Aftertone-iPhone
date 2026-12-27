@@ -209,7 +209,7 @@
         box.position.set(-0.36, 0.86, -0.35)
         box.scale.setScalar(1.24)
         tone.group.position.set(-0.98, -1.32, 0.6)
-        tone.group.scale.setScalar(0.38)
+        tone.group.scale.setScalar(0.33)
         reach = [3.6, 4.5]
       }
       camera.position.y = wide ? 0.42 : 0
@@ -401,7 +401,8 @@
       const p = tone.group.getWorldPosition(new THREE.Vector3()).project(camera)
       const [dx, dy] = [e.clientX - r.left - ((p.x + 1) / 2) * r.width, e.clientY - r.top - ((1 - p.y) / 2) * r.height]
       toward.set(dx, -dy, 90)
-      if (e.pointerType === 'mouse' && dx * dx + dy * dy < 45 * 45) alertUntil = performance.now() + 160
+      const near = e.pointerType === 'mouse' ? 45 : 90 // a finger is wider and hides what it touches
+      if (dx * dx + dy * dy < near * near) alertUntil = performance.now() + 160
       wake()
       if (e.pointerType !== 'mouse') return
       wantX = Math.max(-1.6, Math.min(1.6, ((e.clientX - r.left - r.width / 2) / innerWidth) * 2.4))
@@ -489,7 +490,8 @@
       disc.scale.setScalar(deck.scale.x)
       disc.visible = (home < 0.995 || peek > 0.05) && have
 
-      const awake = tone.update(now, dt, { loud, still, searching, playing: player.playing && !player.loading, alert: now < alertUntil || drag?.what === tone.drop, toward })
+      const awake = tone.update(now, dt, { loud: touch ? loud * 1.25 : loud, still, // on a small screen the same beat has to reach further
+        searching, playing: player.playing && !player.loading, alert: now < alertUntil || drag?.what === tone.drop, toward })
       const changing = recolour(dt)
       display(now)
       renderer.render(scene, camera)

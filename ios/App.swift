@@ -129,6 +129,10 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
         web.navigationDelegate = self
         web.autoresizingMask = [.flexibleWidth,.flexibleHeight]
         web.scrollView.contentInsetAdjustmentBehavior = .never
+        // Lists scroll inside the page. The page itself stays put, also after the keyboard has pushed it up.
+        web.scrollView.isScrollEnabled = false
+        web.scrollView.bounces = false
+        NotificationCenter.default.addObserver(self,selector:#selector(settle),name:UIResponder.keyboardDidHideNotification,object:nil)
         web.isOpaque = false
         view.backgroundColor = .black
         view.addSubview(web)
@@ -138,6 +142,7 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
             web.load(URLRequest(url:URL(string:"aftertone://app/index.html")!))
         }
     }
+    @objc private func settle() { web.scrollView.setContentOffset(.zero,animated:false) }
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy)->Void) {
         decisionHandler(action.request.url?.absoluteString == "aftertone://app/index.html" ? .allow : .cancel)

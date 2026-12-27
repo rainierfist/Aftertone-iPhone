@@ -137,7 +137,8 @@
 <div class="toasts" role="status">{#each toasts as t (t.id)}<p>{t.text}</p>{/each}</div>
 
 <style>
-  .app { --l: 128px; --r: 44px; height: 100%; }
+  /* `clip`: the bars and the player wait beyond the edges, and nothing may scroll the page after them. */
+  .app { --l: 128px; --r: 44px; position: relative; height: 100%; overflow: clip; }
   main { position: absolute; inset: 0; overflow: hidden auto; mask: linear-gradient(transparent 34px, #000 86px); }
   .pageView[hidden] { display: none; }
   .phone .pageView { will-change: opacity, translate; } /* or Safari paints the page twice, before and after its motion */

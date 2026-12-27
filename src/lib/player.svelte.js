@@ -2,7 +2,8 @@ import { iphone, native } from './iphone.js'
 import { invoke, desktop, aac, STREAM } from './api.svelte.js'
 import { library, patchTrack, remember, save, toast } from './library.svelte.js'
 import { wear } from './color.js'
-import { beatAt, detectBeats } from './beats.js'
+import { beatAt, detectBeats, BEAT_STEP } from './beats.js'
+import { nav, go } from './nav.svelte.js'
 
 export const player = $state({
   queue: [],
@@ -35,13 +36,7 @@ let failures = 0
 let unshuffled = null
 let beat = null
 
-let nativeBeat = { value: 0, received: 0 }
-export function energy() {
-  if (!player.playing || player.loading) return 0
-  if (!iphone) return beatAt(beat, audio.currentTime)
-  const elapsed = performance.now() - nativeBeat.received
-  return elapsed < 225 ? nativeBeat.value * Math.exp(-elapsed / 75) : 0
-}
+export const energy = () => (player.playing && !player.loading ? beatAt(beat, audio.currentTime) : 0)
 
 // Phones only allow sound that a tap started. Playing a silent moment on the first tap opens the
 // element up for the songs that follow, which take a few seconds to find.
@@ -210,7 +205,22 @@ function adopt(track, media) {
   Object.assign(track, fields)
   patchTrack(track.id, fields)
   wear(track)
-  announce(track)
+  if (!iphone) announce(track)
+}
+
+const details = (track) => invoke('lookup', { track: $state.snapshot(track) }).catch(() => null)
+
+/** Opens the page of a song's artist or album. Songs from bare links and files are looked up first. */
+export async function visit(kind, track) {
+  let id = track[`${kind}Id`]
+  if (!id) {
+    const from = nav.view
+    const found = await details(track)
+    if (nav.view !== from) return
+    if (kind === 'artist' || found?.album.toLowerCase() === track.album.toLowerCase()) id = found?.[`${kind}Id`]
+  }
+  if (id) go(kind, { id })
+  else go('search', { q: kind === 'album' ? `${track.album} ${track.artist}` : track.artist, source: 'all' })
 }
 
 async function findLyrics(id, track, media) {
@@ -439,14 +449,15 @@ function syncQueue() {
   if (iphone) return native('queue',queueState()).catch(toast)
 }
 let lastStart = -1
-if (iphone) window.aftertoneBeat = (serial, value) => {
-  if (serial === lastStart && player.playing && !player.loading) {
-    nativeBeat = { value: Math.max(0, Math.min(1, Number(value) || 0)), received: performance.now() }
-  }
+// The iPhone hears the song a moment before it sounds and says when each beat falls. One that comes late counts from now.
+if (iphone) window.aftertoneBeat = (serial, hits) => {
+  if (serial !== lastStart) return
+  const now = audio.currentTime
+  beat ??= []
+  for (const [at, value] of hits) beat[Math.floor((at > now && at < now + 5 ? at : now) / BEAT_STEP)] = value
 }
 if (iphone) window.aftertoneState = s => {
   if (s.generation !== run || player.queue[s.index]?.id !== s.id) return
-  if (s.rate <= 0 || s.serial !== lastStart) nativeBeat = { value: 0, received: 0 }
   nativeClock = { time: s.time, rate: s.playing && !s.loading && !s.error ? Number(s.rate) || 0 : 0, received: performance.now() }
   player.index = s.index
   player.playing = s.playing
@@ -456,11 +467,13 @@ if (iphone) window.aftertoneState = s => {
   if (s.error) { toast(s.error); return }
   if (s.serial === lastStart) return
   lastStart = s.serial
+  beat = null
   const t = current()
   wear(t)
   player.lyrics = null
   player.media = {key:t.id, videoId:s.videoId || (t.id.startsWith('yt:') ? t.id.slice(3) : null),duration:t.duration,source:'YouTube Music'}
   remember(t)
+  if (!t.album || !t.artistId) details(t).then((catalog) => adopt(t, { duration: t.duration, catalog }))
   findLyrics(run,t,player.media)
   prepareNext(run)
 }
