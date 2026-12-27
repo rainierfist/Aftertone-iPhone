@@ -43,11 +43,11 @@ export function go(name, params = {}, from = null) {
 // The full player lies over a page and counts as a step of its own: back leaves it, forward returns to it.
 const PLAYER = 'player'
 export function step(from, to) {
-  if (from === 'back' && nav.stage) return travel(() => { nav.stage = false; nav.forward.push(PLAYER) })
+  if (from === 'back' && nav.stage) { nav.stage = false; nav.forward.push(PLAYER); return }
   if (!nav[from].length) return
+  if (nav[from].at(-1) === PLAYER) { nav[from].pop(); nav.stage = true; return }
   travel(() => {
     const view = nav[from].pop()
-    if (view === PLAYER) return (nav.stage = true)
     nav[to].push(rememberView())
     nav.view = view
     reveal(from === 'back' ? -1 : 1, view.scrollY)
@@ -57,14 +57,15 @@ export function step(from, to) {
 
 export function home() {
   if (nav.view.name !== 'home') return go('home')
+  document.querySelector('main').scrollTo({ top: 0, behavior: nav.stage ? 'instant' : 'smooth' })
   if (nav.stage) showStage(false)
-  document.querySelector('main').scrollTo({ top: 0, behavior: 'smooth' })
 }
 
-export const showStage = (on) => travel(() => {
+// The player moves by itself (see Stage), so the page never has to stand still for a picture of it.
+export function showStage(on) {
   nav.stage = on
   nav.forward = nav.forward.filter((v) => v !== PLAYER)
-})
+}
 
 export function openMenu(event, track, extra = {}) {
   event.preventDefault()

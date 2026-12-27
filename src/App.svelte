@@ -34,12 +34,18 @@
     return () => { clearTimeout(timer); node.removeEventListener('scroll', show) }
   }
   let ready = $state(false)
-  let mobilePlayerOpened = $state(false)
+  let prepared = $state(false) // the full player exists out of sight, so opening it only has to move it
   let peek = $state(false) // the menu was pulled in over the full player
   let from = 0
   const pull = (e) => { if (e.buttons && e.clientX - from > 24) peek = true }
   $effect(() => { if (!nav.stage) peek = false })
-  $effect(() => { if (nav.phone && nav.stage) mobilePlayerOpened = true })
+  $effect(() => {
+    if (prepared) return
+    if (nav.stage) prepared = true
+    if (!ready || !(library.history.length || (player.playing && !player.loading))) return
+    const t = setTimeout(() => (prepared = true), 1200) // once the page has come to rest
+    return () => clearTimeout(t)
+  })
 
   load().catch((e) => toast(`Your library could not be read: ${e}`)).finally(() => {
     audio.volume = library.volume ** 2
@@ -84,7 +90,7 @@
   {#if desktop}<div class="grip" data-tauri-drag-region></div>{/if}
   <!-- Over the full player the menu waits behind the left edge: a mouse finds it there, a finger pulls it in. -->
   {#if !nav.phone || nav.stage}<div class={['edge', { tucked: nav.stage, open: peek }]} role="presentation" onpointerdown={(e) => (from = e.clientX)} onpointermove={pull}><Sidebar /></div>{/if}
-  <main bind:this={main} {@attach scrollActivity} inert={nav.phone && nav.stage}>
+  <main bind:this={main} {@attach scrollActivity} inert={nav.stage}>
     {#if ready}
       <div class="pageView" data-mobile-page="home" hidden={nav.view.name !== 'home'}>
         <Home active={nav.view.name === 'home'} />
@@ -100,16 +106,16 @@
       {/if}
     {/if}
   </main>
-  {#if nav.side && !nav.phone && !nav.stage}
-    <aside {@attach glass}>
+  {#if nav.side && !nav.phone}
+    <aside {@attach glass} inert={nav.stage}>
       <div class="tabs">
         <button class={{ on: nav.side === 'lyrics' }} onclick={() => (nav.side = 'lyrics')}>Lyrics</button>
         <button class={{ on: nav.side === 'queue' }} onclick={() => (nav.side = 'queue')}>Up next</button>
       </div>
-      <div class="body">{#if nav.side === 'lyrics'}<Lyrics />{:else}<Queue />{/if}</div>
+      <div class="body">{#if nav.side === 'lyrics'}<Lyrics active={!nav.stage} />{:else}<Queue />{/if}</div>
     </aside>
   {/if}
-  {#if nav.stage || (nav.phone && mobilePlayerOpened)}<Stage open={nav.stage} />{/if}
+  {#if nav.stage || prepared}<Stage open={nav.stage} />{/if}
   {#if nav.phone}
     <div class="phoneDock" inert={nav.stage}><PhoneBar /></div>
   {:else}<Dock />{/if}
@@ -127,7 +133,9 @@
   main::-webkit-scrollbar-thumb { background-color: transparent; }
   main:global(.scrolling)::-webkit-scrollbar-thumb { background-color: var(--line); }
   main::-webkit-scrollbar-thumb:hover, main::-webkit-scrollbar-thumb:active { background-color: var(--dim); }
-  .full:not(.phone) main { visibility: hidden; }
+  /* What leaves goes first and what arrives waits a moment, so the page and the player never show through each other. */
+  .app:not(.phone) :is(main, aside) { transition: opacity 300ms cubic-bezier(.2,.7,.3,1) 60ms, visibility 300ms 60ms; }
+  .full:not(.phone) :is(main, aside) { opacity: 0; visibility: hidden; transition-duration: 110ms; transition-delay: 0s; }
   .pageTop { display: contents; }
   .phone main, .phone .pageTop > :global(header) { transition: opacity 230ms ease; }
   .phone.full main, .phone.full .pageTop > :global(header) { opacity: 0; pointer-events: none; }
@@ -135,14 +143,15 @@
   .phoneDock:not([inert]) > :global(footer) { pointer-events: auto; }
   .full .phoneDock { opacity: 0; translate: 0 8px; pointer-events: none; }
   @media (prefers-reduced-motion: reduce) {
-    .phone main, .phone .pageTop > :global(header), .phoneDock { transition: none; }
+    .app:not(.phone) :is(main, aside), .phone main, .phone .pageTop > :global(header), .phoneDock { transition: none; }
   }
   .grip { position: absolute; z-index: 11; inset: 0 0 auto; height: 66px; }
   .full .grip { display: none; }
   .edge { display: contents; }
+  .edge > :global(nav) { transition: transform 0.38s cubic-bezier(0.2, 0.9, 0.25, 1), visibility 0.38s; }
   .tucked { display: block; position: absolute; z-index: 18; inset: 0 auto 0 0; width: 20px; touch-action: none; }
   .tucked::before { content: ''; position: absolute; left: 5px; top: calc(50% - 25px); translate: 0 -50%; width: 4px; height: 56px; border-radius: 4px; background: var(--text); opacity: 0.28; transition: opacity 0.2s; }
-  .tucked > :global(nav) { transform: translateX(-120px); visibility: hidden; transition: transform 0.38s cubic-bezier(0.2, 0.9, 0.25, 1), visibility 0.38s; }
+  .tucked > :global(nav) { transform: translateX(-120px); visibility: hidden; }
   .open, .tucked:focus-within { width: 112px; }
   .open::before, .tucked:focus-within::before { opacity: 0; }
   .open > :global(nav), .tucked:focus-within > :global(nav) { transform: none; visibility: visible; }

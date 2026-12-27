@@ -80,12 +80,8 @@ ol > li:nth-child(-n + 14), article:nth-child(-n + 8) > .open { animation: rise 
 ::view-transition-old(root) { animation: 0.16s ease-in both fade; }
 ::view-transition-new(root) { animation: 0.34s cubic-bezier(0.16, 1, 0.3, 1) both arrive; }
 ::view-transition-group(cover) { animation-duration: 0.46s; animation-timing-function: cubic-bezier(0.2, 0.85, 0.2, 1); }
-::view-transition-old(stage) { animation: 0.24s ease-in both sink; }
-::view-transition-new(stage) { animation: 0.5s cubic-bezier(0.16, 1, 0.3, 1) both lift; }
 @keyframes fade { to { opacity: 0; } }
 @keyframes arrive { from { opacity: 0; transform: translateY(10px); } }
-@keyframes lift { from { transform: translateY(100%); } }
-@keyframes sink { to { transform: translateY(100%); } }
 
 @media (max-width: 760px) {
   body { font-size: 15px; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; overscroll-behavior: none; }

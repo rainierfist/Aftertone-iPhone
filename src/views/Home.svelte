@@ -57,7 +57,7 @@
           {#if playing}<button class="pill" onclick={() => showStage(true)}>{iphone ? 'Now playing' : 'Lyrics and video'}</button>{/if}
         </div>
       </div>
-      <div class="deck">{#if iphone || !nav.stage}{#await deck then { default: Deck }}<Deck idle={lead} onplay={begin} active={active && !nav.stage} />{/await}{/if}</div>
+      <div class="deck">{#await deck then { default: Deck }}<Deck idle={lead} onplay={begin} active={active && !nav.stage} />{/await}</div>
     </section>
   {/if}
   {#if data}
@@ -90,6 +90,11 @@
   .deck { height: calc(100% - 70px); margin-top: 70px; min-width: 0; } /* leaves the head in the photo in view */
   .top { margin-top: 52px; }
   .top h2 { margin-bottom: 12px; }
+  /* Rows below the window sit out the colour fade between pages; with all of Home taking part it ran at half speed.
+     The margin leaves room for what reaches past a row's box, up to the window's edges. */
+  @media (min-width: 761px) {
+    .page > :global(section:not(.hero)) { content-visibility: auto; contain-intrinsic-size: auto 420px; overflow-clip-margin: 150px; }
+  }
   @media (max-width: 1080px) { .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
   @media (max-width: 760px) {
     .hero { display: flex; flex-direction: column-reverse; align-items: stretch; height: auto; margin: 0; }

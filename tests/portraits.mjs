@@ -64,7 +64,7 @@ try {
  await desktop.locator('#search').fill('Drake')
  await desktop.locator('article .open').filter({hasText:'Drake'}).first().click()
  await desktop.getByText('Change picture').waitFor()
- await desktop.locator('.back img[data-set]').waitFor({timeout:30000})
+ await desktop.locator('.back img[data-set]').last().waitFor({timeout:30000})
  await desktop.waitForTimeout(1400)
  await desktop.screenshot({path:'desktop-drake.png'})
 } finally {await browser.close();server.httpServer.close()}

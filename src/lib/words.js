@@ -31,6 +31,8 @@ export function timeWords(lyrics, media) {
     if (!live) return
     if (saved) return Object.entries(saved).forEach(([i, words]) => (lyrics.lines[i].words = words))
     if (!(await invoke('words_ready')) || !live) return
+    await new Promise((r) => setTimeout(r, 700)) // the player finishes opening first
+    if (!live) return
 
     const file = await (await fetch(STREAM + media.key)).arrayBuffer()
     if (!live) return

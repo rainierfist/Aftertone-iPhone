@@ -10,14 +10,14 @@
   import Art from './Art.svelte'
   import Backdrop from './Backdrop.svelte'
   import { player, current, toggle, next, previous, toggleShuffle, cycleRepeat } from '../lib/player.svelte.js'
-  import { isLiked, toggleLike } from '../lib/library.svelte.js'
+  import { library, isLiked, toggleLike } from '../lib/library.svelte.js'
   import { nav, go, openMenu, showStage } from '../lib/nav.svelte.js'
   import { desktop } from '../lib/api.svelte.js'
   import { claim, songLook } from '../lib/color.js'
   import { clock } from '../lib/format.js'
   import { calm } from '../lib/motion.js'
   let { open = true } = $props()
-  const track = $derived(current())
+  const track = $derived(current() ?? library.history[0]) // the last song stands in while the player is prepared out of sight
   $effect(() => open && track && claim(songLook(track)))
   const deck = import('./Deck.svelte') // carries the 3D engine, so it loads only when needed
   let panel = $state('deck') // deck | video, and on a phone also lyrics | queue
@@ -27,15 +27,15 @@
     let motion
     let visible = false
     $effect(() => {
-      if (!nav.phone) return
       const showing = open
+      const away = nav.phone ? 'translate3d(0,64px,0)' : 'translate3d(0,44px,0)'
       const previous = visible ? getComputedStyle(node) : null
       const start = previous
         ? { opacity: previous.opacity, transform: previous.transform }
-        : { opacity: 0, transform: 'translate3d(0,64px,0)' }
+        : { opacity: 0, transform: away }
       motion?.cancel()
       node.style.visibility = showing || visible ? 'visible' : 'hidden'
-      const end = { opacity: showing ? 1 : 0, transform: showing ? 'none' : 'translate3d(0,64px,0)' }
+      const end = { opacity: showing ? 1 : 0, transform: showing ? 'none' : away }
       node.style.opacity = String(end.opacity)
       node.style.transform = end.transform
       if (calm.matches || (!showing && !visible)) {
@@ -45,13 +45,17 @@
       }
       visible = true
       const current = motion = node.animate([start, end], {
-        duration: showing ? 300 : 270,
-        easing: showing ? 'cubic-bezier(.17,.8,.24,1)' : 'cubic-bezier(.42,0,.68,1)',
+        duration: nav.phone ? (showing ? 300 : 270) : showing ? 420 : 130,
+        delay: nav.phone || previous || !showing ? 0 : 50,
+        fill: 'backwards',
+        easing: showing ? 'cubic-bezier(.17,.8,.24,1)' : nav.phone ? 'cubic-bezier(.42,0,.68,1)' : 'ease-out',
       })
       current.finished.then(() => {
         if (motion !== current) return
         visible = showing
-        if (!showing) node.style.visibility = 'hidden'
+        if (showing) return
+        node.style.visibility = 'hidden'
+        if (panel === 'video') panel = 'deck' // a video must not run on out of sight
       }, () => {})
     })
     return () => motion?.cancel()
@@ -59,7 +63,7 @@
 </script>
 
 {#if track}
-  <section class={{ phone: nav.phone, closed: nav.phone && !open }} inert={!open} {@attach slide}>
+  <section class={{ phone: nav.phone, closed: !open }} inert={!open} {@attach slide}>
     {#if nav.phone}
       <header>
         <button class="icon" onclick={() => showStage(false)} aria-label="Close player"><Icon name="down" size={26} /></button>
@@ -67,7 +71,7 @@
         <button class="icon" onclick={(e) => openMenu(e, track)} aria-label="More"><Icon name="more" size={24} /></button>
       </header>
       <div class="view">
-        {#if panel === 'lyrics'}<Lyrics big active={open} />{:else if panel === 'queue'}<Queue />{:else if panel === 'video'}<Video />{:else}{#await deck then { default: Deck }}<Deck active={open} />{/await}{/if}
+        {#if panel === 'lyrics'}<Lyrics big active={open} />{:else if panel === 'queue'}<Queue />{:else if panel === 'video'}<Video />{:else}{#await deck then { default: Deck }}<Deck idle={track} active={open} />{/await}{/if}
       </div>
       <div class="title">
         {#if panel === 'lyrics' || panel === 'queue'}<Art {track} size={48} />{/if}
@@ -97,11 +101,11 @@
       {:else}
         <Backdrop tracks={[track]} low />
         <div class="cover">
-          <div class="object">{#await deck then { default: Deck }}<Deck />{/await}</div>
+          <div class="object">{#await deck then { default: Deck }}<Deck idle={track} active={open} />{/await}</div>
           <Poster text={track.title} tall={92} />
           <p class="dim">{track.artist}{track.album && ![track.title, track.artist].includes(track.album) ? `, ${track.album}` : ''}</p>
         </div>
-        <Lyrics big />
+        <Lyrics big active={open} />
       {/if}
       <div class="modes" {@attach glass}>
         <button class={{ on: panel === 'deck' }} aria-pressed={panel === 'deck'} onclick={() => (panel = 'deck')}>Player</button>
@@ -113,7 +117,8 @@
 {/if}
 
 <style>
-  section { position: absolute; inset: 0; z-index: 10; padding: 84px 44px 124px; display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); gap: 3vw; overflow: hidden; view-transition-name: stage; }
+  section { position: absolute; inset: 0; z-index: 10; padding: 84px 44px 124px; display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); gap: 3vw; overflow: hidden; visibility: hidden; }
+  .closed { pointer-events: none; }
   section > :global(.back) { height: 100%; }
   .cover { display: flex; flex-direction: column; min-height: 0; min-width: 0; justify-content: center; }
   .object { flex: 1; min-height: 0; margin: 0 -24px 4px -44px; }
@@ -126,8 +131,6 @@
   .modes .shut { padding: 0 9px; }
 
   .phone { z-index: 30; padding: calc(env(safe-area-inset-top) + 8px) 22px calc(env(safe-area-inset-bottom) + 14px); grid-template: auto minmax(0, 1fr) auto auto auto auto auto / minmax(0, 1fr); gap: 0; }
-  .phone { visibility: hidden; }
-  .phone.closed { pointer-events: none; }
   .phone header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 -10px; }
   .phone header .icon { width: 44px; height: 44px; color: var(--text); }
   .view { min-height: 0; margin: 0 -14px 10px; }

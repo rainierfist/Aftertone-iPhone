@@ -66,6 +66,42 @@ try {
  await page.getByRole('button',{name:'Home',exact:true}).first().click()
  await page.locator('nav .tabWave').waitFor({state:'attached',timeout:1500})
  await page.locator('nav .tabWave').waitFor({state:'detached',timeout:3000})
+ // The full player on a computer: ready beforehand, behind the dock, and never moved as a still picture of the page.
+ const desk=await browser.newPage({viewport:{width:1360,height:860}})
+ desk.on('pageerror',e=>errors.push(e.stack))
+ const song={id:'dz:1',title:'Example',artist:'Drake',album:'Views',duration:195,art:'/icon.png'}
+ await desk.route('**/api/*',r=>{
+   const cmd = r.request().url().split('/').pop()
+   return r.fulfill({json:cmd==='library'?{rev:1,library:{history:[song]}}:cmd==='home'?home:cmd==='portrait'?'':cmd==='resolve'?{key:'none',duration:195}:[]})
+ })
+ await desk.addInitScript(()=>{
+   window.pictures=0
+   const real=document.startViewTransition?.bind(document)
+   if(real)document.startViewTransition=f=>{window.pictures++;return real(f)}
+ })
+ await desk.goto('http://127.0.0.1:43127/')
+ const stage = desk.locator('.app > section')
+ await stage.waitFor({state:'attached',timeout:8000})
+ assert.equal(await stage.evaluate(el=>getComputedStyle(el).visibility),'hidden')
+ await desk.locator('.acts .go').click()
+ await desk.waitForFunction(()=>document.querySelectorAll('canvas').length===3)
+ await desk.evaluate(()=>{window.canvases=[...document.querySelectorAll('canvas')]})
+ await desk.getByRole('button',{name:'Open full view',exact:true}).click()
+ await desk.waitForFunction(()=>document.querySelector('.app > section').getAnimations().some(a=>a.playState==='running'))
+ assert(await desk.evaluate(()=>{
+   const r=document.querySelector('footer.glass').getBoundingClientRect()
+   return !!document.elementFromPoint(r.left+r.width*.7,r.bottom-6)?.closest('footer')
+ }),'The dock stays in front while the player moves')
+ await desk.waitForFunction(()=>getComputedStyle(document.querySelector('main')).visibility==='hidden')
+ await desk.mouse.move(8,400)
+ await desk.getByRole('button',{name:'Home',exact:true}).first().click()
+ await desk.locator('nav .tabWave').waitFor({state:'attached',timeout:1500})
+ await desk.waitForFunction(()=>getComputedStyle(document.querySelector('.app > section')).visibility==='hidden' && getComputedStyle(document.querySelector('main')).opacity==='1')
+ assert(await desk.evaluate(()=>[...document.querySelectorAll('canvas')].every((c,i)=>c===window.canvases[i])))
+ assert.equal(await desk.evaluate(()=>window.pictures),0)
+ assert.deepEqual(errors,[])
+ console.log('Desktop player opened behind the dock, Home closed it, both kept their canvas')
+ await desk.close()
  const phone=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
  phone.on('pageerror',e=>errors.push(e.stack))
  await phone.addInitScript(()=>{

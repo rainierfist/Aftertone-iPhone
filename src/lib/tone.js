@@ -86,20 +86,11 @@ export function tones() {
   return goal
 }
 
-export function makeTone() {
-  const group = new THREE.Group()
-  const uniforms = {
-    uTime: { value: 0 }, uLoud: { value: 0 }, uAwake: { value: 0 }, uSearch: { value: 0 }, uHeart: { value: 0 }, uPoke: { value: 0 },
-    uHit: { value: new THREE.Vector3(0, 0, 1) },
-    uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uC: { value: new THREE.Color() },
-    // Evenly spread over the drop; w is how far each one is pulled out right now.
-    uSpikes: { value: Array.from({ length: SPIKES }, (_, i) => {
-      const y = 1 - (2 * (i + 0.5)) / SPIKES
-      const a = i * 2.39996
-      const s = Math.sqrt(1 - y * y)
-      return new THREE.Vector4(Math.cos(a) * s, y, Math.sin(a) * s, 0)
-    }) },
-  }
+// The drop's body and, for every point of it, how far out the heart's surface lies. Slow to work out, so both
+// CD players share one.
+let shared
+function body() {
+  if (shared) return shared
   const geometry = new THREE.IcosahedronGeometry(1, matchMedia("(pointer: coarse)").matches ? 20 : 48)
   const at = geometry.attributes.position
   const heart = new Float32Array(at.count)
@@ -117,6 +108,24 @@ export function makeTone() {
     heart[i] = low
   }
   geometry.setAttribute('aHeart', new THREE.BufferAttribute(heart, 1))
+  return (shared = geometry)
+}
+
+export function makeTone() {
+  const group = new THREE.Group()
+  const uniforms = {
+    uTime: { value: 0 }, uLoud: { value: 0 }, uAwake: { value: 0 }, uSearch: { value: 0 }, uHeart: { value: 0 }, uPoke: { value: 0 },
+    uHit: { value: new THREE.Vector3(0, 0, 1) },
+    uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uC: { value: new THREE.Color() },
+    // Evenly spread over the drop; w is how far each one is pulled out right now.
+    uSpikes: { value: Array.from({ length: SPIKES }, (_, i) => {
+      const y = 1 - (2 * (i + 0.5)) / SPIKES
+      const a = i * 2.39996
+      const s = Math.sqrt(1 - y * y)
+      return new THREE.Vector4(Math.cos(a) * s, y, Math.sin(a) * s, 0)
+    }) },
+  }
+  const geometry = body()
   const material = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms })
   const drop = new THREE.Mesh(geometry, material)
   drop.castShadow = true

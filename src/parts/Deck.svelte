@@ -2,6 +2,7 @@
   // A CD player that plays the current song. The disc and its case carry the album artwork.
   // Buttons work, dragging the disc scrubs, dragging anything else turns the scene, and a tap on
   // the case shows its back. While a song is being found the lid stays open.
+  import { untrack } from 'svelte'
   import * as THREE from 'three'
   import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
   import Art from './Art.svelte'
@@ -33,7 +34,7 @@
     const scene = new THREE.Scene()
     const pmrem = new THREE.PMREMGenerator(renderer)
     const room = new RoomEnvironment()
-    scene.environment = pmrem.fromScene(room, 0.04).texture
+    const reflect = () => (scene.environment ??= pmrem.fromScene(room, 0.04).texture)
     scene.environmentIntensity = 0.42
     const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 40)
     const key = new THREE.DirectionalLight(0xfff6ec, 1.35)
@@ -278,6 +279,10 @@
     let home = 1 // 1 = disc in its case, 0 = in the player
     let lid = 1
     let peek = 0 // before the first song, the disc slides halfway out of its case
+    // Out of sight nothing moves. One still picture is drawn whenever the song or the size changes, so the
+    // artwork is already on the graphics card when the player is shown, with everything in its place.
+    let stale = false
+    let unseen = untrack(() => !active) // tracked, it would build the whole scene again on every change
     async function dress(t) {
       const url = sized(t.art, 1000)
       if (shown === `${t.id}|${url}`) return
@@ -303,7 +308,13 @@
         flip += first ? 0 : 2 // the case turns once around to its new cover
         if (flip % 2) flip++
       }
-      if (first) { put(); home = player.media ? 0 : 1 } else waiting = put
+      if (first || !active) { put(); home = player.media ? 0 : 1 } else waiting = put
+      if (!active) {
+        reflect()
+        await renderer.compileAsync(scene, camera) // in the background, so the page in front does not stutter
+        if (gone) return
+        stale = true
+      }
       wake()
     }
 
@@ -402,19 +413,23 @@
     const step = (a, b, by) => (a < b ? Math.min(b, a + by) : Math.max(b, a - by))
     function draw(now) {
       frame = null
-      if (!active) return
+      if (!active && !stale) return
+      stale = false
+      reflect()
       const dt = Math.min(0.033, (now - last) / 1000 || 0.016)
       last = now
       const still = calm.matches
+      const jump = still || unseen
+      unseen = !active
       const have = !!shown && !!track
       const searching = player.loading && !player.media
 
       const wantHome = !have || waiting || !current() ? 1 : 0
-      const canMove = lid > 0.8 || still
-      if (home !== wantHome && canMove) home = still ? wantHome : step(home, wantHome, dt / 0.62)
+      const canMove = lid > 0.8 || jump
+      if (home !== wantHome && canMove) home = jump ? wantHome : step(home, wantHome, dt / 0.62)
       if (home === 1 && waiting) { waiting(); waiting = null }
       const wantLid = home > 0.02 || wantHome === 1 || searching ? 1 : 0
-      lid = still ? wantLid : near(lid, wantLid, wantLid ? 9 : 6.5, dt)
+      lid = jump ? wantLid : near(lid, wantLid, wantLid ? 9 : 6.5, dt)
       hinge.rotation.x = -ease(Math.min(1, lid)) * 1.75
 
       const turning = player.playing && !player.loading && home === 0 && !drag?.disc && !still
@@ -436,7 +451,7 @@
       leanX = near(leanX, still || drag ? leanX : wantX, 4.5, dt)
       leanY = near(leanY, still || drag ? leanY : wantY, 4.5, dt)
       world.rotation.set(pitch + leanY * 0.08, yaw + leanX * 0.16, 0)
-      turn = still ? flip : near(turn, flip, 5, dt)
+      turn = jump ? flip : near(turn, flip, 5, dt)
       box.rotation.set(0, (wide ? 0.3 : 0.2) + turn * Math.PI, wide ? 0 : 0.05)
 
       // The disc travels between the case and the well on an arc toward the viewer.
@@ -446,7 +461,7 @@
       to.p.copy(box.position).add(new THREE.Vector3(0.1, 0, -0.1))
       from.q.setFromEuler(deck.rotation)
       to.q.setFromEuler(new THREE.Euler(0, wide ? 0.3 : 0.2, 0))
-      peek = still ? +!current() : near(peek, current() ? 0 : 1, 3, dt)
+      peek = jump ? +!current() : near(peek, current() ? 0 : 1, 3, dt)
       to.p.x += peek * (wide ? 0.95 : 0.8)
       const k = ease(home)
       disc.position.lerpVectors(from.p, to.p, k)
@@ -465,7 +480,7 @@
       if (!settled) wake()
     }
     function wake() {
-      if (active && !frame && !gone && !document.hidden) frame = requestAnimationFrame(draw)
+      if ((active || stale) && !frame && !gone && !document.hidden) frame = requestAnimationFrame(draw)
     }
     let lastWidth = 0, lastHeight = 0
     const size = new ResizeObserver(() => {
@@ -480,6 +495,7 @@
       renderer.domElement.style.top = -extra + 'px'
       arrange(width / height)
       camera.setViewOffset(width, height, 0, -extra, width, height + extra)
+      stale = true
       wake()
     })
     size.observe(host)
@@ -499,6 +515,7 @@
     })
     addEventListener('worn', wake)
     $effect(() => { player.playing, player.loading, player.media, player.time; wake() })
+    $effect(() => { if (!active) unseen = true })
 
     return () => {
       gone = true
@@ -510,7 +527,7 @@
       document.removeEventListener('visibilitychange', wake)
       scene.traverse((o) => { o.geometry?.dispose(); [o.material].flat().forEach((m) => { m?.map?.dispose(); m?.dispose() }) })
       Object.values(icons).forEach((m) => { m.map.dispose(); m.dispose() })
-      scene.environment.dispose()
+      scene.environment?.dispose()
       room.dispose()
       tone.dispose()
       pmrem.dispose()
