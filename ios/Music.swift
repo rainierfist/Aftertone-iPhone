@@ -61,10 +61,10 @@ private final class BeatMeter {
                 if used > 0 { meter.capture(sqrt(sum / used)) }
             }
         )
-        var result: Unmanaged<MTAudioProcessingTap>?
+        var result: MTAudioProcessingTap?
         guard MTAudioProcessingTapCreate(kCFAllocatorDefault, &callbacks,
                                           kMTAudioProcessingTapCreationFlag_PostEffects, &result) == noErr,
-              let tap = result?.takeRetainedValue() else { return nil }
+              let tap = result else { return nil }
         let input = AVMutableAudioMixInputParameters(track: track)
         input.audioTapProcessor = tap
         let mix = AVMutableAudioMix()
