@@ -19,7 +19,14 @@ export const player = $state({
 })
 
 export const current = () => player.queue[player.index]
-export const audio = iphone ? { get currentTime() { return player.time }, addEventListener() {} } : new Audio()
+let nativeClock = { time: 0, rate: 0, received: 0 }
+export const audio = iphone ? {
+  get currentTime() {
+    const elapsed = Math.min(0.25, Math.max(0, performance.now() - nativeClock.received) / 1000)
+    return nativeClock.time + elapsed * nativeClock.rate
+  },
+  addEventListener() {}
+} : new Audio()
 audio.preload = 'auto'
 
 let run = 0 // goes up with every song change, so late answers for an old song are ignored
@@ -435,6 +442,7 @@ function syncQueue() {
 let lastStart = -1
 if (iphone) window.aftertoneState = s => {
   if (s.generation !== run || player.queue[s.index]?.id !== s.id) return
+  nativeClock = { time: s.time, rate: s.playing && !s.loading && !s.error ? Number(s.rate) || 0 : 0, received: performance.now() }
   player.index = s.index
   player.playing = s.playing
   player.loading = s.loading

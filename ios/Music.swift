@@ -124,7 +124,8 @@ final class Music: NSObject {
                 videoID = resolved
                 guard token == serial else { return }
                 let item = AVPlayerItem(url:url)
-                item.preferredForwardBufferDuration = 8
+                item.preferredForwardBufferDuration = 4
+                item.preferredPeakBitRate = 160_000
                 item.canUseNetworkResourcesForLiveStreamingWhilePaused = false
                 end = NotificationCenter.default.addObserver(forName:AVPlayerItem.didPlayToEndTimeNotification,object:item,queue:.main) { [weak self] _ in
                     Task { @MainActor in if self?.serial == token { self?.next(true) } }
@@ -163,7 +164,8 @@ final class Music: NSObject {
         ]
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
         if UIApplication.shared.applicationState == .background && error == nil { return }
-        var state:JSON = ["time":seconds,"duration":duration,"playing":wantsPlay,"loading":loading,
+        let rate = player.timeControlStatus == .playing ? player.rate : 0
+        var state:JSON = ["time":seconds,"rate":rate,"duration":duration,"playing":wantsPlay,"loading":loading,
                          "index":index,"generation":generation,"serial":serial,"id":track["id"] as? String ?? ""]
         state["error"] = error
         state["videoId"] = videoID

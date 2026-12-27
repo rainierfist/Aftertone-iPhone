@@ -17,7 +17,7 @@ pub async fn call(a:&Value)->R<Value>{
     let id=a["id"].as_u64().unwrap_or(0);
     let track=||serde_json::from_value::<model::Track>(a["track"].clone()).map_err(|e|e.to_string());
     match a["cmd"].as_str().unwrap_or("") {
-        "search"=>deezer::search(ctx,q).await,
+        "search"=>deezer::search_with_budget(ctx,q,Some(std::time::Duration::from_secs(3))).await,
         "deezer"=>out(deezer::catalogue(ctx,q).await?),
         "home"=>deezer::home(ctx,serde_json::from_value(a["seeds"].clone()).unwrap_or_default()).await,
         "album"=>out(deezer::album(ctx,id).await?),

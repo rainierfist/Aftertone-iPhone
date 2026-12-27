@@ -3,6 +3,7 @@
   import { player, audio, current, seek } from '../lib/player.svelte.js'
   import { library, save } from '../lib/library.svelte.js'
   import { timeWords } from '../lib/words.js'
+  import { iphone } from '../lib/iphone.js'
   let { big = false } = $props()
   let box = $state()
   let touched = -Infinity // when the listener last scrolled by hand
@@ -50,7 +51,7 @@
   // While lyrics are on screen, the estimate gives way to times heard in the song itself.
   $effect(() => {
     const [sheet, media] = [lyrics, player.media]
-    if (sheet?.synced && media && media.duration < 900) return untrack(() => (timed ? undefined : timeWords(sheet, media)))
+    if (!iphone && sheet?.synced && media && media.duration < 900) return untrack(() => (timed ? undefined : timeWords(sheet, media)))
   })
 
   // Fills the letters from the audio clock on every frame, so the edge of the light is where the voice is.

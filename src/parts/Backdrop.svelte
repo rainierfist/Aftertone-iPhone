@@ -85,7 +85,7 @@
     resize.observe(img.parentElement)
     position()
     let active = true
-    if (!drake) findHead(url).then(face => {
+    if (!drake && !low) findHead(url).then(face => {
       if (active && face?.h > .08 && face.h < .75 && face.y < .72) { head = face; position() }
     }).catch(() => {})
     return () => { active = false; resize.disconnect() }
@@ -122,7 +122,7 @@
 <div class={['back', { low, libraryArt: figure === 0 && look?.hue === 128 }]} aria-hidden="true">
   {#if found}{#key found}
     {#if iphone}
-      <img class="nativePortrait" src={found} alt="" {@attach framePortrait} onerror={() => found = ''} />
+      <img class="nativePortrait" src={sized(found, low ? 360 : 720)} alt="" {@attach framePortrait} onerror={() => found = ''} />
     {:else}
       <img src={sized(found, sharp)} alt="" {@attach place(found)} />
     {/if}

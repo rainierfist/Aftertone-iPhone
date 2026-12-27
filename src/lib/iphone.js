@@ -26,6 +26,9 @@ export async function mobile(cmd, args) {
   const catalogue = (method=cmd) => native('aftertone',{...args,cmd:method,
     ...(args.track ? {track:{...args.track,albumId:null,artistId:null}} : {})})
   if (cmd === 'search_source' && args.source === 'deezer') return catalogue('deezer')
+  if (cmd === 'search_source' && args.source === 'youtube') {
+    return songs(await native('searchYouTube', {query:args.query}))
+  }
   if (['artist','portrait','more_photos','open_link','spotify_art'].includes(cmd)) return catalogue()
   if (['album','playlist'].includes(cmd) && /^\d+$/.test(args.id)) return native('aftertone',{cmd,id:Number(args.id)})
   if (['search','home','playlists','lyrics'].includes(cmd)) {
@@ -39,7 +42,7 @@ export async function mobile(cmd, args) {
     case 'search_source': {
       const result = await native('searchYtMusic', {query:args.query})
       const tracks = songs(result.tracks)
-      if (!tracks.length || args.source === 'youtube') {
+      if (!tracks.length) {
         const videos = songs(await native('searchYouTube', {query:args.query}))
         if (cmd === 'search_source') return videos
         tracks.push(...videos)

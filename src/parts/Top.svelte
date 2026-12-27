@@ -6,6 +6,7 @@
   import { nav, go, step, home } from '../lib/nav.svelte.js'
   import { glass } from '../lib/glass.js'
   import { isLink } from '../lib/format.js'
+  import { iphone } from '../lib/iphone.js'
   const win = desktop && getCurrentWindow()
   let text = $state('')
   let timer
@@ -31,7 +32,7 @@
   }
   function typed() {
     clearTimeout(timer)
-    if (!isLink(text)) timer = setTimeout(submit, 150)
+    if (!isLink(text)) timer = setTimeout(submit, iphone ? 350 : 150)
   }
 </script>
 

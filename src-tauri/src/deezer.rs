@@ -75,14 +75,27 @@ pub async fn playlists(ctx: &Ctx, query: &str) -> R<Vec<Card>> {
 /// Songs come in YouTube Music's order, which copes far better with loose wording; the catalogue
 /// adds links, recording codes and large covers to the ones it knows, plus albums and artists.
 pub async fn search(ctx: &Ctx, q: &str) -> R<Value> {
+    search_with_budget(ctx, q, None).await
+}
+
+pub async fn search_with_budget(ctx: &Ctx, q: &str, budget: Option<std::time::Duration>) -> R<Value> {
+    async fn within<T>(budget: Option<std::time::Duration>, provider: impl std::future::Future<Output = R<T>>) -> R<T> {
+        match budget {
+            Some(time) => tokio::time::timeout(time, provider).await.map_err(|_| "Search provider timed out".to_string())?,
+            None => provider.await,
+        }
+    }
     let q = crate::matching::canonical(q);
     let [songs, albums, artists] = ["40", "12", "8"].map(|n| [("q", q), ("limit", n)]);
     let (yt, t, al, ar) = futures::join!(
-        crate::ytm::search(ctx, q),
-        get(ctx, "/search", &songs),
-        get(ctx, "/search/album", &albums),
-        get(ctx, "/search/artist", &artists),
+        within(budget, crate::ytm::search(ctx, q)),
+        within(budget, get(ctx, "/search", &songs)),
+        within(budget, get(ctx, "/search/album", &albums)),
+        within(budget, get(ctx, "/search/artist", &artists)),
     );
+    if yt.is_err() && t.is_err() && al.is_err() && ar.is_err() {
+        return Err("Search services are temporarily unavailable".into());
+    }
     let known = tracks(&t.unwrap_or_default());
     let found: Vec<Track> = match yt {
         Ok(list) if !list.is_empty() => list.into_iter().map(|mut t| {
