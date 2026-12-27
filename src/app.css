@@ -84,22 +84,25 @@ ol > li:nth-child(-n + 14), article:nth-child(-n + 8) > .open { animation: rise 
 @keyframes arrive { from { opacity: 0; transform: translateY(10px); } }
 
 @media (max-width: 760px) {
+  /* Safari draws the whole page again for every step of a colour fade, so a phone changes colour in one step.
+     The room behind the page still melts from one colour to the next. */
+  :root { transition: none; }
   body { font-size: 15px; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; overscroll-behavior: none; }
   .page { padding: calc(env(safe-area-inset-top) + 74px) 16px calc(env(safe-area-inset-bottom) + 170px); }
   ::-webkit-scrollbar { display: none; }
 }
 
 /* Afterglow: see lib/afterglow.js. */
-@property --p { syntax: '<percentage>'; inherits: true; initial-value: 0%; }
 @property --turn { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
 :root { --g1: oklch(0.74 max(var(--c), 0.13) calc(var(--h) - 70)); --g2: oklch(0.8 max(var(--c), 0.14) var(--h)); --g3: oklch(0.72 max(var(--c), 0.15) calc(var(--h) + 75)); }
-.after { position: absolute; inset: 0; z-index: 1; border-radius: inherit; overflow: hidden; pointer-events: none; mix-blend-mode: screen; animation: cross 1.15s cubic-bezier(0.3, 0.1, 0.25, 1) forwards; }
+.after { position: absolute; inset: 0; z-index: 1; border-radius: inherit; overflow: hidden; pointer-events: none; mix-blend-mode: screen; }
 .after i { position: absolute; inset: 0; border-radius: inherit; }
-.after i:first-child { background: radial-gradient(circle at var(--x) var(--y), transparent calc(var(--p) - 46%), var(--g1) calc(var(--p) - 32%), var(--g2) calc(var(--p) - 18%), #fff calc(var(--p) - 9%), var(--g3) calc(var(--p) - 2%), transparent calc(var(--p) + 9%)); filter: blur(9px); opacity: 0.85; }
+/* A ring drawn once, at a quarter of its final size, that only grows. Growing and fading are done by the screen
+   itself, so the light stays smooth while the page behind it is busy. */
+.after i:first-child { inset: auto; left: var(--x); top: var(--y); width: var(--far); height: var(--far); margin: calc(var(--far) / -2) 0 0 calc(var(--far) / -2); border-radius: 50%; background: radial-gradient(closest-side, transparent 16%, var(--g1) 46%, var(--g2) 66%, #fff 78%, var(--g3) 87%, transparent); --lit: 0.85; will-change: transform, opacity; animation: cross 1.15s cubic-bezier(0.3, 0.1, 0.25, 1) both; }
 .after i:last-child { padding: 2px; background: conic-gradient(from 210deg at var(--x) var(--y), var(--g1), var(--g2), #fff, var(--g3), var(--g1)); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: linger 2.9s ease-out forwards; }
-@keyframes cross { from { --p: 0%; } to { --p: 155%; } }
-.after.tabWave { animation-duration: 660ms; }
-.after.tabWave i:first-child { filter: blur(3px); opacity: .52; }
+@keyframes cross { from { transform: scale(0.05); } 0%, 38% { opacity: var(--lit); } to { transform: scale(4); opacity: 0; } }
+.after.tabWave i:first-child { --lit: .52; animation-duration: 660ms; }
 .after.tabWave i:last-child { padding: 1px; animation-duration: 850ms; }
 @keyframes linger { 0% { opacity: 0; } 28% { opacity: 1; } 100% { opacity: 0; } }
 /* While something is on its way, the light circles the rim. */

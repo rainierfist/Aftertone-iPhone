@@ -5,7 +5,7 @@
   import { afterglow, tabWave } from '../lib/afterglow.js'
   import { glass } from '../lib/glass.js'
   import { player, current, toggle, next, seek } from '../lib/player.svelte.js'
-  import { nav, go, showStage } from '../lib/nav.svelte.js'
+  import { nav, go, showStage, drawn } from '../lib/nav.svelte.js'
   let bar = $state()
   $effect(() => { if (player.media) afterglow(bar) })
   const track = $derived(current())
@@ -16,6 +16,11 @@
     preview = null
   }
   const tabs = [['home', 'Home', 'home'], ['search', 'Search', 'search'], ['library', 'Library', 'list']]
+  // The light starts first; the page, which is heavier, follows two frames later.
+  function press(e, view) {
+    tabWave(e)
+    if (nav.view.name !== view) drawn(() => go(view, view === 'search' ? { q: '', source: 'all' } : {}))
+  }
   const on = (view) => nav.view.name === view || (view === 'library' && ['liked', 'history', 'files', 'mine'].includes(nav.view.name))
 </script>
 
@@ -37,7 +42,7 @@
   {/if}
   <nav>
     {#each tabs as [view, label, icon]}
-      <button class={{ on: on(view) }} onclick={(e) => { tabWave(e); if (nav.view.name !== view) go(view, view === 'search' ? { q: '', source: 'all' } : {}) }}><Icon name={icon} size={23} />{label}</button>
+      <button class={{ on: on(view) }} onclick={(e) => press(e, view)}><Icon name={icon} size={23} />{label}</button>
     {/each}
   </nav>
 </footer>

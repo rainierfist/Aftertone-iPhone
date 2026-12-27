@@ -163,10 +163,20 @@ async fn netease_song(ctx: &Ctx, s: f64, id: String) -> Option<Lyrics> {
     lyrics("NetEase", s + 0.95, lines)
 }
 
-/// Community collection of lyrics timed word by word.
+/// Community collection of lyrics timed word by word. It answers guests only what it has been asked before, and the
+/// album is part of the question, so each song is asked for with its album and without.
 async fn better(ctx: &Ctx, t: &Track, title: &str, artist: &str) -> Option<Lyrics> {
+    let (plain, with) = futures::join!(better_for(ctx, t, title, artist, ""), async {
+        if t.album.is_empty() { None } else { better_for(ctx, t, title, artist, &t.album).await }
+    });
+    plain.into_iter().chain(with).max_by(|a, b| a.rank.total_cmp(&b.rank))
+}
+
+async fn better_for(ctx: &Ctx, t: &Track, title: &str, artist: &str, album: &str) -> Option<Lyrics> {
     let long = t.duration.round().to_string();
-    let v = json(ctx, "https://lyrics-api.boidu.dev/getLyrics", &[("s", title), ("a", artist), ("al", &t.album), ("d", &long)]).await.ok()?;
+    let mut q = vec![("s", title), ("a", artist), ("d", &long)];
+    if !album.is_empty() { q.push(("al", album)) }
+    let v = json(ctx, "https://lyrics-api.boidu.dev/getLyrics", &q).await.ok()?;
     let (lines, length) = parse_ttml(v["ttml"].as_str()?)?;
     // It does not say which song it found, so the length has to agree.
     if length > 0.0 && t.duration > 0.0 && (length - t.duration).abs() > 4.0 { return None }

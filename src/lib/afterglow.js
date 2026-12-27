@@ -36,8 +36,10 @@ export function afterglow(node, from) {
   const light = document.createElement('i')
   light.className = 'after'
   light.setAttribute('aria-hidden', 'true')
-  light.style.setProperty('--x', `${at.x - r.left}px`)
-  light.style.setProperty('--y', `${at.y - r.top}px`)
+  const [x, y] = [at.x - r.left, at.y - r.top]
+  light.style.setProperty('--x', `${x}px`)
+  light.style.setProperty('--y', `${y}px`)
+  light.style.setProperty('--far', `${Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y))}px`)
   light.append(document.createElement('i'), document.createElement('i'))
   light.lastChild.addEventListener('animationend', () => light.remove())
   node.append(light)

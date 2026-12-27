@@ -12,6 +12,7 @@
   import { sized, clock } from '../lib/format.js'
   import { tint } from '../lib/color.js'
   import { calm } from '../lib/motion.js'
+  import { nav } from '../lib/nav.svelte.js'
   // `idle` is the song offered before anything plays: its disc waits in the case.
   let { idle = null, onplay, active = true } = $props()
   let failed = $state(false)
@@ -428,7 +429,7 @@
     }
     function draw(now) {
       frame = null
-      if (!active && !stale) return
+      if (!stale && (!active || nav.moving)) return
       stale = false
       reflect()
       const gap = now - last
@@ -498,7 +499,7 @@
       if (!settled) wake()
     }
     function wake() {
-      if ((active || stale) && !frame && !gone && !document.hidden) frame = requestAnimationFrame(draw)
+      if ((stale || (active && !nav.moving)) && !frame && !gone && !document.hidden) frame = requestAnimationFrame(draw)
     }
     let lastWidth = 0, lastHeight = 0
     const size = new ResizeObserver(() => {
@@ -533,7 +534,9 @@
     })
     addEventListener('worn', wake)
     $effect(() => { player.playing, player.loading, player.media, player.time; wake() })
-    $effect(() => { if (!active) unseen = true })
+    // On its way into view it is drawn once, and starts to move when the page has come to rest.
+    $effect(() => { if (active) { stale = true; wake() } else unseen = true })
+    $effect(() => { if (!nav.moving) wake() })
 
     return () => {
       gone = true

@@ -90,13 +90,13 @@
   .deck { height: calc(100% - 70px); margin-top: 70px; min-width: 0; } /* leaves the head in the photo in view */
   .top { margin-top: 52px; }
   .top h2 { margin-bottom: 12px; }
-  /* Rows below the window sit out the colour fade between pages; with all of Home taking part it ran at half speed.
+  /* Rows below the window sit out colour changes and the return to Home; with all of Home taking part both stalled.
      The margin leaves room for what reaches past a row's box, up to the window's edges. */
-  @media (min-width: 761px) {
-    .page > :global(section:not(.hero)) { content-visibility: auto; contain-intrinsic-size: auto 420px; overflow-clip-margin: 150px; }
-  }
+  .page > :global(section:not(.hero)) { content-visibility: auto; contain-intrinsic-size: auto 420px; overflow-clip-margin: 150px; }
   @media (max-width: 1080px) { .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
   @media (max-width: 760px) {
+    /* Safari has no such margin, so there the rows themselves reach the screen's edges. */
+    .page > :global(section:not(.hero, .shelf)) { margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px; }
     .hero { display: flex; flex-direction: column-reverse; align-items: stretch; height: auto; margin: 0; }
     .deck { height: min(104vw, 52vh); margin: 0 -16px; }
     .mobileHome .deck { margin-top: 144px; }

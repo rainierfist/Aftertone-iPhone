@@ -13,7 +13,8 @@
 
   const step = () => row.children[1].offsetLeft - row.children[0].offsetLeft
   const show = (i) => row.scrollTo({ left: Math.max(0, Math.min(items.length - 1, i)) * step(), behavior: 'smooth' })
-  const track = () => (centre = Math.max(0, Math.min(items.length - 1, Math.round(row.scrollLeft / step()))))
+  // A hidden page has no widths to go by.
+  const track = () => row.clientWidth && (centre = Math.max(0, Math.min(items.length - 1, Math.round(row.scrollLeft / step()))))
 
   // Drag with the mouse; touch already scrolls by itself.
   let drag = null
@@ -54,7 +55,7 @@
 
 <svelte:window onpointermove={move} onpointerup={up} />
 
-<section>
+<section class="shelf">
   <h2>{title}</h2>
   <div class="row" bind:this={row} onscroll={track} onpointerdown={down} role="list">
     {#each items as c, i (c.id)}

@@ -76,12 +76,14 @@
     $effect(() => { player.time, active, offset, sung; paint() })
   }
 
+  let arrived = false // lyrics that come into view stand at the right line at once
   $effect(() => {
-    if (!visible) return
+    if (!visible) return void (arrived = false)
     const line = box?.querySelector(`[data-i="${Math.max(0, active)}"]`)
     if (!lyrics || !line || performance.now() - touched < 3500) return
     const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches
-    box.scrollTo({ top: active < 0 ? 0 : line.offsetTop - box.clientHeight * 0.36, behavior: smooth ? 'smooth' : 'auto' })
+    box.scrollTo({ top: active < 0 ? 0 : line.offsetTop - box.clientHeight * 0.36, behavior: smooth && arrived ? 'smooth' : 'auto' })
+    arrived = true
   })
 
   const nudge = (by) => { library.offsets[track.id] = Math.round((offset + by) * 10) / 10; save() }

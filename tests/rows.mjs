@@ -88,6 +88,8 @@ try {
  await desk.evaluate(()=>{window.canvases=[...document.querySelectorAll('canvas')]})
  await desk.getByRole('button',{name:'Open full view',exact:true}).click()
  await desk.waitForFunction(()=>document.querySelector('.app > section').getAnimations().some(a=>a.playState==='running'))
+ const names = await desk.locator('.app > section .cover p').allTextContents()
+ assert.deepEqual(names.map(t=>t.trim()),['Drake','Views'],'Artist and album stand on rows of their own')
  assert(await desk.evaluate(()=>{
    const r=document.querySelector('footer.glass').getBoundingClientRect()
    return !!document.elementFromPoint(r.left+r.width*.7,r.bottom-6)?.closest('footer')
@@ -113,7 +115,7 @@ try {
      if(cmd==='aftertone' && args.cmd==='portrait')return ''
      if(cmd==='expiry')return Date.now()+3*86400000
      if(cmd==='library')return {rev:1,library:{}}
-     if(cmd==='getYtmHome')return {shelves:[{tracks:[{...t,title:'Radio song',video_id:'abcdef98765'}]}]}
+     if(cmd==='getYtmHome')return {shelves:[{tracks:[{...t,title:'Radio song',video_id:'abcdef98765'}],albums:Array.from({length:8},(_,i)=>({browse_id:'A'+i,title:'Album '+i,thumbnail_url:'/icon.png',year:2020}))}]}
      if(cmd==='searchYtMusic')return {playlists:[{playlist_id:'PL1',title:'Popular Indonesia'}],tracks:[t,{...t,title:'Other result',video_id:'abcdef12346'}]}
      if(cmd==='getYtmPlaylist')return {title:'Popular Indonesia',tracks:[t]}
      if(cmd==='start')window.aftertoneState({id:args.queue[0].id,index:0,generation:args.generation,serial:1,playing:true,time:0,duration:195})
@@ -171,7 +173,7 @@ try {
  await stageCanvas.evaluate(el => { window.stageCanvas = el })
  await closePlayer.click()
  await phone.waitForFunction(()=>document.querySelector('section.phone.closed')?.getAnimations().some(a=>a.playState==='running'))
- await phone.waitForFunction(()=>getComputedStyle(document.querySelector('section.phone.closed')).visibility==='hidden')
+ await phone.waitForFunction(()=>getComputedStyle(document.querySelector('section.phone.closed')).opacity==='0')
  await closePlayer.waitFor({state:'hidden'})
  await phone.getByRole('button',{name:'Open player',exact:true}).click()
  await closePlayer.waitFor()
@@ -195,6 +197,34 @@ try {
    assert(both<0.25,`${name}: page and player both visible at ${both.toFixed(2)}`)
  }
  console.log('iPhone page and player never show through each other')
+ // Safari can need half a second before the first frame. The motion has to be seen after that, not swallowed by it.
+ for (const name of ['Open player','Close player']) {
+   const seen = await phone.evaluate(async name=>{
+     const main=document.querySelector('main'), player=document.querySelector('section.phone'), between=new Set()
+     let inert=false
+     document.querySelector(`[aria-label="${name}"]`).click()
+     await new Promise(requestAnimationFrame)
+     for(const t=performance.now();performance.now()-t<450;);
+     for(const t=performance.now();performance.now()-t<700;){
+       await new Promise(requestAnimationFrame)
+       const o=+getComputedStyle(player).opacity
+       if(o>0.02 && o<0.98)between.add(o)
+       inert ||= main.inert
+     }
+     return {frames:between.size,inert,drawn:getComputedStyle(player).visibility}
+   },name)
+   assert(seen.frames>=3,`${name}: only ${seen.frames} frames of motion after a slow start`)
+   assert(!seen.inert && seen.drawn==='visible',`${name}: nothing may be drawn anew for the motion`)
+ }
+ console.log('iPhone player motion survives a slow first frame')
+ // The tab light may only grow and fade, which the screen does without the page, and colours change in one step.
+ const light = await phone.evaluate(()=>{
+   document.querySelector('.phoneDock nav .on').click()
+   const moved=[...document.querySelectorAll('.tabWave, .tabWave *')].flatMap(e=>e.getAnimations()).flatMap(a=>a.effect.getKeyframes()).flatMap(Object.keys)
+   return {moved:[...new Set(moved)].filter(k=>!['offset','computedOffset','easing','composite'].includes(k)).sort(),fade:getComputedStyle(document.documentElement).transitionDuration}
+ })
+ assert.deepEqual(light,{moved:['opacity','transform'],fade:'0s'})
+ console.log('iPhone tab light runs without the page')
  await phone.getByRole('button',{name:'More for Example'}).click()
  await phone.getByRole('menuitem',{name:'Save offline'}).click()
  await phone.waitForFunction(()=>calls.some(c=>c.cmd==='download'))
@@ -226,6 +256,14 @@ try {
  await homeCanvas.waitFor({state:'visible'})
  assert(await homeCanvas.evaluate(el => el === window.homeCanvas))
  console.log('Home kept the same canvas through Back and tab navigation')
+ // The photo behind Home fades in once, not again on every return.
+ await phone.waitForFunction(()=>document.querySelector('[data-mobile-page="home"] .nativePortrait')?.style.animationName==='none')
+ await phone.getByRole('button',{name:'Library',exact:true}).click()
+ await homeCanvas.waitFor({state:'hidden'})
+ await phone.getByRole('button',{name:'Home',exact:true}).click()
+ await homeCanvas.waitFor({state:'visible'})
+ assert.equal(await phone.evaluate(()=>document.querySelector('[data-mobile-page="home"] .nativePortrait').getAnimations().length),0)
+ console.log('iPhone Home photo returns at once')
  assert.deepEqual(errors,[])
  console.log('Expiry display and both renewal commands passed')
 } finally { await browser.close(); await server.close() }

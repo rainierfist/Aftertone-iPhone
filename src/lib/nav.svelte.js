@@ -4,6 +4,7 @@ import { travel, calm } from './motion.js'
 let motion, revision = 0
 async function reveal(direction, offset = 0) {
   const id = ++revision
+  hold(420)
   motion?.cancel()
   await tick()
   const main = document.querySelector('main')
@@ -17,16 +18,34 @@ async function reveal(direction, offset = 0) {
     { opacity: 0.82, translate: shift ? shift + 'px 0' : 'none' },
     { opacity: 1, translate: shift ? '0px 0' : 'none' }
   ], { duration: nav.phone ? 190 : 260, easing: 'cubic-bezier(.2,.75,.3,1)' })
+  if (!nav.phone) return
+  const mine = motion
+  mine.pause()
+  drawn(() => mine === motion && mine.play())
 }
 function rememberView() {
   return nav.phone ? { ...nav.view, scrollY: document.querySelector('main')?.scrollTop || 0 } : nav.view
 }
 
-export const nav = $state({ view: { name: 'home' }, back: [], forward: [], side: null, stage: false, menu: null, versions: false, offer: null, phone: false })
+export const nav = $state({ view: { name: 'home' }, back: [], forward: [], side: null, stage: false, menu: null, versions: false, offer: null, phone: false, moving: false })
 
 const narrow = matchMedia('(max-width: 760px)')
 nav.phone = narrow.matches
 narrow.addEventListener('change', () => (nav.phone = narrow.matches))
+
+// A phone first draws what a change needs and only then moves, so a slow frame delays the motion instead of swallowing
+// it. Until the motion ends the 3D stands still and leaves every frame to it.
+let rest
+export function hold(ms) {
+  if (!nav.phone || calm.matches) return
+  nav.moving = true
+  clearTimeout(rest)
+  rest = setTimeout(() => (nav.moving = false), ms)
+}
+export const drawn = (then) => {
+  let frame = requestAnimationFrame(() => (frame = requestAnimationFrame(then)))
+  return () => cancelAnimationFrame(frame)
+}
 
 export function go(name, params = {}, from = null) {
   const change = () => {

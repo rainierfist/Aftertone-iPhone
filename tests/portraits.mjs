@@ -28,6 +28,7 @@ try {
  for(const name of ['Travis Scott','Drake']){
    await p.goto('http://127.0.0.1:43129/')
    await p.getByRole('button',{name:'Search',exact:true}).click()
+   await p.locator('[data-mobile-page="search"]').waitFor()
    await p.locator('#search').fill(name)
    for(const page of ['search','artist']){
      if(page==='artist'){

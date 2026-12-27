@@ -25,7 +25,7 @@
   {#if bring}<Import />{/if}
   <div class="grid">
   {#each library.playlists as p (p.id)}
-    <button class="row" onclick={() => go('mine', { id: p.id })}><Case url={p.art} track={p.art ? null : p.tracks[0]} size={64} /><span><strong class="clip">{p.title}</strong><small class="dim">{total(p.tracks)}{p.subtitle ? `, ${p.subtitle}` : ''}</small></span></button>
+    <button class="row" onclick={() => go('mine', { id: p.id })}><Case url={p.art} track={p.art ? null : p.tracks[0]} size={64} /><span><strong class="clip">{p.title}</strong><small class="dim">{total(p.tracks)}{p.subtitle ? ` · ${p.subtitle}` : ''}</small></span></button>
   {:else}
     <p class="dim">Import a playlist from Spotify, Apple Music, Deezer or YouTube, or start a new one.</p>
   {/each}

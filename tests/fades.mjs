@@ -22,6 +22,10 @@ try {
        el.parentElement.classList.toggle('libraryArt',name.startsWith('0'))
        el.style.setProperty('--figure','url('+img.src+')')
        el.style.setProperty('--x',name.startsWith('1')?'250px':'204px')
+       // The mask is fetched by itself and shows a moment after the picture above.
+       const url=getComputedStyle(el).maskImage.match(/url\("(.+?)"\)/)[1]
+       while(!performance.getEntriesByName(url).length)await new Promise(requestAnimationFrame)
+       for(let i=0;i<3;i++)await new Promise(requestAnimationFrame)
        return Math.floor(el.getBoundingClientRect().bottom)
      },name)
      const png=await page.screenshot()

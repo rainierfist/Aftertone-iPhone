@@ -122,7 +122,7 @@
 <div class={['back', { low, libraryArt: figure === 0 && look?.hue === 128 }]} aria-hidden="true">
   {#if found}{#key found}
     {#if iphone}
-      <img class="nativePortrait" src={sized(found, low ? 360 : 720)} alt="" {@attach framePortrait} onerror={() => found = ''} />
+      <img class="nativePortrait" src={sized(found, low ? 360 : 720)} alt="" {@attach framePortrait} onanimationend={(e) => (e.currentTarget.style.animation = 'none')} onerror={() => found = ''} />
     {:else}
       <img src={sized(found, sharp)} alt="" {@attach place(found)} />
     {/if}

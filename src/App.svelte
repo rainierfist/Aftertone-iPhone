@@ -1,4 +1,5 @@
 <script>
+  import { untrack } from 'svelte'
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import Aura from './parts/Aura.svelte'
   import Top from './parts/Top.svelte'
@@ -16,7 +17,8 @@
   import Search from './views/Search.svelte'
   import Collection from './views/Collection.svelte'
   import Artist from './views/Artist.svelte'
-  import { nav, showStage } from './lib/nav.svelte.js'
+  import { nav, showStage, hold, drawn } from './lib/nav.svelte.js'
+  import { calm } from './lib/motion.js'
   import { glass } from './lib/glass.js'
   import { phonePress } from './lib/afterglow.js'
   import { desktop, invoke } from './lib/api.svelte.js'
@@ -36,6 +38,15 @@
   let ready = $state(false)
   let prepared = $state(false) // the full player exists out of sight, so opening it only has to move it
   let peek = $state(false) // the menu was pulled in over the full player
+  // What the eye sees of `nav.stage`: on a phone it follows once the first frames are drawn (see `hold`).
+  let full = $state(false)
+  $effect(() => {
+    const on = nav.stage
+    if (!nav.phone || calm.matches) return void (full = on)
+    if (untrack(() => full) === on) return
+    untrack(() => hold(620))
+    return drawn(() => (full = on))
+  })
   let from = 0
   const pull = (e) => { if (e.buttons && e.clientX - from > 24) peek = true }
   $effect(() => { if (!nav.stage) peek = false })
@@ -83,14 +94,15 @@
 <svelte:window onkeydown={keys} onclick={phonePress} onpointerdown={(e) => peek && !e.target.closest('.edge') && (peek = false)} />
 
 <Aura />
-<div class={['app', { full: nav.stage, side: nav.side && !nav.phone, phone: nav.phone }]}>
+<div class={['app', { full, side: nav.side && !nav.phone, phone: nav.phone }]}>
   {#if !nav.phone || nav.view.name !== 'library'}
     <div class="pageTop" inert={nav.phone && nav.stage}><Top /></div>
   {:else}<i class="notch"></i>{/if}
   {#if desktop}<div class="grip" data-tauri-drag-region></div>{/if}
   <!-- Over the full player the menu waits behind the left edge: a mouse finds it there, a finger pulls it in. -->
   {#if !nav.phone || nav.stage}<div class={['edge', { tucked: nav.stage, open: peek }]} role="presentation" onpointerdown={(e) => (from = e.clientX)} onpointermove={pull}><Sidebar /></div>{/if}
-  <main bind:this={main} {@attach scrollActivity} inert={nav.stage}>
+  <!-- `inert` makes Safari draw the whole page again, just as the player should move. On a phone the player covers it anyway. -->
+  <main bind:this={main} {@attach scrollActivity} inert={nav.stage && !nav.phone} aria-hidden={nav.stage && nav.phone}>
     {#if ready}
       <div class="pageView" data-mobile-page="home" hidden={nav.view.name !== 'home'}>
         <Home active={nav.view.name === 'home'} />
@@ -115,7 +127,7 @@
       <div class="body">{#if nav.side === 'lyrics'}<Lyrics active={!nav.stage} />{:else}<Queue />{/if}</div>
     </aside>
   {/if}
-  {#if nav.stage || prepared}<Stage open={nav.stage} />{/if}
+  {#if nav.stage || prepared}<Stage open={nav.stage} shown={full} />{/if}
   {#if nav.phone}
     <div class="phoneDock" inert={nav.stage}><PhoneBar /></div>
   {:else}<Dock />{/if}
@@ -128,6 +140,7 @@
   .app { --l: 128px; --r: 44px; height: 100%; }
   main { position: absolute; inset: 0; overflow: hidden auto; mask: linear-gradient(transparent 34px, #000 86px); }
   .pageView[hidden] { display: none; }
+  .phone .pageView { will-change: opacity, translate; } /* or Safari paints the page twice, before and after its motion */
   .side main { right: 398px; --r: 18px; }
   main::-webkit-scrollbar-track { margin-top: 78px; margin-bottom: 122px; }
   main::-webkit-scrollbar-thumb { background-color: transparent; }
@@ -138,7 +151,7 @@
   .full:not(.phone) :is(main, aside) { opacity: 0; visibility: hidden; transition-duration: 110ms; transition-delay: 0s; }
   .pageTop { display: contents; }
   .phone main { transition-delay: 110ms; } /* nothing hides the page behind a phone's player, so it waits until that is gone */
-  .phone.full main { opacity: 0; pointer-events: none; transition-duration: 110ms; transition-delay: 0s; }
+  .phone.full main { opacity: 0; transition-duration: 110ms; transition-delay: 0s; }
   /* A phone's two bars leave over the window's edges. Fading them would switch their frosted glass off and on in Safari. */
   .phoneDock, .phone .pageTop > :global(header) { will-change: translate; transition: translate 380ms cubic-bezier(.2,.8,.25,1) 40ms; }
   .full .phoneDock, .phone.full .pageTop > :global(header) { translate: 0 calc(190px + env(safe-area-inset-bottom)); pointer-events: none; transition: translate 160ms cubic-bezier(.4,0,.9,.7); }

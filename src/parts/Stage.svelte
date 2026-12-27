@@ -16,8 +16,9 @@
   import { claim, songLook } from '../lib/color.js'
   import { clock } from '../lib/format.js'
   import { calm } from '../lib/motion.js'
-  let { open = true } = $props()
+  let { open = true, shown = open } = $props() // `shown` starts the motion; on a phone it follows `open` by two frames
   const track = $derived(current() ?? library.history[0]) // the last song stands in while the player is prepared out of sight
+  const album = $derived(track?.album && ![track.title, track.artist].includes(track.album) ? track.album : '')
   $effect(() => open && track && claim(songLook(track)))
   const deck = import('./Deck.svelte') // carries the 3D engine, so it loads only when needed
   let panel = $state('deck') // deck | video, and on a phone also lyrics | queue
@@ -27,20 +28,21 @@
     let motion
     let visible = false
     $effect(() => {
-      const showing = open
+      const showing = shown
+      const kept = nav.phone ? 'visible' : 'hidden' // a phone keeps the closed player drawn, only fully clear, so opening it is pure motion
       const away = 'translate3d(0,44px,0)'
       const previous = visible ? getComputedStyle(node) : null
       const start = previous
         ? { opacity: previous.opacity, transform: previous.transform }
         : { opacity: 0, transform: away }
       motion?.cancel()
-      node.style.visibility = showing || visible ? 'visible' : 'hidden'
+      node.style.visibility = showing || visible ? 'visible' : kept
       const end = { opacity: showing ? 1 : 0, transform: showing ? 'none' : away }
       node.style.opacity = String(end.opacity)
       node.style.transform = end.transform
       if (calm.matches || (!showing && !visible)) {
         visible = showing
-        node.style.visibility = showing ? 'visible' : 'hidden'
+        node.style.visibility = showing ? 'visible' : kept
         return
       }
       visible = true
@@ -54,7 +56,7 @@
         if (motion !== current) return
         visible = showing
         if (showing) return
-        node.style.visibility = 'hidden'
+        node.style.visibility = kept
         if (panel === 'video') panel = 'deck' // a video must not run on out of sight
       }, () => {})
     })
@@ -63,7 +65,7 @@
 </script>
 
 {#if track}
-  <section class={{ phone: nav.phone, closed: !open }} inert={!open} {@attach slide}>
+  <section class={{ phone: nav.phone, closed: !shown }} inert={!open && !nav.phone} aria-hidden={!open && nav.phone} {@attach slide}>
     {#if nav.phone}
       <header>
         <button class="icon" onclick={() => showStage(false)} aria-label="Close player"><Icon name="down" size={26} /></button>
@@ -78,6 +80,7 @@
         <div>
           <strong class="clip">{track.title}</strong>
           {#if track.artistId}<button class="clip dim" onclick={() => go('artist', { id: track.artistId })}>{track.artist}</button>{:else}<span class="clip dim">{track.artist}</span>{/if}
+          {#if album && panel === 'deck'}<span class="album dim"><Icon name="disc" size={14} /><span class="clip">{album}</span></span>{/if}
         </div>
         <button class={['icon like', { on: isLiked(track) }]} onclick={() => toggleLike(track)} aria-label={isLiked(track) ? 'Remove from liked songs' : 'Like'}><Icon name={isLiked(track) ? 'hearted' : 'heart'} size={26} /></button>
       </div>
@@ -103,7 +106,8 @@
         <div class="cover">
           <div class="object">{#await deck then { default: Deck }}<Deck idle={track} active={open} />{/await}</div>
           <Poster text={track.title} tall={92} />
-          <p class="dim">{track.artist}{track.album && ![track.title, track.artist].includes(track.album) ? `, ${track.album}` : ''}</p>
+          <p class="dim">{track.artist}</p>
+          {#if album}<p class="album dim"><Icon name="disc" size={17} /><span class="clip">{album}</span></p>{/if}
         </div>
         <Lyrics big active={open} />
       {/if}
@@ -123,6 +127,10 @@
   .cover { display: flex; flex-direction: column; min-height: 0; min-width: 0; justify-content: center; }
   .object { flex: 1; min-height: 0; margin: 0 -24px 4px -44px; }
   .cover p { margin-top: 10px; font-size: 17px; font-weight: 550; }
+  /* The album has a row and a sign of its own, so it never reads as one more artist. */
+  .album { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .album :global(svg) { flex: none; }
+  .cover .album { margin-top: 5px; font-size: 15px; font-weight: 500; }
   .grip { position: absolute; z-index: 20; inset: 0 0 auto; height: 66px; }
   .modes { position: absolute; top: 14px; right: 168px; display: flex; gap: 2px; height: 46px; padding: 5px; border-radius: 23px; z-index: 21; }
   .modes button { padding: 0 16px; border-radius: 18px; font-weight: 650; }
@@ -139,6 +147,7 @@
   .title div > * { max-width: 100%; }
   .title strong { font: 800 25px/1 var(--display); letter-spacing: -0.045em; text-transform: uppercase; color: var(--ink); padding-bottom: 3px; }
   .title .icon { width: 44px; height: 44px; }
+  .title .album { gap: 6px; margin-top: 2px; font-size: 13px; }
   .times { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; font-variant-numeric: tabular-nums; margin-top: 4px; }
   .controls { display: flex; align-items: center; justify-content: space-between; margin: 10px -6px 14px; }
   .controls .icon { width: 48px; height: 48px; color: var(--text); }
