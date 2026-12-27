@@ -78,21 +78,20 @@
 
 <Aura />
 <div class={['app', { full: nav.stage, side: nav.side && !nav.phone, phone: nav.phone }]}>
-  {#if nav.phone && nav.stage}{:else if !nav.phone || nav.view.name !== 'library'}<Top />{:else}<i class="notch"></i>{/if}
+  {#if !nav.phone || nav.view.name !== 'library'}
+    <div class="pageTop" inert={nav.phone && nav.stage}><Top /></div>
+  {:else}<i class="notch"></i>{/if}
   {#if desktop}<div class="grip" data-tauri-drag-region></div>{/if}
   <!-- Over the full player the menu waits behind the left edge: a mouse finds it there, a finger pulls it in. -->
   {#if !nav.phone || nav.stage}<div class={['edge', { tucked: nav.stage, open: peek }]} role="presentation" onpointerdown={(e) => (from = e.clientX)} onpointermove={pull}><Sidebar /></div>{/if}
-  <main bind:this={main} {@attach scrollActivity}>
+  <main bind:this={main} {@attach scrollActivity} inert={nav.phone && nav.stage}>
     {#if ready}
-      {#if nav.phone}
-        <div class="pageView" data-mobile-page="home" hidden={nav.view.name !== 'home'}>
-          <Home active={nav.view.name === 'home'} />
-        </div>
-      {/if}
-      {#if !nav.phone || nav.view.name !== 'home'}
+      <div class="pageView" data-mobile-page="home" hidden={nav.view.name !== 'home'}>
+        <Home active={nav.view.name === 'home'} />
+      </div>
+      {#if nav.view.name !== 'home'}
         <div class="pageView" data-mobile-page={nav.view.name}>
-          {#if nav.view.name === 'home'}<Home />
-          {:else if nav.view.name === 'search'}<Search q={nav.view.q} source={nav.view.source} />
+          {#if nav.view.name === 'search'}<Search q={nav.view.q} source={nav.view.source} />
           {:else if nav.view.name === 'artist'}<Artist id={nav.view.id} seed={nav.view.seed} />
           {:else if nav.view.name === 'library'}<Library />
           {:else if nav.view.name === 'phone'}<Phone />
@@ -122,21 +121,21 @@
 <style>
   .app { --l: 128px; --r: 44px; height: 100%; }
   main { position: absolute; inset: 0; overflow: hidden auto; mask: linear-gradient(transparent 34px, #000 86px); }
-  .app:not(.phone) .pageView { display: contents; }
   .pageView[hidden] { display: none; }
   .side main { right: 398px; --r: 18px; }
   main::-webkit-scrollbar-track { margin-top: 78px; margin-bottom: 122px; }
   main::-webkit-scrollbar-thumb { background-color: transparent; }
   main:global(.scrolling)::-webkit-scrollbar-thumb { background-color: var(--line); }
   main::-webkit-scrollbar-thumb:hover, main::-webkit-scrollbar-thumb:active { background-color: var(--dim); }
-  .full main { visibility: hidden; }
-  .phone main { transition: visibility 0s; }
-  .phone.full main { transition-delay: 240ms; }
+  .full:not(.phone) main { visibility: hidden; }
+  .pageTop { display: contents; }
+  .phone main, .phone .pageTop > :global(header) { transition: opacity 230ms ease; }
+  .phone.full main, .phone.full .pageTop > :global(header) { opacity: 0; pointer-events: none; }
   .phoneDock { position: absolute; inset: auto 0 0; z-index: 20; pointer-events: none; transition: opacity 180ms ease, translate 230ms cubic-bezier(.2,.8,.25,1); }
   .phoneDock:not([inert]) > :global(footer) { pointer-events: auto; }
   .full .phoneDock { opacity: 0; translate: 0 8px; pointer-events: none; }
   @media (prefers-reduced-motion: reduce) {
-    .phone.full main, .phoneDock { transition: none; }
+    .phone main, .phone .pageTop > :global(header), .phoneDock { transition: none; }
   }
   .grip { position: absolute; z-index: 11; inset: 0 0 auto; height: 66px; }
   .full .grip { display: none; }

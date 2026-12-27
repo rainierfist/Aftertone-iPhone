@@ -5,7 +5,6 @@ let motion, revision = 0
 async function reveal(direction, offset = 0) {
   const id = ++revision
   motion?.cancel()
-  if (!nav.phone) return
   await tick()
   const main = document.querySelector('main')
   if (!main || revision !== id) return
@@ -17,7 +16,7 @@ async function reveal(direction, offset = 0) {
   motion = page.animate([
     { opacity: 0.82, translate: shift ? shift + 'px 0' : 'none' },
     { opacity: 1, translate: shift ? '0px 0' : 'none' }
-  ], { duration: 190, easing: 'cubic-bezier(.2,.75,.3,1)' })
+  ], { duration: nav.phone ? 190 : 260, easing: 'cubic-bezier(.2,.75,.3,1)' })
 }
 function rememberView() {
   return nav.phone ? { ...nav.view, scrollY: document.querySelector('main')?.scrollTop || 0 } : nav.view
@@ -30,13 +29,15 @@ nav.phone = narrow.matches
 narrow.addEventListener('change', () => (nav.phone = narrow.matches))
 
 export function go(name, params = {}, from = null) {
-  travel(() => {
+  const change = () => {
     nav.back.push(rememberView())
     nav.forward = []
     nav.view = { name, ...params }
-    reveal(0)
+    if (!from || nav.phone) reveal(0)
     nav.stage = false
-  }, from)
+  }
+  if (from && !nav.phone) travel(change, from)
+  else change()
 }
 
 // The full player lies over a page and counts as a step of its own: back leaves it, forward returns to it.

@@ -105,7 +105,6 @@ ol > li:nth-child(-n + 14), article:nth-child(-n + 8) > .open { animation: rise 
 .after.tabWave { animation-duration: 660ms; }
 .after.tabWave i:first-child { filter: blur(3px); opacity: .52; }
 .after.tabWave i:last-child { padding: 1px; animation-duration: 850ms; }
-.mobileTabWave { position: absolute; inset: 3px 8px; border-radius: inherit; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at 50% 82%, color-mix(in srgb, var(--accent) 72%, transparent), color-mix(in srgb, var(--accent) 22%, transparent) 38%, transparent 76%); }
 @keyframes linger { 0% { opacity: 0; } 28% { opacity: 1; } 100% { opacity: 0; } }
 /* While something is on its way, the light circles the rim. */
 .pending::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 2px; pointer-events: none; background: conic-gradient(from var(--turn), transparent 55%, var(--g1) 72%, var(--g2) 84%, #fff 92%, transparent 96%); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: circle 1.5s linear infinite; }

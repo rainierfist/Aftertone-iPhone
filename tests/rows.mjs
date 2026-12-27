@@ -30,6 +30,7 @@ try {
  // On a uniform backdrop the last few pixels must match the shadow-free row.
  for (const width of [390,2512]) {
    await page.setViewportSize({width,height:1000})
+   await page.locator(width <= 760 ? '.app.phone' : '.app:not(.phone)').waitFor()
    const style = await page.addStyleTag({content:'article.melt { animation:none!important } div.tall { background:#7abda0!important }'})
    await row.scrollIntoViewIfNeeded()
    const b = await row.boundingBox()
@@ -43,6 +44,7 @@ try {
    console.log('Clean row edge at',width)
  }
  await page.setViewportSize({width:2512,height:1344})
+ await page.locator('.app:not(.phone)').waitFor()
  const left = ()=>row.evaluate(el=>el.scrollLeft)
  const box = await row.boundingBox()
  async function drag(x,to) {
@@ -132,6 +134,8 @@ try {
  const stageCanvas = phone.locator('section.phone .view canvas').first()
  await stageCanvas.evaluate(el => { window.stageCanvas = el })
  await closePlayer.click()
+ await phone.waitForFunction(()=>document.querySelector('section.phone.closed')?.getAnimations().some(a=>a.playState==='running'))
+ await phone.waitForFunction(()=>getComputedStyle(document.querySelector('section.phone.closed')).visibility==='hidden')
  await closePlayer.waitFor({state:'hidden'})
  await phone.getByRole('button',{name:'Open player',exact:true}).click()
  await closePlayer.waitFor()

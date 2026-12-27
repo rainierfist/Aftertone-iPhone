@@ -15,16 +15,51 @@
   import { desktop } from '../lib/api.svelte.js'
   import { claim, songLook } from '../lib/color.js'
   import { clock } from '../lib/format.js'
+  import { calm } from '../lib/motion.js'
   let { open = true } = $props()
   const track = $derived(current())
   $effect(() => open && track && claim(songLook(track)))
   const deck = import('./Deck.svelte') // carries the 3D engine, so it loads only when needed
   let panel = $state('deck') // deck | video, and on a phone also lyrics | queue
   const flip = (to) => (panel = panel === to ? 'deck' : to)
+
+  function slide(node) {
+    let motion
+    let visible = false
+    $effect(() => {
+      if (!nav.phone) return
+      const showing = open
+      const previous = visible ? getComputedStyle(node) : null
+      const start = previous
+        ? { opacity: previous.opacity, transform: previous.transform }
+        : { opacity: 0, transform: 'translate3d(0,64px,0)' }
+      motion?.cancel()
+      node.style.visibility = showing || visible ? 'visible' : 'hidden'
+      const end = { opacity: showing ? 1 : 0, transform: showing ? 'none' : 'translate3d(0,64px,0)' }
+      node.style.opacity = String(end.opacity)
+      node.style.transform = end.transform
+      if (calm.matches || (!showing && !visible)) {
+        visible = showing
+        node.style.visibility = showing ? 'visible' : 'hidden'
+        return
+      }
+      visible = true
+      const current = motion = node.animate([start, end], {
+        duration: showing ? 300 : 270,
+        easing: showing ? 'cubic-bezier(.17,.8,.24,1)' : 'cubic-bezier(.42,0,.68,1)',
+      })
+      current.finished.then(() => {
+        if (motion !== current) return
+        visible = showing
+        if (!showing) node.style.visibility = 'hidden'
+      }, () => {})
+    })
+    return () => motion?.cancel()
+  }
 </script>
 
 {#if track}
-  <section class={{ phone: nav.phone, closed: nav.phone && !open }} inert={!open}>
+  <section class={{ phone: nav.phone, closed: nav.phone && !open }} inert={!open} {@attach slide}>
     {#if nav.phone}
       <header>
         <button class="icon" onclick={() => showStage(false)} aria-label="Close player"><Icon name="down" size={26} /></button>
@@ -91,12 +126,8 @@
   .modes .shut { padding: 0 9px; }
 
   .phone { z-index: 30; padding: calc(env(safe-area-inset-top) + 8px) 22px calc(env(safe-area-inset-bottom) + 14px); grid-template: auto minmax(0, 1fr) auto auto auto auto auto / minmax(0, 1fr); gap: 0; }
-  .phone {
-    transition: opacity 220ms ease, translate 260ms cubic-bezier(.2,.78,.28,1), visibility 0s;
-  }
-  .phone.closed { opacity: 0; translate: 0 34px; visibility: hidden; pointer-events: none; transition-delay: 0s, 0s, 260ms; }
-  @starting-style { .phone:not(.closed) { opacity: 0; translate: 0 34px; } }
-  @media (prefers-reduced-motion: reduce) { .phone, .phone.closed { transition: none; translate: none; } }
+  .phone { visibility: hidden; }
+  .phone.closed { pointer-events: none; }
   .phone header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 -10px; }
   .phone header .icon { width: 44px; height: 44px; color: var(--text); }
   .view { min-height: 0; margin: 0 -14px 10px; }

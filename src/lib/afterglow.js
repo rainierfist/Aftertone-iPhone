@@ -3,22 +3,9 @@ import { calm } from './motion.js'
 export function tabWave({ currentTarget: button }) {
   if (calm.matches) return
   button.parentElement.querySelector('.tabWave')?.remove()
-  if (matchMedia('(max-width: 760px)').matches) {
-    const light = document.createElement('i')
-    light.className = 'tabWave mobileTabWave'
-    light.setAttribute('aria-hidden', 'true')
-    button.append(light)
-    const sweep = light.animate([
-      { opacity: 0, transform: 'translateY(15px) scale(.82)' },
-      { opacity: 1, transform: 'translateY(0) scale(1)', offset: .31 },
-      { opacity: 0, transform: 'translateY(-13px) scale(1.08)' },
-    ], { duration: 430, easing: 'ease-out' })
-    sweep.finished.then(() => light.remove(), () => light.remove())
-  } else {
-    const box = button.getBoundingClientRect()
-    afterglow(button, { clientX: box.left + box.width / 2, clientY: box.bottom + 5 })
-    button.lastElementChild.classList.add('tabWave')
-  }
+  const box = button.getBoundingClientRect()
+  afterglow(button, { clientX: box.left + box.width / 2, clientY: box.bottom + 5 })
+  button.lastElementChild.classList.add('tabWave')
   const icon = button.querySelector('svg')
   icon?.getAnimations().filter(a => a.id === 'tab-press').forEach(a => a.cancel())
   icon?.animate([
