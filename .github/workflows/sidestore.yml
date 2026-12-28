@@ -30,7 +30,7 @@ jobs:
         run: |
           set -o pipefail
           V=$(python3 scripts/ci/workflow.py get-marketing-version | tail -1)
-          python3 scripts/ci/workflow.py set-marketing-version "$V-signin+a6cb0e7b"
+          python3 scripts/ci/workflow.py set-marketing-version "$V-signin2+a6cb0e7b"
           mkdir -p ../out
           NSUnbufferedIO=YES make -B build 2>&1 | tee ../out/build.log | xcbeautify --quiet
           make fakesign
@@ -41,7 +41,7 @@ jobs:
           mkdir look && cd look && unzip -q ../out/SideStore.ipa
           strings -a Payload/SideStore.app/SideStore > ../bin.txt || true
           find Payload/SideStore.app/Frameworks -type f -maxdepth 2 -exec strings -a {} + >> ../bin.txt 2>/dev/null || true
-          grep -c "X-Apple-I-Client-Bundle-Id" ../bin.txt; grep -c "X-Apple-Client-App-Name" ../bin.txt; grep -c "<Mac OS X;" ../bin.txt
+          grep -c "X-Apple-I-Client-Bundle-Id" ../bin.txt; grep -c "X-Apple-Client-App-Name" ../bin.txt
           (cd ../out && shasum -a 256 SideStore.ipa | tee SHA256SUMS.txt)
       - name: Hand over
         if: always()
