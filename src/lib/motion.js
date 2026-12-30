@@ -50,6 +50,16 @@ export function travel(change, from) {
   t.ready.catch(() => {}) // a quicker click simply replaces the move in progress
 }
 
+/** `.mouse` stands on the page while a mouse points at things: not for a finger, and not while a list runs by under a
+    mouse that rests. The menu behind the player's left edge only stays open under the pointer, so it keeps it. */
+export function pointing() {
+  const { classList } = document.documentElement
+  const set = (on) => classList.contains('mouse') !== on && classList.toggle('mouse', on)
+  addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) set(true) }, { passive: true })
+  addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') set(false) }, { passive: true })
+  addEventListener('wheel', (e) => { if (!e.target.closest?.('.edge')) set(false) }, { passive: true })
+}
+
 // Leans a cover toward the pointer and moves a highlight across it.
 export function tilt(node) {
   let frame

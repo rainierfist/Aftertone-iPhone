@@ -7,6 +7,8 @@
   let { big = false, active: visible = true } = $props()
   let box = $state()
   let touched = -Infinity // when the listener last scrolled by hand
+  let near = $state(false), leaving // a finger was just here
+  const finger = () => { near = true; clearTimeout(leaving); leaving = setTimeout(() => (near = false), 3500) }
 
   const track = $derived(current())
   const pick = $derived(Math.min(library.lyricSource[track?.id] ?? 0, (player.lyrics?.length || 1) - 1))
@@ -90,7 +92,7 @@
   const choose = () => { library.lyricSource[track.id] = (pick + 1) % player.lyrics.length; save() }
 </script>
 
-<div class={['lyrics', { big }]}>
+<div class={['lyrics', { big, near }]} role="presentation" ontouchstart={finger}>
   <div class="scroll" role="presentation" bind:this={box} {@attach sing} onwheel={() => (touched = performance.now())} ontouchmove={() => (touched = performance.now())}>
     {#if !track}
       <p class="msg dim">Play a song and its lyrics appear here.</p>
@@ -141,9 +143,9 @@
   .big .scroll .on { transform: none; }
   .big .scroll p { font-size: 26px; }
   .big .scroll .msg { font-size: 18px; }
-  /* Source and timing stay out of sight until the pointer or the keyboard comes near. */
+  /* Source and timing stay out of sight until the pointer, a finger or the keyboard comes near. */
   footer { display: flex; justify-content: space-between; gap: 12px; padding: 10px 20px; font-size: 12px; opacity: 0; transition: opacity 0.25s; }
-  .lyrics:hover footer, footer:focus-within { opacity: 1; }
+  .lyrics:hover footer, .near footer, footer:focus-within { opacity: 1; }
   footer span { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
   footer span button { width: 24px; height: 24px; border-radius: 50%; text-align: center; }
   footer span button:hover { background: var(--hover); color: var(--text); }

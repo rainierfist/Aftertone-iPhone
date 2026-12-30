@@ -200,7 +200,7 @@
   .rail { position: absolute; top: 78px; right: 0; bottom: 122px; width: 12px; touch-action: none; }
   .rail i { display: block; width: 4px; margin-left: 4px; border-radius: 4px; background: var(--line); opacity: 0; transition: opacity 0.2s; }
   main:global(.scrolling) + .rail i { opacity: 1; }
-  .rail:is(:hover, :active) i { opacity: 1; background: var(--dim); }
+  .rail:hover i, .rail:active i { opacity: 1; background: var(--dim); }
   .side .rail { right: 392px; }
   :is(.phone, .full) :is(.rail, .haze) { display: none; }
   /* What leaves goes first and what arrives waits a moment, so the page and the player never show through each other. */

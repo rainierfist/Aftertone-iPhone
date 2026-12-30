@@ -92,7 +92,7 @@
   ol { list-style: none; padding: 0; margin: 0 -10px; }
   li { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) auto 48px 34px; gap: 14px; align-items: center; height: 54px; padding: 0 10px; border-radius: 10px; position: relative; content-visibility: auto; contain-intrinsic-size: auto 54px; }
   .album li { grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 3fr) auto 48px 34px; }
-  li:hover, li:focus-within { background: var(--raise); }
+  li:hover, li:has(:focus-visible) { background: var(--raise); }
   .main { display: flex; align-items: center; gap: 14px; min-width: 0; height: 100%; }
   .title { font-weight: 550; }
   .clip > .link { max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
