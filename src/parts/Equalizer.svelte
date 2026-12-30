@@ -1,7 +1,8 @@
 <script>
-  // The equalizer: ten slim glasses, filled in the song's colours. A fuller glass gives more of its band, and the music
-  // rises in each as far as it is filled. They stand together as the four parts of the music; holding a part's name
-  // lets it be heard alone. See lib/sound.svelte.js.
+  import { untrack } from 'svelte'
+  // The equalizer: ten slim glasses with a bead in each, tied to its foot by strings of light. A higher bead gives more
+  // of its band, and the music sets the strings swinging: long waves for the bass, ripples for the treble. They stand
+  // together as the four parts of the music; holding a part's name lets it be heard alone. See lib/sound.svelte.js.
   import { player, audio } from '../lib/player.svelte.js'
   import { library } from '../lib/library.svelte.js'
   import { LIMIT, FLAT, SAYS, PARTS, SIGNATURE, isSignature, turn, shape, pull, solo, levels, watch } from '../lib/sound.svelte.js'
@@ -22,28 +23,139 @@
   let alone = $state.raw(null) // the part that is heard by itself
   const about = $derived(held >= 0 ? held : near)
 
-  // The music in the glasses. In silence they are simply full.
-  const liquid = []
-  $effect(() => {
-    if (!active) return
+  // A light goes round the edge of every glass, each from a place of its own, its own way round and at its own pace.
+  const ROUNDS = [[0.08, 0.13], [0.71, -0.17], [0.36, 0.2], [0.9, -0.12], [0.22, 0.16], [0.57, 0.11], [0.03, -0.19], [0.8, 0.15], [0.45, -0.14], [0.64, 0.21]] // where it starts, and rounds a second
+  const fills = [] // from the foot of a glass to its bead
+  const canvases = []
+  let room = $state() // around all the glasses
+  // It looks up by itself what is chosen: begun anew with every change, it would leave the glasses empty meanwhile.
+  $effect(() => { if (active) return untrack(play) })
+  function play() {
     const stop = watch()
+    const pens = canvases.map((c) => c.getContext('2d'))
     const loud = Array(10).fill(0)
-    const high = Array(10).fill(1)
-    let last = performance.now()
+    const swing = Array(10).fill(0) // how far the strings go
+    const level = gainsNow() // where the beads are, which follow what is chosen
+    const speed = Array(10).fill(0)
+    const at = ROUNDS.map(([from]) => from) // how far round each light is
+    const inks = []
+    const drawn = [] // how a string that hangs still looks, which need not be drawn again
+    let last = performance.now(), t = 0, turn = 0, wide = 0, high = 0, sharp = 1
+    const size = new ResizeObserver(() => {
+      wide = canvases[0].clientWidth
+      high = canvases[0].clientHeight
+      sharp = Math.min(devicePixelRatio, 3)
+      for (const c of canvases) { c.width = Math.round(wide * sharp); c.height = Math.round(high * sharp) }
+      drawn.length = 0
+    })
+    size.observe(room)
     let frame = requestAnimationFrame(function draw(ms) {
-      const dt = Math.min(0.05, (ms - last) / 1000)
+      const dt = Math.min(0.034, (ms - last) / 1000)
       last = ms
+      t += calm.matches ? 0 : dt
       const hears = (library.eq.on || alone) && player.playing && !player.loading && !calm.matches && levels(loud, audio.currentTime)
-      liquid.forEach((el, i) => {
-        const to = hears ? 0.12 + 0.88 * loud[i] : 1
-        if (Math.abs(to - high[i]) < 0.002) return
-        high[i] += (to - high[i]) * (1 - Math.exp(-(to > high[i] && hears ? 22 : 7) * dt))
-        el.style.transform = `translateY(${((1 - high[i]) * 100).toFixed(1)}%)`
-      })
+      const goal = gainsNow()
+      turn = (turn + 1) % 10
+      inks[turn] = getComputedStyle(canvases[turn]).color // the song's colours drift, so one is looked up with every frame
+      for (let i = 0; i < 10; i++) {
+        const gap = goal[i] - level[i]
+        if (calm.matches || Math.abs(gap) + Math.abs(speed[i]) < 0.01) { level[i] = goal[i]; speed[i] = 0 }
+        else if (held === i) { level[i] += gap * (1 - Math.exp(-45 * dt)); speed[i] = 0 }
+        else for (let k = 0; k < 2; k++) { speed[i] += ((goal[i] - level[i]) * 190 - speed[i] * 17) * (dt / 2); level[i] += speed[i] * (dt / 2) }
+        const tall = wide + ((high - wide) * (level[i] + LIMIT)) / (2 * LIMIT)
+        fills[i].style.height = `${tall.toFixed(1)}px`
+        const to = hears ? 0.1 + 0.9 * loud[i] : 0
+        swing[i] += (to - swing[i]) * (1 - Math.exp(-(to > swing[i] ? 22 : 6) * dt))
+        const ink = (inks[i] ??= getComputedStyle(canvases[i]).color)
+        const runs = library.eq.on && !calm.matches
+        const look = !runs && !hears && swing[i] < 0.004 && !speed[i] ? ink + tall : ''
+        if (!look || look !== drawn[i]) strings(pens[i], i, tall, look ? 0 : swing[i], t, ink)
+        drawn[i] = look
+        if (!runs) continue
+        at[i] = (at[i] + dt * ROUNDS[i][1] * (0.7 + 1.3 * swing[i]) + 1) % 1 // the louder its part, the faster
+        round(pens[i], at[i], Math.sign(ROUNDS[i][1]), ink)
+      }
       frame = requestAnimationFrame(draw)
     })
-    return () => { cancelAnimationFrame(frame); stop() }
-  })
+    function strings(pen, i, tall, far, t, ink) {
+      pen.setTransform(sharp, 0, 0, sharp, 0, 0)
+      pen.clearRect(0, 0, wide, high)
+      const [foot, long] = [high - wide * 0.2, tall - wide * 1.1]
+      if (long < 1) return
+      const points = Math.ceil(long / 3)
+      const waves = (1.5 + i * 0.85) * Math.PI * (long / high) // as long in a short string as in a tall one
+      const line = (side, late, width, alpha, colour) => {
+        pen.beginPath()
+        for (let k = 0; k <= points; k++) {
+          const u = k / points
+          const x = wide / 2 + side * far * wide * 0.36 * Math.sin(Math.PI * u) ** 0.7 * Math.sin(waves * u * 2 - t * (3.2 + i * 0.7) + late)
+          pen[k ? 'lineTo' : 'moveTo'](x, foot - long * u)
+        }
+        pen.globalAlpha = alpha
+        pen.lineWidth = width
+        pen.strokeStyle = colour
+        pen.stroke()
+      }
+      const thick = Math.max(1, wide / 30)
+      pen.lineCap = pen.lineJoin = 'round'
+      line(1, 0, 9 * thick, 0.1 + 0.08 * far, ink)
+      line(1, 0, 4.5 * thick, 0.24, ink)
+      line(-0.8, 0.9, 1.1 * thick, 0.55, ink)
+      line(0.55, 2.1, 1 * thick, 0.4, ink)
+      line(1, 0, 1.9 * thick, 1, ink)
+      line(1, 0, 0.8 * thick, 0.75, '#fff')
+      pen.globalAlpha = 1
+    }
+    // The light with its tail, on the edge of a glass; `s` goes round it once from 0 to 1.
+    function round(pen, s, way, ink) {
+      const r = wide / 2 - 1.2
+      const [side, bow] = [high - wide, Math.PI * r]
+      const whole = 2 * (side + bow)
+      const point = (s) => {
+        let d = (((s % 1) + 1) % 1) * whole
+        if (d < side) return [wide / 2 + r, high - wide / 2 - d]
+        if ((d -= side) < bow) return [wide / 2 + r * Math.cos(d / r), wide / 2 - r * Math.sin(d / r)]
+        if ((d -= bow) < side) return [wide / 2 - r, wide / 2 + d]
+        d -= side
+        return [wide / 2 - r * Math.cos(d / r), high - wide / 2 + r * Math.sin(d / r)]
+      }
+      const thick = Math.max(1, wide / 30)
+      // Fourteen tails lie over one another, each a little shorter: together they fade without a seam.
+      const parts = Math.ceil((0.28 * whole) / 4)
+      const path = Array.from({ length: parts + 1 }, (_, k) => point(s - (way * 4 * k) / whole))
+      const tail = (part, width, alpha, colour) => {
+        pen.beginPath()
+        path.slice(0, Math.max(2, Math.round(parts * part) + 1)).forEach((xy, k) => pen[k ? 'lineTo' : 'moveTo'](...xy))
+        pen.lineWidth = width * thick
+        pen.globalAlpha = alpha
+        pen.strokeStyle = colour
+        pen.stroke()
+      }
+      for (let k = 14; k; k--) tail((k / 14) ** 1.4, 2, 0.17, ink)
+      for (let k = 4; k; k--) { tail(k * 0.13, 6, 0.05, ink); tail(k * 0.06, 1.3, 0.3, '#fff') }
+      // Its tip glows.
+      const [x, y] = point(s)
+      for (const [size, alpha, colour] of [[6.5, 0.12, ink], [4, 0.22, ink], [2.3, 0.6, ink], [1.35, 1, '#fff']]) {
+        pen.beginPath()
+        pen.arc(x, y, size * thick, 0, 2 * Math.PI)
+        pen.globalAlpha = alpha
+        pen.fillStyle = colour
+        pen.fill()
+      }
+      pen.globalAlpha = 1
+    }
+    return () => { cancelAnimationFrame(frame); size.disconnect(); stop() }
+  }
+  const gainsNow = () => (library.eq.on ? [...library.eq.bands] : [...FLAT])
+
+  // Light runs through the glass that is slid, the way it goes, between its foot and its bead.
+  const lights = []
+  function shine(i, up) {
+    if (calm.matches) return
+    const way = ['translateY(120%) skewY(-16deg)', 'translateY(-120%) skewY(-16deg)']
+    lights[i].getAnimations().forEach((a) => a.cancel())
+    lights[i].animate({ transform: up ? way : way.reverse(), opacity: [0, 1, 1, 0] }, { duration: 760, easing: 'cubic-bezier(0.3, 0.1, 0.3, 1)' })
+  }
 
   // A glass follows how far the finger goes, so a touch alone changes nothing. A sweep to the side takes the others along.
   const slots = []
@@ -53,7 +165,7 @@
     if (e.button || grip) return
     e.currentTarget.setPointerCapture(e.pointerId)
     const { width, height } = e.currentTarget.getBoundingClientRect()
-    grip = { id: e.pointerId, x: e.clientX, y: e.clientY, gain: gains[i], step: (2 * LIMIT) / (height - width), way: '' }
+    grip = { id: e.pointerId, x: e.clientX, y: e.clientY, gain: gains[i], step: (2 * LIMIT) / (height - width), way: '', lit: 0, turn: e.clientY, at: 0 }
     held = i
     if (last.i === i && e.timeStamp - last.at < 320) pull(i, 0)
     last = { i, at: e.timeStamp }
@@ -71,12 +183,22 @@
     if (grip.way === 'across') {
       const off = slots.map((el) => { const b = el.getBoundingClientRect(); return Math.abs(b.left + b.width / 2 - e.clientX) })
       const at = off.indexOf(Math.min(...off))
-      while (held !== at) { pull(held, to); held += Math.sign(at - held) }
-    }
+      while (held !== at) { pull(held, to); held += Math.sign(at - held); shine(held, true) }
+    } else flow(e)
     pull(held, to)
+  }
+  // It sets out as the slide does, again when that turns round, and anew for as long as it goes on.
+  function flow(e) {
+    const gone = e.clientY - grip.turn
+    if (Math.abs(gone) < 9) return
+    const way = Math.sign(gone)
+    if (way !== grip.lit || e.timeStamp - grip.at > 620) { shine(held, way < 0); grip.at = e.timeStamp }
+    grip.lit = way
+    grip.turn = e.clientY
   }
   function drop(e) {
     if (grip?.id !== e.pointerId) return
+    if (grip.way) shine(held, true)
     grip = null
     held = near = -1
   }
@@ -86,6 +208,7 @@
     e.preventDefault()
     e.stopPropagation()
     pull(i, by ? gains[i] + by : 0)
+    shine(i, !(by < 0))
   }
 
   // A name held down plays its part alone. A finger that only starts to scroll is let go.
@@ -103,17 +226,17 @@
 </script>
 
 <div class={['equalizer', { lone, off: !eq.on }]}>
-  <div class="glasses">
+  <div class="glasses" bind:this={room}>
     {#each PARTS as part (part.name)}
       <div class={['part', { back: alone && alone !== part }]} style:flex={part.to - part.from + 1}>
         <div class="row">
           {#each SAYS.slice(part.from, part.to + 1) as [name, says], k (name)}
             {@const i = part.from + k}
-            <button class={['slot', { held: held === i, about: about === i }]} bind:this={slots[i]} style:--hue={hue(i)} style:--v={(gains[i] + LIMIT) / (2 * LIMIT)}
+            <button class={['slot', { held: held === i, about: about === i }]} bind:this={slots[i]} style:--hue={hue(i)}
               role="slider" aria-label={name} aria-description={says} aria-orientation="vertical" aria-valuemin={-LIMIT} aria-valuemax={LIMIT} aria-valuenow={whole(gains[i])} aria-valuetext="{signed(gains[i])} decibels"
               onpointerdown={(e) => grab(e, i)} onpointermove={move} onpointerup={drop} onpointercancel={drop} onlostpointercapture={drop} onkeydown={(e) => keys(e, i)}
               onpointerenter={(e) => { if (e.pointerType === 'mouse') near = i }} onpointerleave={() => (near = -1)} onfocus={(e) => { if (e.currentTarget.matches(':focus-visible')) near = i }} onblur={() => (near = -1)}>
-              <span class="glas"><span class="fill"><i bind:this={liquid[i]}></i></span></span>
+              <span class="glas"><canvas bind:this={canvases[i]}></canvas><span class="fill" bind:this={fills[i]}><i class="light" bind:this={lights[i]}></i><i class="bead"></i>{#if held === i}<i class="rim"></i>{/if}</span></span>
               <b>{signed(gains[i])}</b>
             </button>
           {/each}
@@ -124,7 +247,7 @@
       </div>
     {/each}
   </div>
-  <p class="dim">{#if about >= 0}<strong style:color={hue(about)}>{SAYS[about][0]}</strong> {SAYS[about][1]}{:else}Fuller is more. Hold a name to hear only that part.{/if}</p>
+  <p class="dim">{#if about >= 0}<strong style:color={hue(about)}>{SAYS[about][0]}</strong> {SAYS[about][1]}{:else}Higher is more. Hold a name to hear only that part.{/if}</p>
   <Choice label="Shape of the sound" options={{ off: 'Off', signature: 'Signature', own: 'Yours' }} value={chosen} rim="signature" pick={choose} />
 </div>
 
@@ -140,15 +263,14 @@
   .glas { position: absolute; inset: 0; container-type: size; border-radius: inherit; overflow: hidden; background: linear-gradient(rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.045)); }
   .glas::before { content: ''; position: absolute; left: 32%; right: 32%; top: calc(50% - 1px); height: 2px; border-radius: 2px; background: rgb(255 255 255 / 0.22); }
   .glas::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1), inset 0 1.5px 1.5px rgb(255 255 255 / 0.4), inset 0 -10px 16px -12px rgb(255 255 255 / 0.45); }
-  .fill { position: absolute; inset: auto 0 0; height: calc(100cqw + (100cqh - 100cqw) * var(--v)); border-radius: 99px; overflow: hidden; background: color-mix(in oklab, var(--hue) 34%, transparent); transition: height 0.55s cubic-bezier(0.3, 1.35, 0.4, 1), background 0.4s; }
-  .held .fill { transition: none; }
-  .fill i { position: absolute; inset: 0; border-radius: 99px 99px 0 0; background: linear-gradient(to top, color-mix(in oklab, var(--hue) 58%, black), var(--hue) 62%, color-mix(in oklab, var(--hue) 72%, white)); transition: opacity 0.4s; will-change: transform; }
-  .fill::after { content: ''; position: absolute; left: 30%; right: 30%; top: calc(50cqw - 1.5px); height: 3px; border-radius: 3px; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.35); }
-  .off .fill { background: rgb(255 255 255 / 0.14); }
-  .off .fill i { opacity: 0; }
-  .off .fill::after { opacity: 0.55; }
-  b { position: absolute; left: 50%; bottom: calc(100% + 7px); translate: -50% 6px; opacity: 0; font: 800 21px/1 var(--display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; transition: opacity 0.18s, translate 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.4); }
-  .about b { opacity: 1; translate: -50% 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--hue); transition: opacity 0.4s; }
+  .fill { position: absolute; inset: auto 0 0; height: 50%; border-radius: 99px; clip-path: inset(0 round 99px); }
+  .bead { position: absolute; left: 10cqw; top: 10cqw; width: 80cqw; height: 80cqw; border-radius: 50%; background: radial-gradient(circle at 34% 26%, #fff 5%, rgb(255 255 255 / 0.45) 16%, transparent 38%), radial-gradient(circle at 60% 88%, color-mix(in oklab, var(--hue) 70%, white), transparent 52%), color-mix(in oklab, var(--hue) 46%, transparent); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.45), inset 0 -3px 6px color-mix(in oklab, var(--hue) 80%, white), 0 2px 10px rgb(0 0 0 / 0.35), 0 0 14px color-mix(in oklab, var(--hue) 55%, transparent); transition: opacity 0.4s, filter 0.4s; }
+  .light { position: absolute; inset: 14% -10%; opacity: 0; background: linear-gradient(to top, transparent, color-mix(in oklab, var(--g1) 34%, transparent) 26%, color-mix(in oklab, var(--g2) 60%, transparent) 42%, rgb(255 255 255 / 0.82) 51%, color-mix(in oklab, var(--g3) 55%, transparent) 61%, color-mix(in oklab, var(--g3) 22%, transparent) 78%, transparent); will-change: transform, opacity; }
+  .off canvas { opacity: 0.3; }
+  .off .bead { opacity: 0.6; filter: grayscale(1); }
+  b { position: absolute; left: 50%; bottom: calc(100% + 7px); translate: -50% 6px; opacity: 0; font: 800 21px/1 var(--display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; transition: opacity 0.05s; }
+  .about b { opacity: 1; translate: -50% 0; transition: opacity 0.18s, translate 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.4); }
   .name { align-self: center; min-height: 44px; padding: 10px 6px 4px; margin: 0 -8px; font: 800 clamp(16px, 1.7vw, 24px)/1 var(--display); letter-spacing: -0.035em; text-transform: uppercase; white-space: nowrap; touch-action: pan-y; transition: color 0.2s, scale 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.6); }
   .name:hover, .name.lit { color: var(--ink); }
   .name.lit { scale: 1.12; }

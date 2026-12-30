@@ -160,9 +160,17 @@ try {
     assert.equal(await shape(),'Yours','and turns the equalizer on')
     assert.equal(await page.locator('main').evaluate((m)=>m.scrollTop),0,'and does not scroll the page')
     const fill = await glass('Vocal').locator('.fill').boundingBox()
-    assert(Math.abs(fill.height-(box.width+18*dB))<2,'it is filled as far as it says')
+    assert(Math.abs(fill.height-(box.width+18*dB))<2,'the bead hangs where it says')
     await glass('Vocal').focus(); await page.keyboard.press('ArrowDown'); await page.waitForTimeout(700)
     assert.deepEqual(await values(),[0,0,0,0,0,5,0,0,0,0])
+    // While a glass is slid its strings stay drawn, light runs through that one only, and no higher than its bead.
+    await page.mouse.move(vx,vy); await page.mouse.down()
+    for (let i=1;i<=8;i++) { await page.mouse.move(vx,vy-i*6); await page.waitForTimeout(16) }
+    const slid = await page.evaluate(()=>[...document.querySelectorAll('main .slot')].map((s)=>{ const c=s.querySelector('canvas'), d=c.getContext('2d').getImageData(0,0,c.width,c.height).data; let ink=0; for(let k=0;k<d.length/4;k++) { const x=k%c.width/c.width; if(x>.2 && x<.8 && d[k*4+3]>20) ink++ } return {ink,lit:s.querySelector('.light').getAnimations().length,inside:!!s.querySelector('.fill > .light')} }))
+    await page.mouse.up()
+    assert(slid.every((s)=>s.ink>50 && s.inside),'every glass shows its strings: '+JSON.stringify(slid))
+    assert.deepEqual(slid.map((s)=>s.lit),[0,0,0,0,0,1,0,0,0,0],'only the glass that is slid is lit')
+    await page.mouse.move(5,5); await page.waitForTimeout(900)
     // A sweep to the side takes every glass on its way along.
     const [sx,sy] = await middle(glass('Sub')), [ax] = await middle(glass('Air'))
     await drag([sx,sy],[ax,sy-9*dB])
