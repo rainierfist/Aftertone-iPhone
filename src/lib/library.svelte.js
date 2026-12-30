@@ -25,8 +25,11 @@ let rev = 0
 let saved = {} // each part as last known by the backend, to send only what changed
 let timer
 let waiting = false // a save failed and is being retried
+const touched = new Set() // the parts to look through; reading a whole library takes long enough to be seen
 
-export function save() {
+/** Saves the named parts, or whatever changed. */
+export function save(...parts) {
+  for (const k of parts.length ? parts : Object.keys(library)) touched.add(k)
   clearTimeout(timer)
   timer = setTimeout(push, 300)
 }
@@ -34,17 +37,18 @@ export function save() {
 async function push() {
   timer = null
   const changes = {}
-  for (const [k, v] of Object.entries($state.snapshot(library))) {
-    const text = JSON.stringify(v)
-    if (text !== saved[k]) [changes[k], saved[k]] = [v, text]
+  for (const k of touched) {
+    const text = JSON.stringify(library[k])
+    if (text !== saved[k]) [changes[k], saved[k]] = [JSON.parse(text), text]
   }
+  touched.clear()
   if (!Object.keys(changes).length) return
   try {
     const now = (await invoke('save', { changes })).rev
     waiting = false
     if (now === rev + 1) rev = now // otherwise the other device changed something too; the next pull gets it
   } catch (e) {
-    for (const k in changes) delete saved[k]
+    for (const k in changes) { delete saved[k]; touched.add(k) }
     if (!waiting) toast(`That change is not saved yet; trying again. ${e}`)
     waiting = true
     timer ??= setTimeout(push, 4000)
@@ -81,7 +85,7 @@ export async function scan() {
 
 export function searched(artist) {
   library.searched = [artist, ...library.searched.filter((a) => a.name !== artist.name)].slice(0, 20)
-  save()
+  save('searched')
 }
 
 /** The artists closest to the listener: recent plays and searches count most, then likes and playlists. */
@@ -104,16 +108,17 @@ export function favourites() {
 
 const plain = (t) => $state.snapshot(t)
 
-export const isLiked = (t) => library.liked.some((x) => x.id === t.id)
+const likes = $derived(new Set(library.liked.map((t) => t.id)))
+export const isLiked = (t) => likes.has(t.id)
 
 export function toggleLike(t) {
   library.liked = isLiked(t) ? library.liked.filter((x) => x.id !== t.id) : [plain(t), ...library.liked]
-  save()
+  save('liked')
 }
 
 export function remember(t) {
   library.history = [plain(t), ...library.history.filter((x) => x.id !== t.id && (x.title !== t.title || x.artist !== t.artist))].slice(0, 200)
-  save()
+  save('history')
 }
 
 export function createPlaylist(title, tracks = [], info = {}) {
@@ -184,12 +189,22 @@ export function addTo(playlist, track) {
   toast(`Added to ${playlist.title}`)
 }
 
-// Keeps saved copies of a song current once its artwork or chosen version is known.
+// Keeps saved copies of a song current once its artwork or chosen version is known. An imported playlist's covers
+// arrive one by one; they are put away together, as each time means going through every list.
+const patches = new Map()
 export function patchTrack(id, fields) {
-  const lists = [library.liked, library.history, ...library.playlists.map((p) => p.tracks)]
-  let hit = false
-  for (const t of lists.flat()) if (t.id === id) hit = !!Object.assign(t, fields)
-  if (hit) save()
+  if (!patches.size) setTimeout(patch, 500)
+  patches.set(id, { ...patches.get(id), ...fields })
+}
+function patch() {
+  for (const part of ['liked', 'history', 'playlists']) {
+    let hit = false
+    for (const t of part === 'playlists' ? library.playlists.flatMap((p) => p.tracks) : library[part]) {
+      if (patches.has(t.id)) hit = !!Object.assign(t, patches.get(t.id))
+    }
+    if (hit) save(part)
+  }
+  patches.clear()
 }
 
 export const toasts = $state([])

@@ -87,7 +87,7 @@
   })
 
   function keys(e) {
-    if (e.ctrlKey && e.key === 'k') { e.preventDefault(); nav.stage = false; return document.getElementById('search').select() }
+    if (e.ctrlKey && e.key === 'k') { e.preventDefault(); showStage(false); return document.getElementById('search').select() }
     if (e.target.matches('input:not([type=range]):not([type=checkbox])')) return
     const act = {
       ' ': () => !e.target.closest('button') && (e.preventDefault(), toggle()),

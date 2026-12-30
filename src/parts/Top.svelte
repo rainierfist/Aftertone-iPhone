@@ -1,35 +1,46 @@
 <script>
 
+  import { untrack } from 'svelte'
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import { desktop, busy } from '../lib/api.svelte.js'
   import Icon from './Icon.svelte'
-  import { nav, go, step, home } from '../lib/nav.svelte.js'
+  import { nav, go, step, home, showStage } from '../lib/nav.svelte.js'
   import { glass } from '../lib/glass.js'
   import { isLink } from '../lib/format.js'
   import { iphone } from '../lib/iphone.js'
   import { melt } from '../lib/motion.js'
   const win = desktop && getCurrentWindow()
   let text = $state('')
+  let field
   let timer
-  // Restore the search field on history navigation without submitting new input.
+  // Restore the search field on history navigation without submitting new input. While someone types, the page follows
+  // the field instead, so a space at the end stays for the next word.
   $effect(() => {
-    const view = nav.view
+    const q = nav.view.name === 'search' ? nav.view.q ?? '' : ''
     clearTimeout(timer)
-    text = view.name === 'search' ? view.q ?? '' : ''
+    if (untrack(() => text).trim() !== q) text = q
   })
   const link = $derived(isLink(text))
 
   function submit() {
     clearTimeout(timer)
     const q = text.trim()
-    if (!q) return
+    if (!q) {
+      if (nav.view.name === 'search' && !nav.stage) nav.view = { ...nav.view, q }
+      return
+    }
     if (isLink(q)) {
       text = ''
       return go('link', { url: q })
     }
-    if (nav.view.name === 'search') nav.view = { ...nav.view, q }
-    else go('search', { q, source: 'all' })
-    nav.stage = false
+    if (nav.view.name !== 'search') return go('search', { q, source: 'all' })
+    showStage(false)
+    if (nav.view.q !== q) nav.view = { ...nav.view, q }
+  }
+  function clear() {
+    text = ''
+    submit()
+    field.focus()
   }
   function typed() {
     clearTimeout(timer)
@@ -40,12 +51,14 @@
 <header data-tauri-drag-region>
   {#if !nav.phone}<button class="mark" onclick={home} aria-label="Aftertone, go to home"><i><b></b><u></u></i>aftertone</button>{/if}
   <div class="find" data-tauri-drag-region>
-    <button class="icon" disabled={!nav.back.length && !nav.stage} onclick={() => step('back', 'forward')} aria-label="Back"><Icon name="back" /></button>
+    <button class="icon" disabled={!nav.back.length} onclick={() => step('back', 'forward')} aria-label="Back"><Icon name="back" /></button>
     {#if !nav.phone}<button class="icon" disabled={!nav.forward.length} onclick={() => step('forward', 'back')} aria-label="Forward"><Icon name="forward" /></button>{/if}
     <form class={['glass', { pending: busy.count }]} {@attach glass} onsubmit={(e) => { e.preventDefault(); submit() }}>
       <Icon name="search" />
-      <input id="search" bind:value={text} oninput={typed} placeholder={nav.phone ? 'Search or paste a link' : 'Search, or paste a link from any music service'} spellcheck="false" autocomplete="off" aria-label="Search or paste a link" />
+      <input id="search" bind:this={field} bind:value={text} oninput={typed} placeholder={nav.phone ? 'Search or paste a link' : 'Search, or paste a link from any music service'} spellcheck="false" autocomplete="off" aria-label="Search or paste a link" />
       {#if link}<button class="open" transition:melt={{ grow: 0.8 }}>Open link</button>{/if}
+      <!-- Pressing it must not take the field's focus, or a phone's keyboard would drop and rise again. -->
+      {#if text}<button type="button" class="clear" transition:melt={{ grow: 0.6, ms: 180 }} onmousedown={(e) => e.preventDefault()} onclick={clear} aria-label="Clear search"><i><Icon name="close" size={14} /></i></button>{/if}
     </form>
     {#if nav.phone}<button class="icon" disabled={!nav.forward.length} onclick={() => step('forward', 'back')} aria-label="Forward"><Icon name="forward" /></button>{/if}
   </div>
@@ -72,6 +85,9 @@
   input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--text); user-select: text; }
   input::placeholder { color: var(--dim); }
   .open { padding: 6px 14px; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-weight: 650; }
+  .clear { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin: 0 -6px 0 -10px; color: var(--text); }
+  .clear i { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--raise); transition: background 0.2s; }
+  .clear:hover i { background: var(--hover); }
   .win { display: flex; align-self: start; justify-self: end; }
   .win button { width: 46px; height: 34px; display: grid; place-items: center; color: var(--dim); }
   .win button:hover { background: var(--hover); color: var(--text); }

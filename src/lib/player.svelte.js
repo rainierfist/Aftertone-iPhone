@@ -63,9 +63,9 @@ async function resolve(track, fresh = false, ahead = false) {
 // Resting on a song starts preparing it, so the click feels immediate.
 let resting
 export function prepare(track) {
-  if (iphone) return
   clearTimeout(resting)
-  if (track && !ready.has(named(track))) resting = setTimeout(() => resolve(track, false, true).catch(() => {}), 120)
+  if (iphone) resting = track && setTimeout(() => warm([track]), 120)
+  else if (track && !ready.has(named(track))) resting = setTimeout(() => resolve(track, false, true).catch(() => {}), 120)
 }
 
 // Opening a new song takes several seconds, much of it YouTube's own hold on fresh addresses. So the songs
@@ -77,7 +77,7 @@ let working = 0
 const opened = [] // when each song was opened that was not already saved
 
 export function warm(tracks) {
-  if (iphone) return
+  if (iphone) return void native('ahead', { tracks }).catch(() => {}) // it knows its own limits (ios/Ahead.swift)
   const fresh = tracks.filter((t) => !t.id.startsWith('file:') && !ready.has(named(t)))
   const names = new Set(fresh.map(named))
   line = [...fresh, ...line.filter((t) => !names.has(named(t)))].slice(0, 8)
@@ -119,7 +119,7 @@ if (desktop) setTimeout(stock, 8000)
 export function setVolume(v) {
   library.volume = Math.min(1, Math.max(0, v))
   audio.volume = library.volume ** 2 // closer to how loudness is heard
-  save()
+  save('volume')
 }
 
 export function playList(tracks, index = 0, context = '') {

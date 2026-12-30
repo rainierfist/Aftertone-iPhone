@@ -10,6 +10,8 @@ targets:
       - App.swift
       - Music.swift
       - Length.swift
+      - Ahead.swift
+      - Faces.swift
       - Assets.xcassets
       - path: ../dist
         type: folder

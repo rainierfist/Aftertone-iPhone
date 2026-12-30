@@ -31,8 +31,8 @@
   })
   $effect(() => worn && track && claim(songLook(track)))
   const deck = import('./Deck.svelte') // carries the 3D engine, so it loads only when needed
-  let panel = $state('deck') // deck | video, and on a phone also lyrics | queue
-  const flip = (to) => (panel = panel === to ? 'deck' : to)
+  const panel = $derived(nav.panel) // deck | video, and on a phone also lyrics | queue
+  const flip = (to) => (nav.panel = panel === to ? 'deck' : to)
 
   // The small cover beside the title makes its own room.
   const widen = (node) => ({ duration: calm.matches ? 0 : 300, easing: cubicOut, css: (t) => `width: ${t * 48}px; margin-right: ${(t - 1) * 12}px; opacity: ${t}; overflow: clip` })
@@ -70,7 +70,7 @@
         visible = showing
         if (showing) return
         node.style.visibility = kept
-        if (panel === 'video') panel = 'deck' // a video must not run on out of sight
+        if (nav.panel === 'video') nav.panel = 'deck' // a video must not run on out of sight
       }, () => {})
     })
     return () => motion?.cancel()
@@ -129,8 +129,8 @@
       </div>
       {#if panel === 'video'}<div class="film" transition:melt={{ ms: 320 }}><Video /></div>{/if}
       <div class="modes" {@attach glass}>
-        <button class={{ on: panel === 'deck' }} aria-pressed={panel === 'deck'} onclick={() => (panel = 'deck')}>Player</button>
-        <button class={{ on: panel === 'video' }} aria-pressed={panel === 'video'} onclick={() => (panel = 'video')}>Video</button>
+        <button class={{ on: panel === 'deck' }} aria-pressed={panel === 'deck'} onclick={() => (nav.panel = 'deck')}>Player</button>
+        <button class={{ on: panel === 'video' }} aria-pressed={panel === 'video'} onclick={() => (nav.panel = 'video')}>Video</button>
         <button class="shut" onclick={() => showStage(false)} aria-label="Close full view"><Icon name="down" size={20} /></button>
       </div>
     {/if}

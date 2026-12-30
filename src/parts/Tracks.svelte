@@ -3,7 +3,7 @@
   import Art from './Art.svelte'
   import { player, current, playList, toggle, prepare, warm } from '../lib/player.svelte.js'
   import { isLiked, toggleLike } from '../lib/library.svelte.js'
-  import { go, openMenu } from '../lib/nav.svelte.js'
+  import { nav, go, openMenu } from '../lib/nav.svelte.js'
   import { clock, named } from '../lib/format.js'
   import { melt, shift, calm } from '../lib/motion.js'
   import { untrack } from 'svelte'
@@ -11,7 +11,14 @@
   const albums = $derived(album && tracks.some((t) => t.album))
   const isNow = (t) => current()?.id === t.id
 
-  const rows = $derived(named(tracks))
+  // The first screens are there at once, and a long list fills up behind them. One returned to is as long as it was.
+  let ready = $state(untrack(() => 40 + Math.ceil((nav.view.scrollY ?? 0) / 40)))
+  $effect(() => {
+    if (ready >= tracks.length) return
+    const t = setTimeout(() => (ready += 60), ready < 100 ? 500 : 30)
+    return () => clearTimeout(t)
+  })
+  const rows = $derived(named(tracks.slice(0, ready)))
   // The first rows of a new list rise in one after another. Rows that only move up later do not start over.
   const enter = (li, i) => {
     if (i < 14 && !calm.matches) li.animate([{ opacity: 0, translate: '0 14px' }, { opacity: 1, translate: '0 0' }], { duration: 500, delay: i * 28, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' })

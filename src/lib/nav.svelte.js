@@ -1,13 +1,9 @@
 import { tick } from 'svelte'
 import { travel, calm } from './motion.js'
 
-function rememberView() {
-  return nav.phone ? { ...nav.view, scrollY: document.querySelector('main')?.scrollTop || 0 } : nav.view
-}
-
 // `pages` are the pages in the window: Home, which stays for good, the one on show, and for a moment the one it
 // replaces. That one has `left`: what it showed and where it stood.
-export const nav = $state({ view: { name: 'home' }, pages: [{ id: 0, left: null }], shown: 0, back: [], forward: [], side: null, stage: false, menu: null, versions: false, offer: null, phone: false, moving: false })
+export const nav = $state({ view: { name: 'home' }, pages: [{ id: 0, left: null }], shown: 0, back: [], forward: [], side: null, stage: false, panel: 'deck', menu: null, versions: false, offer: null, phone: false, moving: false })
 
 const narrow = matchMedia('(max-width: 760px)')
 nav.phone = narrow.matches
@@ -72,9 +68,15 @@ function settle() {
   nav.pages[0].left = null
 }
 
+// The arrows lead through places: a page, or the full player over a page with the `player` panel it showed. The page
+// under the open player is always the latest place in `back`.
+const here = () => ({ ...nav.view, ...(nav.phone && { scrollY: document.querySelector('main')?.scrollTop || 0 }), ...(nav.stage && { player: nav.panel }) })
+const same = (a, b) => ['name', 'id', 'q', 'url'].every((k) => a[k] === b[k])
+
 export function go(name, params = {}, from = null) {
   const change = () => {
-    nav.back.push(rememberView())
+    settled()
+    nav.back.push(here())
     nav.forward = []
     const done = show({ name, ...params }, { y: name === 'home' ? 0 : 12, still: !!from && !nav.phone })
     nav.stage = false
@@ -89,20 +91,34 @@ export function dismiss(gone) {
   const kept = (v) => v.name !== gone.name || v.id !== gone.id
   nav.back = nav.back.filter(kept)
   nav.forward = nav.forward.filter(kept)
-  const to = nav.back.at(-1)?.name === 'library' ? nav.back.pop() : { name: 'library' }
+  const last = nav.back.at(-1)
+  const to = last?.name === 'library' && !last.player ? nav.back.pop() : { name: 'library' }
   return show(to, { x: -14, scroll: to.scrollY })
 }
 
-// The full player lies over a page and counts as a step of its own: back leaves it, forward returns to it.
-const PLAYER = 'player'
+// When a step leads to the player over another page, that page waits until the player has covered it.
+let covered = null
+function settled() {
+  covered?.()
+  covered = null
+}
+
 export function step(from, to) {
-  if (from === 'back' && nav.stage) { nav.stage = false; nav.forward.push(PLAYER); return }
   if (!nav[from].length) return
-  if (nav[from].at(-1) === PLAYER) { nav[from].pop(); nav.stage = true; return }
-  const view = nav[from].pop()
-  nav[to].push(rememberView())
-  show(view, { x: view.name === 'home' ? 0 : from === 'back' ? -14 : 14, scroll: view.scrollY })
-  nav.stage = false
+  settled()
+  const { player, ...view } = nav[from].pop()
+  nav[to].push(here())
+  const turnTo = (x = 0) => same(view, nav.view) || show(view, { x, scroll: view.scrollY })
+  if (!player) {
+    turnTo(view.name === 'home' ? 0 : from === 'back' ? -14 : 14)
+    nav.stage = false
+    return
+  }
+  nav.panel = player
+  if (nav.stage) return turnTo()
+  nav.stage = true
+  const timer = setTimeout(settled, 700)
+  covered = () => { clearTimeout(timer); turnTo() }
 }
 
 /** Opens a page; choosing the one already open leads back to its top. */
@@ -115,8 +131,12 @@ export const home = () => open('home')
 
 // The player moves by itself (see Stage), so the page never has to stand still for a picture of it.
 export function showStage(on) {
-  nav.stage = on
-  nav.forward = nav.forward.filter((v) => v !== PLAYER)
+  if (on === nav.stage) return
+  settled()
+  if (!on) return step('back', 'forward')
+  nav.back.push(here())
+  nav.forward = []
+  nav.stage = true
 }
 
 export function openMenu(event, track, extra = {}) {

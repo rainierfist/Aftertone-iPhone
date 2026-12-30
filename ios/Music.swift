@@ -149,6 +149,10 @@ final class Music: NSObject {
     private var effectiveEnd: Double?
     private var meter: BeatMeter?
     private var meterTick = 0
+    private let ahead = Ahead { track in
+        let (video,url,_) = try await playableSource(track)
+        return (video,url,await songLength(url))
+    }
 
     private var seconds: Double {
         let t = player.currentTime().seconds
@@ -213,7 +217,7 @@ final class Music: NSObject {
             queue = list
             mode = args["repeat"] as? String ?? "off"
             index = i
-            if cmd == "start" { open(i) }
+            if cmd == "start" { open(i) } else { lookAhead() }
         case "toggle": setPlaying(!wantsPlay)
         case "seek": seek(args["time"] as? Double ?? 0)
         default: throw Problem.message("Unknown command")
@@ -239,7 +243,15 @@ final class Music: NSObject {
         } else { player.pause() }
         publish()
     }
-    private func open(_ i:Int) {
+    func guess(_ tracks:[JSON]) { if !loading { ahead.guess(tracks) } }
+    func forget(_ track:JSON) { ahead.forget(track) }
+    /// The next song is found while this one plays, so it follows at once.
+    private func lookAhead() {
+        guard !loading, mode != "one" else { return }
+        if index+1 < queue.count { ahead.find(queue[index+1]) }
+        else if mode == "all" { ahead.find(queue[0]) }
+    }
+    private func open(_ i:Int, again:Bool = false) {
         guard queue.indices.contains(i) else { return }
         serial += 1
         let token = serial
@@ -255,7 +267,7 @@ final class Music: NSObject {
         player.replaceCurrentItem(with:nil)
         videoID = ""
         loading = true
-        wantsPlay = true
+        if !again { wantsPlay = true }
         publish()
         let bg = UIApplication.shared.beginBackgroundTask(withName:"Load next song",expirationHandler:nil)
         loadingTask?.cancel()
@@ -266,13 +278,12 @@ final class Music: NSObject {
                 let session = AVAudioSession.sharedInstance()
                 try session.setCategory(.playback,mode:.default)
                 try session.setActive(true)
-                let (resolved,url,_) = try await playableSource(track)
+                let search = ahead.find(track)
+                let place = try await withTaskCancellationHandler { try await search.value } onCancel: { search.cancel() }
                 guard token == serial else { return }
-                videoID = resolved
-                let length = await songLength(url)
-                guard token == serial else { return }
-                let item = AVPlayerItem(url:url)
-                if let length { stopAt(length,item,token) }
+                videoID = place.video
+                let item = AVPlayerItem(url:place.url)
+                if let length = place.length { stopAt(length,item,token) }
                 let beat = BeatMeter()
                 meter = beat
                 item.preferredForwardBufferDuration = 4
@@ -287,10 +298,16 @@ final class Music: NSObject {
                 status = item.observe(\.status,options:[.new]) { [weak self] item,_ in
                     Task { @MainActor in
                         guard let self, self.serial == token else { return }
-                        if item.status == .failed { self.fail("Audio unavailable. Try another song.") }
+                        if item.status == .failed {
+                            if again { self.fail("Audio unavailable. Try another song."); return }
+                            self.ahead.forget(track) // an address found earlier can have gone stale, as after leaving Wi-Fi
+                            self.open(i,again:true)
+                        }
                         if item.status == .readyToPlay {
                             self.loading = false
+                            if self.wantsPlay { self.player.playImmediately(atRate:1) } // with what is there, not after a longer stretch
                             self.publish()
+                            self.lookAhead()
                         }
                     }
                 }
@@ -320,6 +337,7 @@ final class Music: NSObject {
     private func fail(_ reason:String) {
         loading = false
         wantsPlay = false
+        ahead.forget(queue[index])
         player.pause()
         player.replaceCurrentItem(with:nil)
         publish(reason)

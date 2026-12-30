@@ -200,6 +200,13 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
                   let url = URL(string:"https://open.spotify.com/search/" + encoded + "/playlists"),
                   await UIApplication.shared.open(url) else { throw Problem.message("Could not open Spotify") }
             return true
+        case "faces":
+            let photo = Data(base64Encoded:a["data"] as? String ?? "") ?? Data()
+            let found = try await Task.detached(priority:.utility) { try faces(in:photo) }.value
+            return ["hair":1.2,"faces":found] as JSON // Apple draws the box from brow to chin
+        case "ahead":
+            music.guess(a["tracks"] as? [JSON] ?? [])
+            return true
         case "library":
             if a["since"] as? Int == revision { return ["rev":revision] }
             return ["rev":revision,"library":library] as JSON
@@ -226,6 +233,7 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
                 .compactMap { try? JSONSerialization.jsonObject(with:Data(contentsOf:$0)) as? JSON }
         case "remove","download":
             let track = a["track"] as? JSON ?? [:]
+            defer { music.forget(track) } // where it is changes with this
             if cmd == "remove" {
                 guard let id = try savedVideo(track) else { throw Problem.message("Download not found") }
                 try files.removeItem(at:root.appendingPathComponent(id+".m4a"))
