@@ -1,7 +1,7 @@
 <script>
   import { iphone } from '../lib/iphone.js'
   import Renewal from '../parts/Renewal.svelte'
-  import { tunable, shapeOf, LEVELS } from '../lib/sound.svelte.js'
+  import { tunable, isSignature, LEVELS } from '../lib/sound.svelte.js'
   import Icon from '../parts/Icon.svelte'
   import Case from '../parts/Case.svelte'
   import { go } from '../lib/nav.svelte.js'
@@ -22,7 +22,7 @@
   {#each fixed as [view, label, icon, tracks]}
     <button class="row" onclick={() => go(view)}><i><Icon name={icon} size={24} /></i><span><strong>{label}</strong><small class="dim">{total(tracks)}</small></span></button>
   {/each}
-  {#if tunable}<button class="row" onclick={() => go('sound')}><i><Icon name="sound" size={24} /></i><span><strong>Sound</strong><small class="dim">{library.eq.on ? `Equalizer: ${shapeOf(library.eq.bands) || 'yours'}` : 'Equalizer off'} · {LEVELS[iphone ? library.quality.wifi : library.quality.pc]}</small></span></button>{/if}
+  {#if tunable}<button class="row" onclick={() => go('sound')}><i><Icon name="sound" size={24} /></i><span><strong>Sound</strong><small class="dim">{library.eq.on ? `Equalizer: ${isSignature(library.eq.bands) ? 'Signature' : 'yours'}` : 'Equalizer off'} · {LEVELS[iphone ? library.quality.wifi : library.quality.pc]}</small></span></button>{/if}
   </div>
   <header><h2>Playlists</h2><button class="icon" onclick={() => go('mine', { id: createPlaylist('New playlist').id })} aria-label="New playlist"><Icon name="plus" size={24} /></button><button class={['pill', { on: bring }]} onclick={() => (bring = !bring)} aria-expanded={bring}>Import playlists</button></header>
   {#if bring}<div class="room" transition:fold><Import /></div>{/if}

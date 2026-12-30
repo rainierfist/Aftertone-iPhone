@@ -131,36 +131,43 @@ try {
     await page.waitForTimeout(600)
     assert.equal(lib.quality[phone?'cellular':'pc'],phone?'saver':'lossless','the choice is kept')
 
-    // --- The equalizer: four parts of the music, each by its name.
+    // --- The equalizer: ten glasses in the four parts of the music, each by its name.
     await page.locator('main').evaluate((m)=>m.scrollTo(0,0))
     await page.waitForTimeout(400)
-    const parts = ['Bass','Mids','Voice','Treble'], tone = (name) => page.getByRole('slider',{name,exact:true}), sun = page.locator('main .sun')
-    const value = async (n) => Number(await n.getAttribute('aria-valuenow'))
-    const values = () => Promise.all(parts.map((n)=>value(tone(n))))
+    const bands = ['Sub','Kick','Punch','Warm','Body','Vocal','Lyric','Clear','Crisp','Air'], glass = (name) => page.getByRole('slider',{name,exact:true})
+    const values = () => Promise.all(bands.map(async (n)=>Number(await glass(n).getAttribute('aria-valuenow'))))
     const shape = () => page.getByRole('radiogroup',{name:'Shape of the sound'}).locator('[aria-checked=true]').innerText()
-    const pick = async (name) => { await page.getByRole('radio',{name,exact:true}).click(); await page.waitForTimeout(500) }
-    assert.deepEqual(await page.getByRole('radiogroup',{name:'Shape of the sound'}).getByRole('radio').allInnerTexts(),['Off','Signature','Deep','Vocal'])
+    const pick = async (name) => { await page.getByRole('radio',{name,exact:true}).click(); await page.waitForTimeout(700) }
+    const flat = Array(10).fill(0), signature = [5.5,5.5,1.5,-2.5,1,1.5,2,2.5,4.5,7]
+    assert.equal(await page.getByRole('slider',{name:new RegExp(`^(${bands.join('|')})$`)}).count(),10)
+    assert.deepEqual(await page.getByRole('radiogroup',{name:'Shape of the sound'}).getByRole('radio').allInnerTexts(),['Off','Signature','Yours'])
     assert.equal(await shape(),'Off')
-    assert.deepEqual(await values(),[0,0,0,0])
+    assert.deepEqual(await values(),flat)
     const cdp = engine==='chromium' && phone ? await page.context().newCDPSession(page) : null
-    async function drag(n,by) {
-      const [x,y] = await middle(n)
+    async function drag(from,to) {
+      const step = (i)=>[from[0]+(to[0]-from[0])*i/12,from[1]+(to[1]-from[1])*i/12]
       if (cdp) {
-        const touch = (type,to)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:to===null?[]:[{x,y:to}]})
-        await touch('touchStart',y); for (let i=1;i<=6;i++) await touch('touchMove',y+by*i/6)
+        const touch = (type,at)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:at?[{x:at[0],y:at[1]}]:[]})
+        await touch('touchStart',from); for (let i=1;i<=12;i++) await touch('touchMove',step(i))
         await page.waitForTimeout(250); await touch('touchEnd',null)
-      } else { await page.mouse.move(x,y); await page.mouse.down(); await page.mouse.move(x,y+by,{steps:6}); await page.waitForTimeout(250); await page.mouse.up() }
+      } else { await page.mouse.move(...from); await page.mouse.down(); for (let i=1;i<=12;i++) await page.mouse.move(...step(i)); await page.waitForTimeout(250); await page.mouse.up(); await page.mouse.move(5,5) }
       await page.waitForTimeout(900)
     }
-    const sea = await page.locator('main .sea').boundingBox(), dB = sea.height*.245/12
-    const rest = (await middle(tone('Voice')))[1]
-    await drag(tone('Voice'),-6*dB)
-    assert.deepEqual(await values(),[0,0,6,0],'lifting a drop turns up its part alone')
+    const box = await glass('Vocal').boundingBox(), dB = (box.height-box.width)/24
+    const [vx,vy] = await middle(glass('Vocal'))
+    await drag([vx,vy],[vx,vy-6*dB])
+    assert.deepEqual(await values(),[0,0,0,0,0,6,0,0,0,0],'a glass moves by itself, as far as the finger')
     assert.equal(await shape(),'Yours','and turns the equalizer on')
     assert.equal(await page.locator('main').evaluate((m)=>m.scrollTop),0,'and does not scroll the page')
-    assert(Math.abs((await middle(tone('Voice')))[1]-(rest-6*dB))<3,'the drop floats where it was let go')
-    await tone('Voice').focus(); await page.keyboard.press('ArrowDown'); await page.waitForTimeout(700)
-    assert.deepEqual(await values(),[0,0,5,0])
+    const fill = await glass('Vocal').locator('.fill').boundingBox()
+    assert(Math.abs(fill.height-(box.width+18*dB))<2,'it is filled as far as it says')
+    await glass('Vocal').focus(); await page.keyboard.press('ArrowDown'); await page.waitForTimeout(700)
+    assert.deepEqual(await values(),[0,0,0,0,0,5,0,0,0,0])
+    // A sweep to the side takes every glass on its way along.
+    const [sx,sy] = await middle(glass('Sub')), [ax] = await middle(glass('Air'))
+    await drag([sx,sy],[ax,sy-9*dB])
+    const swept = await values()
+    assert(swept[9]===9 && swept[0]<=1 && swept.every((v,i)=>!i || v>=swept[i-1]) && swept[5]>=4 && swept[5]<=6,'a sweep draws a line: '+swept)
     const made = [...lib.eq.own]
     // Half as much quieter as the bells are louder at most, checked with the browser's own filters.
     const most = (bands) => page.evaluate((bands)=>{
@@ -170,51 +177,47 @@ try {
     },bands)
     if (phone) assert.equal(last('sound').watch,true)
     await pick('Signature')
-    const signature = [5.5,5.5,1.5,-2.5,1,1.5,2,2.5,4.5,7]
     assert.deepEqual(lib.eq.bands,signature)
-    assert.deepEqual(await values(),[6,1,2,6])
+    assert.deepEqual(await values(),signature.map((v)=>Math.sign(v)*Math.round(Math.abs(v))))
     if (phone) assert.deepEqual(last('sound').gains,signature)
     if (phone && engine==='chromium') { const {gains,quiet} = last('sound'), loudest = await most(gains); console.log(engine,'loudest',loudest.toFixed(2),'made quieter by',quiet); assert(-quiet>=loudest/2-.1 && -quiet<loudest/2+.3) }
     // A name held down lets its part be heard alone, for as long as it is held; one right after the other too.
-    const grab = async (name) => { await page.mouse.move(...await middle(page.getByRole('button',{name:new RegExp('^Hold to hear only: '+name)}))); await page.mouse.down(); await page.waitForTimeout(400) }
+    const grab = async (name) => { await page.mouse.move(...await middle(page.getByRole('button',{name:'Hold to hear only: '+name}))); await page.mouse.down(); await page.waitForTimeout(400) }
     await grab('Bass')
-    assert.equal(await page.locator('main .sea.alone').count(),1)
+    assert.equal(await page.locator('main .part.back').count(),3)
+    if (phone) assert.deepEqual(last('sound').gains,[3,3,3,-20,-20,-20,-20,-20,-20,-20])
     await page.mouse.up()
     await grab('Voice')
-    if (phone) { const {gains} = last('sound'); assert(gains[0]===-20 && gains[6]>0 && gains[9]===-20,'only the voice is heard: '+gains) }
-    assert.equal(await page.locator('main .sea.alone').count(),1)
+    if (phone) assert.deepEqual(last('sound').gains,[-20,-20,-20,-20,-20,5,5,5,-20,-20])
+    assert.equal(await page.locator('main .part.back').count(),3)
     await page.mouse.up(); await page.waitForTimeout(400)
-    assert.equal(await page.locator('main .sea.alone').count(),0)
+    assert.equal(await page.locator('main .part.back').count(),0)
     if (phone) assert.deepEqual(last('sound').gains,signature,'let go, the music is back')
     assert.deepEqual(lib.eq.bands,signature,'and nothing has changed')
     await pick('Yours')
     assert.deepEqual(lib.eq.bands,made,'the shape made by hand is kept')
     if (engine==='chromium') {
-      const [x,y] = await middle(tone('Voice'))
+      const [x,y] = await middle(glass('Clear'))
       for (let i=0;i<2;i++) { phone ? await page.touchscreen.tap(x,y) : await page.mouse.click(x,y); await page.waitForTimeout(60) }
       await page.waitForTimeout(200)
-      assert.equal(await value(tone('Voice')),0,'two quick presses let a tone go')
+      assert.equal((await values())[7],0,'two quick presses empty the change')
     }
-    // Turned off and on again by the sun, the sea is still drawn.
+    await pick('Off')
+    assert.deepEqual(await values(),flat)
+    if (phone) assert.deepEqual(last('sound').gains,flat)
     await pick('Signature')
-    await sun.click({position:{x:40,y:40}}); await page.waitForTimeout(700)
-    assert.equal(await shape(),'Off')
-    if (phone) assert.deepEqual(last('sound').gains,Array(10).fill(0))
-    assert.equal(await page.locator('main .sea canvas').evaluate((c)=>c.getContext('webgl2')?.isContextLost()),false,'the sea stays drawn')
-    await sun.click({position:{x:40,y:40}}); await page.waitForTimeout(700)
-    assert.equal(await shape(),'Signature')
     assert.equal(lib.eq.on,true,'and that is kept')
     if (phone) {
       await page.getByRole('button',{name:'Home',exact:true}).last().click()
       await page.waitForTimeout(900)
-      assert.equal(last('sound').watch,false,'the phone stops listening once the sea is out of sight')
+      assert.equal(last('sound').watch,false,'the phone stops listening once the glasses are out of sight')
       await page.getByRole('button',{name:'Open player'}).click()
       await page.waitForTimeout(900)
       await page.getByRole('button',{name:'Equalizer',exact:true}).click()
       await page.waitForTimeout(700)
       assert.equal(last('sound').watch,true)
-      const box = await page.locator('.lone .sea').boundingBox()
-      assert(box.x>=0 && box.x+box.width<=390 && box.width>300 && box.height>300,'the sea fits the player')
+      const all = await Promise.all(bands.map((n)=>page.locator('.lone').getByRole('slider',{name:n,exact:true}).boundingBox()))
+      assert(all.every((b)=>b.x>=0 && b.x+b.width<=390 && b.width>=22 && b.height>200),'the glasses fit the player')
       assert.deepEqual(await page.locator('.lone .choice button').evaluateAll((all)=>all.filter((b)=>b.scrollWidth>b.clientWidth).map((b)=>b.innerText)),[],'every word has room')
     }
     assert.deepEqual(errors,[])

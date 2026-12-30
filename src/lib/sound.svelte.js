@@ -9,30 +9,31 @@ export const tunable = desktop || iphone
 
 export const BANDS = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
 export const LIMIT = 12 // dB either way
-const FLAT = BANDS.map(() => 0)
+export const FLAT = BANDS.map(() => 0)
 const WIDTH = 1.1 // how narrow a bell is; at this width neighbours pulled alike make one smooth hill
-export const SHAPES = {
-  // Fuller bass that ends before the voice begins, no mud beneath it, the voice itself lifted along, air on top.
-  Signature: [5.5, 5.5, 1.5, -2.5, 1, 1.5, 2, 2.5, 4.5, 7],
-  Deep: [7, 6, 4, 1.5, -1, -1.5, -0.5, 1, 1.5, 1],
-  Vocal: [-4, -3, -1.5, 0.5, 2.5, 4, 4, 3, 1, 0],
-}
-/** What the listener moves: four parts of the music, each a few bells wide. Side by side they add up to all ten, so
-    moving all four alike only changes the loudness. `lift` evens them out when one is heard alone. */
-export const TONES = [
-  { name: 'Bass', says: 'kick, bass', of: [1, 1, 0.7, 0.2, 0, 0, 0, 0, 0, 0], lift: 3 },
-  { name: 'Mids', says: 'guitar, keys', of: [0, 0, 0.3, 0.8, 1, 0.35, 0, 0, 0, 0], lift: 9 },
-  { name: 'Voice', says: 'the singer', of: [0, 0, 0, 0, 0, 0.65, 1, 0.8, 0, 0], lift: 5 },
-  { name: 'Treble', says: 'cymbals, air', of: [0, 0, 0, 0, 0, 0, 0, 0.2, 1, 1], lift: 4 },
+/** Fuller bass that ends before the voice begins, no mud beneath it, the voice itself lifted along, air on top. */
+export const SIGNATURE = [5.5, 5.5, 1.5, -2.5, 1, 1.5, 2, 2.5, 4.5, 7]
+export const isSignature = (bands) => SIGNATURE.every((v, i) => v === bands[i])
+/** What each band is in a song, so nobody needs to know the numbers. */
+export const SAYS = [
+  ['Sub', 'the deep rumble you feel'],
+  ['Kick', 'the thump of the drum'],
+  ['Punch', 'the bass guitar'],
+  ['Warm', 'warmth, muddy if too much'],
+  ['Body', 'guitars, piano and snare'],
+  ['Vocal', "the singer's tone"],
+  ['Lyric', 'the words, up front'],
+  ['Clear', 'clear edges on every word'],
+  ['Crisp', 'cymbals and hi-hats'],
+  ['Air', 'sparkle on top'],
 ]
-/** How far a tone is turned up, in dB: what the bells at its heart do. */
-export function toneOf(bands, i) {
-  const heart = bands.filter((_, k) => TONES[i].of[k] === 1)
-  return heart.reduce((a, b) => a + b, 0) / heart.length
-}
-const alike = (a, b) => a.every((v, i) => v === b[i])
-/** Which shape the bells are in; '' when it is the listener's own. */
-export const shapeOf = (bands) => Object.keys(SHAPES).find((k) => alike(SHAPES[k], bands)) ?? ''
+/** The parts of the music the bands belong to, from the first to the last. `lift` evens them out when one is heard alone. */
+export const PARTS = [
+  { name: 'Bass', from: 0, to: 2, lift: 3 },
+  { name: 'Mids', from: 3, to: 4, lift: 9 },
+  { name: 'Voice', from: 5, to: 7, lift: 5 },
+  { name: 'Treble', from: 8, to: 9, lift: 4 },
+]
 
 /** What all bells together do to a tone, in dB. */
 function response(bands, hertz, rate = 48000) {
@@ -78,15 +79,15 @@ export function sounding() {
 
 let watchers = 0
 let asked = 0
-let alone = -1 // the tone that is heard by itself for a moment
+let alone = null // the part that is heard by itself for a moment
 /** Hands the listener's choices to where the music plays. */
 export function tune() {
-  const gains = alone >= 0 ? TONES[alone].of.map((v) => (v > 0.6 ? TONES[alone].lift : -20)) : library.eq.on ? $state.snapshot(library.eq.bands) : FLAT
+  const gains = alone ? BANDS.map((_, i) => (i >= alone.from && i <= alone.to ? alone.lift : -20)) : library.eq.on ? $state.snapshot(library.eq.bands) : FLAT
   if (iphone) {
     // A pulled band changes with every frame; the phone hears of the latest only.
     cancelAnimationFrame(asked)
     asked = requestAnimationFrame(() => native('sound', { gains, quiet: quiet(gains), watch: watchers > 0, quality: $state.snapshot(library.quality) }).catch(() => {}))
-  } else if (element && (context || library.eq.on || alone >= 0)) {
+  } else if (element && (context || library.eq.on || alone)) {
     if (!context) wire()
     context.resume()
     const glide = (param, to) => param.setTargetAtTime(to, context.currentTime, 0.04)
@@ -106,17 +107,17 @@ export function shape(bands) {
   turn(true)
 }
 const within = (gain) => Math.max(-LIMIT, Math.min(LIMIT, Math.round(gain * 10) / 10))
-/** Brings a tone to `gain`, starting from the shape `from`, whose finer lines are kept. */
-export function pull(i, gain, from = library.eq.on ? library.eq.bands : FLAT) {
-  const by = within(gain) - toneOf(from, i)
-  library.eq.bands = from.map((v, k) => within(v + by * TONES[i].of[k]))
+/** Brings one band to `gain`, in dB. */
+export function pull(i, gain) {
+  const from = library.eq.on ? library.eq.bands : FLAT
+  library.eq.bands = from.map((v, k) => (k === i ? within(gain) : v))
   library.eq.own = $state.snapshot(library.eq.bands)
   turn(true)
 }
-/** Lets one tone be heard by itself, so it is clear what it is; -1 brings the music back. */
-export function solo(i) {
-  if (alone === i) return
-  alone = i
+/** Lets one of the parts be heard by itself, so it is clear what it is; null brings the music back. */
+export function solo(part) {
+  if (alone === part) return
+  alone = part
   tune()
 }
 
