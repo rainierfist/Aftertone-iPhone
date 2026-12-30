@@ -14,7 +14,7 @@
   }
 </script>
 
-<nav {@attach glass}>
+<nav class="frame" {@attach glass}>
   {#each items as [view, label, icon]}
     <button class={{ on: nav.view.name === view }} onclick={(e) => press(e, view, view === 'search' ? { q: '', source: 'all' } : {})}><Icon name={icon} size={22} />{label}</button>
   {/each}

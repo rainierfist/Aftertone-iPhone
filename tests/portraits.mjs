@@ -38,7 +38,9 @@ try {
      const img=p.locator('.nativePortrait').last()
      await img.evaluate(el=>el.decode())
      await p.waitForTimeout(800)
-     assert((await img.getAttribute('src')).includes(name==='Drake'?'drake.jpg':'dzcdn'))
+     // Large enough to stay sharp; one with too little in it is shown sharpened, as a picture of its own.
+     assert.match(await img.getAttribute('src'),name==='Drake'?/drake\.jpg|^blob:/:/dzcdn|^blob:/)
+     assert(await img.evaluate(e=>e.naturalWidth)>=1000,'the photo is not stretched')
      await p.screenshot({path:name.split(' ')[0]+page+'.png'})
      console.log(name,page,await img.boundingBox())
    }

@@ -10,7 +10,7 @@ try {
  await page.route('**/fixture',r=>r.fulfill({contentType:'text/html',body:'<body></body>'}))
  await page.goto('http://127.0.0.1:43128/fixture')
  const css=readFileSync('src/parts/Backdrop.svelte','utf8').split('<style>')[1].split('</style>')[0]
- await page.setContent('<style>'+css+'body{background:black;--ink-1:white} i{animation:none!important}</style><div class="back"><i></i></div>')
+ await page.setContent('<style>'+css+'body{background:black;--ink-1:white;--side:0px} i{animation:none!important}</style><div class="back"><i></i></div>')
  for (const [width,height] of [[390,844],[1440,900]]) {
    await page.setViewportSize({width,height})
    for(const name of ['0','0b','1','1b','2','2b']){

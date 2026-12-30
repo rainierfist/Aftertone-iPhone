@@ -19,6 +19,9 @@ const answer = {
   search_source:songs.slice(0,3), videos:songs.slice(0,3), playlists:[card('playlist',70,'Rock list')],
   artist:{id:163,name:'U2',art,fans:3200000,tracks:songs,albums,related:Array.from({length:30},(_,i)=>card('artist',200+i,'Alike '+i))},
   about:{audience:'15.1M monthly audience',story:'Four people from Dublin.',photo:art,plays:[['Song 2','616M plays']],videos:[{id:'yt:aaaaaaaaaaa',title:'Song 1 (Official Video)',artist:'U2',art}]},
+  spotify_artist:{id:'s1',followers:46296484,listeners:67096287,tracks:[songs[3],songs[0],...songs.filter((_,i)=>i!==3&&i!==0)],plays:{'dz:4':3307795474,'dz:1':616000000},story:'Four people from Dublin, says Spotify.',photo:art,
+    releases:['War'],related:[card('artist',300,'Coldplay')],lists:[card('link',0,'This Is U2',{url:'https://open.spotify.com/playlist/p1'}),card('link',0,'Hot Hits Deutschland',{url:'https://open.spotify.com/playlist/p2'})],kin:[['Coldplay','s2']]},
+  open_link:{title:'This Is U2',kind:'Spotify playlist',subtitle:'Spotify',tracks:songs,art},
   featuring:[card('mix',163,'U2 radio'),card('playlist',71,'Rock giants')], appears:[card('album',90,'A Very Special Christmas')],
   suggest:['u2 one','u2 with or without you'], mix:{title:'U2 radio',kind:'Radio',subtitle:'U2',tracks:songs,art},
   album:{title:'Album 1',kind:'Album',subtitle:'U2',tracks:songs,art}, playlist:{title:'Rock giants',kind:'Playlist',subtitle:'Deezer',tracks:songs,art},
@@ -129,13 +132,37 @@ try {
     await shown.locator('h1',{hasText:/u2/i}).first().waitFor()
     await shown.locator('.about').waitFor(); await wait(700)
     assert.deepEqual(await order(),['popular','popular releases','featuring u2','music videos','about','fans also like','appears on'])
+    // The picture runs to the window's edges, beneath the panel too; the scrollbar takes no strip of it.
+    const edges = () => shown.locator('.back').evaluate(e=>{const r=e.getBoundingClientRect(),m=e.closest('main');return [r.top,r.right-innerWidth,m.clientWidth-innerWidth]})
+    assert.deepEqual(await edges(),[0,0,0])
+    if (!phone) {
+      await page.locator('footer').getByRole('button',{name:/up next|queue/i}).last().click(); await wait(600)
+      assert.deepEqual(await edges(),[0,0,0])
+      const [right,panel] = await page.evaluate(()=>[document.querySelector('.pageView:not([hidden]):not(.left) ol li').getBoundingClientRect().right,document.querySelector('aside').getBoundingClientRect().left])
+      assert(right<panel,'the songs keep clear of the panel')
+      await page.locator('footer').getByRole('button',{name:/up next|queue/i}).last().click(); await wait(600)
+      const rail = await page.locator('.rail').boundingBox()
+      await page.mouse.move(rail.x+6,rail.y+4); await page.mouse.down(); await page.mouse.move(rail.x+6,rail.y+rail.height,{steps:4}); await page.mouse.up()
+      const [at,end] = await page.locator('main').evaluate(m=>[m.scrollTop,m.scrollHeight-m.clientHeight]); assert(end>0 && end-at<2,'the scrollbar can be dragged')
+      await page.locator('main').evaluate(e=>e.scrollTo(0,0)); await wait(250)
+    }
     const popular = shown.locator('section',{has:page.getByRole('heading',{name:'Popular',exact:true})}).first()
     assert.equal(await popular.locator('li').count(),5)
-    assert.match(await popular.locator('li').nth(1).innerText(),/616M plays/)
+    // Spotify's order and numbers where it has them, the album for the songs after those.
+    assert.match(await popular.locator('li').nth(0).innerText(),/Song 4[^]*3\.3B plays/)
+    assert.match(await popular.locator('li').nth(1).innerText(),/Song 1[^]*616M plays/)
+    assert.match(await popular.locator('li').nth(2).innerText(),/Song 2[^]*Album 2/)
+    const figures = await shown.locator('dl').innerText()
+    assert(/67\.1M\s+Monthly listeners/i.test(figures) && /46\.3M\s+Followers/i.test(figures) && !/Deezer/.test(figures),figures)
+    assert.match(await shown.locator('.about').innerText(),/says Spotify/)
+    const lists = shown.locator('section',{has:page.getByRole('heading',{name:/featuring u2/i})}).first()
+    assert.deepEqual((await lists.locator('strong').allInnerTexts()),['U2 radio','This Is U2'])
+    assert.deepEqual(JSON.parse(await page.evaluate(()=>localStorage['spotify-ids'])),{coldplay:'s2',u2:'s1'})
     await button('Show all',popular).click()
     await count(popular.locator('li'),9)
     const releases = shown.locator('section',{has:page.getByRole('heading',{name:'Popular releases'})}).first()
     assert.match(await releases.locator('li').first().innerText(),/Latest release\s+Late/)
+    assert.match(await releases.locator('li').nth(1).innerText(),/War/,'then what Spotify calls popular')
     await button('Singles',releases).click()
     await count(releases.locator('li'),2)
     await button('All',releases).click(); await button('See discography',releases).click()

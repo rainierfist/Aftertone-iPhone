@@ -1,4 +1,5 @@
 import { sized } from './format.js'
+import { turning } from './motion.js'
 
 // Every heading has its own ink, found in the artwork it belongs to, and the whole room follows the
 // heading on screen. Neighbouring pages never share a colour.
@@ -73,6 +74,9 @@ async function apply() {
   const id = ++run
   if (!look) return
   const h = await choose(look)
+  // Colouring everything anew takes longer than a frame. A page about to move in is coloured before it does; a colour
+  // found while it moves waits until it stands.
+  if (id === run && turning.done) await turning.done
   if (id !== run) return
   shown = look.key ?? ''
   if (h === tint.h && recent.length) return
@@ -80,11 +84,17 @@ async function apply() {
   if (recent.length > 2) recent.shift()
   tint.h = h
   const root = document.documentElement.style
+  const frame = turning.ready ? [...document.querySelectorAll('.frame')].map((part) => [part, getComputedStyle(part)]).map(([part, s]) => [part, s.getPropertyValue('--h'), s.getPropertyValue('--c')]) : []
+  if (turning.ready) root.transition = 'none'
   // Unwrap around the currently visible hue, including interrupted transitions.
   const visible = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--h')) || 0
   root.setProperty('--h', (h + 360 * Math.round((visible-h)/360)).toFixed(1))
   root.setProperty('--c', tint.c)
+  // The bars around the page are few, so they fade from one colour to the next all the same.
+  const [h1, c1] = [root.getPropertyValue('--h'), root.getPropertyValue('--c')]
+  for (const [part, h0, c0] of frame) part.animate({ '--h': [h0, h1], '--c': [c0, c1] }, { duration: 700, easing: 'ease' })
   root.setProperty('--bright', (0.75 + 0.09 * Math.exp(-(((h - 118) / 48) ** 2))).toFixed(3)) // yellow and lime need more light
+  if (turning.ready) { getComputedStyle(document.documentElement).getPropertyValue('--h'); root.transition = '' }
   dispatchEvent(new Event('worn'))
 }
 const soon = () => { if (!queued) { queued = true; queueMicrotask(apply) } }

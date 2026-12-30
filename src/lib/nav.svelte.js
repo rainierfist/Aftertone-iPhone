@@ -1,5 +1,5 @@
 import { tick } from 'svelte'
-import { travel, calm } from './motion.js'
+import { travel, calm, turning } from './motion.js'
 
 // `pages` are the pages in the window: Home, which stays for good, the one on show, and for a moment the one it
 // replaces. That one has `left`: what it showed and where it stood. A page returned to is drawn `again`: whole at once.
@@ -44,6 +44,7 @@ async function show(view, { x = 0, y = 0, scroll = 0, still = false, again = fal
   nav.shown = view.name === 'home' ? 0 : id
   if (nav.shown) nav.pages.push({ id, left: null, again })
   if (still) settle()
+  turning.ready = !still
   if (!still) hold(480)
   await tick()
   if (id !== turn) return
@@ -57,8 +58,10 @@ async function show(view, { x = 0, y = 0, scroll = 0, still = false, again = fal
   leaving.pause()
   coming.pause()
   arriving = coming
-  const cancel = drawn(() => { leaving.play(); coming.play() })
-  const arrived = await coming.finished.then(() => true, () => false) // false when the next page change cut in
+  const landed = coming.finished.then(() => true, () => false) // false when the next page change cut in
+  const cancel = drawn(() => { leaving.play(); coming.play(); turning.ready = false; turning.done = landed })
+  const arrived = await landed
+  if (turning.done === landed) turning.done = null
   if (arrived) { arriving = null; settle() } else cancel()
   await tick()
   leaving.cancel()

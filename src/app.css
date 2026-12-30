@@ -2,9 +2,11 @@
 @property --h { syntax: '<number>'; inherits: true; initial-value: 25; }
 @property --r { syntax: '<length>'; inherits: true; initial-value: 0px; }
 @property --veil { syntax: '<number>'; inherits: true; initial-value: 1; }
+@property --side { syntax: '<length>'; inherits: true; initial-value: 0px; }
 @property --c { syntax: '<number>'; inherits: true; initial-value: 0.19; }
 
-:root {
+/* `.frame`: the bars around the page, which change colour by themselves (see lib/color.js). */
+:root, .frame {
   --bg: oklch(0.15 calc(var(--c) * 0.14) var(--h));
   --raise: oklch(0.97 calc(var(--c) * 0.1) var(--h) / 0.09);
   --solid: oklch(0.205 calc(var(--c) * 0.18) var(--h));
@@ -21,8 +23,8 @@
   --display: 'Inter Tight Variable', 'Segoe UI', sans-serif;
   --pane: oklch(0.2 calc(var(--c) * 0.2) var(--h) / 0.64);
   color-scheme: dark;
-  transition: --h 0.9s ease, --c 0.9s ease;
 }
+:root { transition: --h 0.9s ease, --c 0.9s ease; }
 
 * { box-sizing: border-box; margin: 0; }
 html, body, #app { height: 100%; overflow: hidden; }
@@ -102,7 +104,7 @@ article:nth-child(-n + 8) > .open { animation: rise 0.5s cubic-bezier(0.16, 1, 0
 
 /* Afterglow: see lib/afterglow.js. */
 @property --turn { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
-:root { --g1: oklch(0.74 max(var(--c), 0.13) calc(var(--h) - 70)); --g2: oklch(0.8 max(var(--c), 0.14) var(--h)); --g3: oklch(0.72 max(var(--c), 0.15) calc(var(--h) + 75)); }
+:root, .frame { --g1: oklch(0.74 max(var(--c), 0.13) calc(var(--h) - 70)); --g2: oklch(0.8 max(var(--c), 0.14) var(--h)); --g3: oklch(0.72 max(var(--c), 0.15) calc(var(--h) + 75)); }
 .after { position: absolute; inset: 0; z-index: 1; border-radius: inherit; overflow: hidden; pointer-events: none; mix-blend-mode: screen; }
 .after i { position: absolute; inset: 0; border-radius: inherit; }
 /* A ring drawn once, at a quarter of its final size, that only grows. Growing and fading are done by the screen

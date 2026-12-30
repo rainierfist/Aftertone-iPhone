@@ -53,7 +53,7 @@
   }
 </script>
 
-<header data-tauri-drag-region>
+<header class="frame" data-tauri-drag-region>
   {#if !nav.phone}<button class="mark" onclick={home} aria-label="Aftertone, go to home"><i><b></b><u></u></i>aftertone</button>{/if}
   <div class="find" data-tauri-drag-region>
     <button class="icon" disabled={!nav.back.length} onclick={() => step('back', 'forward')} aria-label="Back"><Icon name="back" /></button>

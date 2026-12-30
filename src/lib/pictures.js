@@ -1,5 +1,6 @@
 import { invoke } from './api.svelte.js'
-import { sized } from './format.js'
+import { sized, ONLY } from './format.js'
+import { turning } from './motion.js'
 
 // Hand-picked photos for artists whose official ones are a close-up, a collage or blank. The first is the default.
 const PICKED = { 'the weeknd': 3, 'frank ocean': 3, 'tyler, the creator': 3, 'kanye west': 3, niki: 3 }
@@ -22,11 +23,16 @@ export function isBlank(url, px) {
   return blanks.get(shown)
 }
 
-async function look(url) {
-  const [img, N] = [new Image(), 40]
+async function load(url) {
+  const img = new Image()
   img.crossOrigin = 'anonymous'
   img.src = url
   await img.decode()
+  return img
+}
+
+async function look(url) {
+  const [img, N] = [await load(url), 40]
   const page = new OffscreenCanvas(N, N).getContext('2d')
   page.drawImage(img, 0, 0, N, N)
   const p = page.getImageData(0, 0, N, N).data
@@ -43,8 +49,97 @@ async function look(url) {
   return flat / all > 0.75 && light / all > 0.6
 }
 
+// Services blow small photos up. How many pixels across one really shows is told by what is lost when a piece from
+// its middle is drawn smaller and back again.
+const real = JSON.parse(localStorage.getItem('detail') ?? '{}')
+export async function detail(url, img = null) {
+  if (url in real) return real[url]
+  img ??= await load(url)
+  const { naturalWidth: w, naturalHeight: h } = img
+  const N = Math.min(480, w, h)
+  const pen = (n) => { const p = new OffscreenCanvas(n, n).getContext('2d', { willReadFrequently: true }); p.imageSmoothingQuality = 'high'; return p }
+  const whole = pen(N)
+  whole.drawImage(img, (w - N) / 2, (h - N) * 0.35, N, N, 0, 0, N, N)
+  const was = whole.getImageData(0, 0, N, N).data
+  const loss = (f) => {
+    const n = Math.round(N * f), small = pen(n), back = pen(N)
+    small.drawImage(whole.canvas, 0, 0, n, n)
+    back.drawImage(small.canvas, 0, 0, N, N)
+    const now = back.getImageData(0, 0, N, N).data
+    let sum = 0
+    for (let i = 1; i < now.length; i += 4) sum += Math.abs(now[i] - was[i])
+    return sum
+  }
+  const all = loss(0.125)
+  const f = [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9].find((f) => loss(f) < all * KEEPS) ?? 1
+  real[url] = Math.round(w * f)
+  localStorage.setItem('detail', JSON.stringify(real))
+  return real[url]
+}
+const KEEPS = 0.16
+
+// A photo shown larger than what is in it gets its edges back, by as much as it lacks. `fine` gives the
+// address to show at `across` pixels.
+const SHARPEN = `precision highp float;
+uniform sampler2D photo; uniform vec2 step; uniform float much; varying vec2 at;
+void main() {
+  vec3 c = texture2D(photo, at).rgb, sum = c * 0.16, low = c, high = c;
+  for (int i = 0; i < 8; i++) {
+    float a = float(i) * 0.7854;
+    vec2 d = vec2(cos(a), sin(a)) * step;
+    vec3 near = texture2D(photo, at + d).rgb, far = texture2D(photo, at + d * 2.0).rgb;
+    sum += near * 0.075 + far * 0.03;
+    low = min(low, near); high = max(high, near);
+  }
+  vec3 edge = c - sum;
+  edge *= smoothstep(0.0, 0.025, length(edge)); // what is only noise stays as it is
+  gl_FragColor = vec4(clamp(c + edge * much, low - 0.07, high + 0.07), 1.0);
+}`
+let gl
+function sharpen(img, reach, much) {
+  if (!gl) {
+    gl = new OffscreenCanvas(1, 1).getContext('webgl', { preserveDrawingBuffer: true, antialias: false })
+    const program = gl.createProgram()
+    for (const [type, text] of [[gl.VERTEX_SHADER, 'attribute vec2 p; varying vec2 at; void main() { at = p * vec2(0.5, -0.5) + 0.5; gl_Position = vec4(p, 0.0, 1.0); }'], [gl.FRAGMENT_SHADER, SHARPEN]]) {
+      const s = gl.createShader(type)
+      gl.shaderSource(s, text)
+      gl.compileShader(s)
+      gl.attachShader(program, s)
+    }
+    gl.linkProgram(program)
+    gl.useProgram(program)
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
+    gl.enableVertexAttribArray(0)
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
+    for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v)
+    gl.program = program
+  }
+  const { naturalWidth: w, naturalHeight: h } = img
+  Object.assign(gl.canvas, { width: w, height: h })
+  gl.viewport(0, 0, w, h)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img)
+  gl.uniform2f(gl.getUniformLocation(gl.program, 'step'), reach / w, reach / h)
+  gl.uniform1f(gl.getUniformLocation(gl.program, 'much'), much)
+  gl.drawArrays(gl.TRIANGLES, 0, 3)
+  return gl.canvas.convertToBlob({ type: 'image/jpeg', quality: 0.93 })
+}
+export async function fine(url, px, across) {
+  const src = sized(url, px)
+  try {
+    const img = await load(src)
+    while (turning.ready || turning.done) await (turning.done ?? new Promise((r) => setTimeout(r, 50)))
+    const has = await detail(src, img)
+    if (has >= across * 0.85) return src
+    const crisp = URL.createObjectURL(await sharpen(img, Math.min(2.2, 0.9 * img.naturalWidth / has), Math.min(2.4, 1.15 * across / has)))
+    await load(crisp) // it takes the place of the other without a gap
+    return crisp
+  } catch { return src } // a photo whose pixels may not be read
+}
+
 // Photos found elsewhere for artists whose own picture is blank, kept for the next start.
-const found = JSON.parse(localStorage.getItem('portraits') ?? '{}')
+const found = JSON.parse(localStorage.getItem('portraits-2') ?? '{}')
 const asked = new Map()
 export function photoOf(name, own) {
   if (found[name]) return Promise.resolve(found[name])
@@ -52,20 +147,20 @@ export function photoOf(name, own) {
   return asked.get(name)
 }
 
-// Apple's photos are square and made for circles. Next comes the artist's own picture from Deezer's second
-// address, which often still has it when the first one went blank, then YouTube Music's wide banner.
+// Deezer often still has the photo in another size when the one asked for is blank; it is then only used in that one.
+// Next come Apple's photos, square and made for circles, then YouTube Music's wide banner.
 async function search(name, own = '') {
   if (!own) own = await invoke('portrait', { id: null, name }).catch(() => '')
   if (own && !(await isBlank(own, 500))) return keep(name, own)
+  if (own && !(await isBlank(own, 1000))) return keep(name, sized(own, 1000) + ONLY)
   const others = await invoke('more_photos', { name }).catch(() => [])
-  const twin = own.replace('//cdn-images.', '//e-cdns-images.')
-  const url = others.find((u) => u.includes('mzstatic.com')) ?? ((await isBlank(twin, 1000)) ? others[0] : twin) ?? ''
+  const url = others.find((u) => u.includes('mzstatic.com')) ?? others[0] ?? ''
   return url ? keep(name, url) : (asked.delete(name), '') // none is worth another try later
 }
 
 function keep(name, url) {
   found[name] = url
-  localStorage.setItem('portraits', JSON.stringify(found))
+  localStorage.setItem('portraits-2', JSON.stringify(found))
   return url
 }
 

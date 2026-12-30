@@ -3,6 +3,9 @@ import { cubicOut } from 'svelte/easing'
 
 export const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
+/** While one page gives way to the next: `ready` until they move, `done` is settled once they stand still again. */
+export const turning = { ready: false, done: null }
+
 // How things within a page come and go. Nothing appears, disappears or jumps in a single frame.
 
 /** Fades in or out where it is. */

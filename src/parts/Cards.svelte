@@ -63,7 +63,7 @@
 
   async function play(c) {
     try {
-      const data = await invoke(c.kind, { id: c.id })
+      const data = await (c.url ? invoke('open_link', { url: c.url }) : invoke(c.kind, { id: c.id }))
       playList(data.tracks, 0, c.title)
     } catch (e) {
       toast(`${c.title} could not be opened. ${e}`)
@@ -75,9 +75,9 @@
   <section>
     {#if title}<h2>{title}</h2>{/if}
     <div class={{ wrap, tall }} {@attach dragRow} {@attach reach}>
-      {#each wrap ? items : items.slice(0, ready) as c (c.kind + c.id)}
+      {#each wrap ? items : items.slice(0, ready) as c (c.url ?? c.kind + c.id)}
         <article class={{ melt: tall }}>
-          <button class="open" onclick={(e) => { opened?.(c); go(c.kind, { id: c.id, seed: c }, e.currentTarget.querySelector('span')) }}>
+          <button class="open" onclick={(e) => { opened?.(c); go(c.kind, { ...(c.url ? { url: c.url } : { id: c.id }), seed: c }, e.currentTarget.querySelector('span')) }}>
             {#if tall}<i class="pool" style:background-image={`url("${sized(c.art, nav.phone ? 24 : 250)}")`}></i>{/if}
             <Art url={c.art} size="100%" round={c.kind === 'artist'} artist={c.kind === 'artist' ? c.title : ''} lean={!tall} />
             <strong class="clip">{c.title}</strong>

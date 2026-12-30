@@ -56,7 +56,7 @@ async function run(engine,phone) {
   await page.locator('textarea').fill('Windows down.')
   await page.locator('header').getByText('Windows down.').waitFor()
   assert(pictures.length===2 && pictures.every(p=>p.data.startsWith('/9j/') && !p.old),'both photos reach the app as JPEG')
-  await page.waitForFunction(()=>[...document.querySelectorAll('.back')].some(e=>[e,...e.querySelectorAll('*')].some(n=>getComputedStyle(n).backgroundImage.includes('icon.png?2')||n.src?.includes('icon.png?2'))))
+  await page.waitForFunction(()=>[...document.querySelectorAll('.back')].some(e=>[e,...e.querySelectorAll('*')].some(n=>getComputedStyle(n).backgroundImage.includes('icon.png?2')||/icon\.png\?2|^blob:/.test(n.src??'')))) // the photo itself, or its sharpened copy
   await button('Remove the background photo').click()
   await button('Remove the background photo').waitFor({state:'detached'})
   assert.deepEqual(pictures[2],{data:'',old:'/icon.png?2'})

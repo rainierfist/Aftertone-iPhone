@@ -63,6 +63,7 @@ fn cards(v: &Value, kind: &'static str) -> Vec<Card> {
         form: c["record_type"].as_str().map(String::from),
         date: c["release_date"].as_str().map(String::from),
         fans: c["fans"].as_u64().unwrap_or(0),
+        url: None,
     }).collect()
 }
 
@@ -148,7 +149,7 @@ fn blend<T>(lists: Vec<Vec<T>>, key: impl Fn(&T) -> String, most: usize) -> Vec<
 }
 
 /// Catalogue cards for names from another service, skipping the ones Deezer does not know.
-async fn find_cards(ctx: &Ctx, kind: &'static str, names: Vec<(String, String)>) -> Vec<Card> {
+pub async fn find_cards(ctx: &Ctx, kind: &'static str, names: Vec<(String, String)>) -> Vec<Card> {
     let found = names.into_iter().map(|(name, artist)| async move {
         let q = format!("{name} {artist}");
         let v = get(ctx, format!("/search/{kind}"), &[("q", q.trim()), ("limit", "5")]).await.ok()?;
@@ -187,15 +188,29 @@ async fn around(ctx: &Ctx, seed: &Seed) -> Option<(Vec<Card>, Vec<Track>, Vec<(S
 
 /// Charts for Indonesia and the whole world, never for wherever the connection happens to be, and
 /// what goes with the artists in `seeds`.
+const INDONESIA: &str = "37i9dQZEVXbObFQZ3JLcXt";
+/// Spotify's daily charts: the place, its code and the playlist.
+const CHARTS: &[(&str, &str, &str)] = &[
+    ("Indonesia", "id", INDONESIA), ("Global", "global", "37i9dQZEVXbMDoHDwVN2tF"), ("USA", "us", "37i9dQZEVXbLRQDuF5jeBp"),
+    ("UK", "gb", "37i9dQZEVXbLnolsZ8PSNw"), ("Korea", "kr", "37i9dQZEVXbNxXF4SkHj9F"), ("Malaysia", "my", "37i9dQZEVXbJlfUljuZExa"),
+    ("Singapore", "sg", "37i9dQZEVXbK4gjvS1FjPY"), ("Philippines", "ph", "37i9dQZEVXbNBz9cRCSFkY"), ("Australia", "au", "37i9dQZEVXbJPcfkRz0wJ0"),
+    ("Canada", "ca", "37i9dQZEVXbKj23U1GF4IR"), ("India", "in", "37i9dQZEVXbLZ52XmnySJg"), ("Germany", "de", "37i9dQZEVXbJiZcmkrIHGU"),
+    ("Italy", "it", "37i9dQZEVXbIQnj7RRhdSX"), ("Spain", "es", "37i9dQZEVXbNFJfN1Vw8d9"), ("Mexico", "mx", "37i9dQZEVXbO3qyFxbkOE1"),
+];
+
 pub async fn home(ctx: &Ctx, seeds: Vec<Seed>) -> R<Value> {
+    // Spotify's own Top 50. Should it not answer, Apple's and Deezer's charts stand in.
     let indonesia = async {
-        let chart = crate::links::indonesia(ctx, "songs").await.unwrap_or_default();
-        let ids = chart.iter().map(|c| c.0.as_str()).collect::<Vec<_>>().join(",");
-        let (mut songs, _) = crate::links::apple_songs(ctx, &ids, "id").await.unwrap_or_default();
-        songs.sort_by_key(|t| chart.iter().position(|c| t.id[3..] == c.0));
+        let mut songs = crate::links::spotify_chart(ctx, INDONESIA).await;
+        if songs.is_empty() {
+            let chart = crate::links::indonesia(ctx, "songs").await.unwrap_or_default();
+            let ids = chart.iter().map(|c| c.0.as_str()).collect::<Vec<_>>().join(",");
+            songs = crate::links::apple_songs(ctx, &ids, "id").await.unwrap_or_default().0;
+            songs.sort_by_key(|t| chart.iter().position(|c| t.id[3..] == c.0));
+        }
         let mut names: Vec<(String, String)> = vec![];
-        for (_, _, artist) in chart {
-            let name = artist.split([',', '&']).next().unwrap_or_default().trim().to_string();
+        for t in &songs {
+            let name = t.artist.split([',', '&']).next().unwrap_or_default().trim().to_string();
             if !names.iter().any(|n| n.0 == name) { names.push((name, String::new())) }
         }
         names.truncate(8);
@@ -205,19 +220,22 @@ pub async fn home(ctx: &Ctx, seeds: Vec<Seed>) -> R<Value> {
         let chart = crate::links::indonesia(ctx, "albums").await.unwrap_or_default();
         find_cards(ctx, "album", chart.into_iter().take(18).map(|(_, name, artist)| (name, artist)).collect()).await
     };
-    let (world, charts, (songs, artists), albums, near) = futures::join!(
-        get(ctx, "/playlist/3155776842/tracks", &[("limit", "20")]),
-        get(ctx, "/user/637006841/playlists", &[("limit", "150")]),
-        indonesia, albums, futures::future::join_all(seeds.iter().take(3).map(|x| around(ctx, x))),
+    let world = async {
+        let songs = crate::links::spotify_chart(ctx, "37i9dQZEVXbMDoHDwVN2tF").await;
+        if !songs.is_empty() { return songs.into_iter().take(20).collect() }
+        tracks(&get(ctx, "/playlist/3155776842/tracks", &[("limit", "20")]).await.unwrap_or_default())
+    };
+    let (world, (songs, artists), albums, near) = futures::join!(
+        world, indonesia, albums, futures::future::join_all(seeds.iter().take(3).map(|x| around(ctx, x))),
     );
-    let world = tracks(&world.unwrap_or_default());
     if world.is_empty() && songs.is_empty() {
         return Err("No connection to the charts".into());
     }
-    let wanted = ["Top Worldwide", "Top USA", "Top UK", "Top South Korea", "Top Japan", "Top Women Worldwide", "Top Malaysia", "Top Indonesia", "Top Canada", "Top France", "Top Brazil", "Top Australia", "Top Germany", "Top Mexico", "Top India", "Top Spain", "Top Philippines"];
-    let mut playlists = cards(&charts.unwrap_or_default(), "playlist");
-    playlists.retain(|c| wanted.contains(&c.title.as_str()));
-    playlists.sort_by_key(|c| wanted.iter().position(|w| *w == c.title));
+    let playlists: Vec<Card> = CHARTS.iter().map(|(place, code, id)| Card {
+        kind: "link", title: format!("Top 50 {place}"), subtitle: "Spotify chart, daily".into(),
+        art: format!("https://charts-images.scdn.co/assets/locale_en/regional/daily/region_{code}_default.jpg"),
+        url: Some(format!("https://open.spotify.com/playlist/{id}")), ..Default::default()
+    }).collect();
 
     let (mut related, mut radio, mut fresh) = (vec![], vec![], vec![]);
     for (a, b, c) in near.into_iter().flatten() { related.push(a); radio.push(b); fresh.extend(c) }

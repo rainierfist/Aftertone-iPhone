@@ -1,6 +1,6 @@
 <script module>
   // The last home screen shows at once, also after a restart, while a new one loads.
-  let cached = JSON.parse(localStorage.getItem('home-v3') ?? 'null')
+  let cached = JSON.parse(localStorage.getItem('home-v4') ?? 'null')
   let made = localStorage.getItem('homeFor') ?? '' // whose taste it was made for, and in which hours
   const deck = import('../parts/Deck.svelte')
 </script>
@@ -38,7 +38,7 @@
     try {
       data = cached = await invoke('home', { seeds })
       localStorage.setItem('homeFor', (made = stamp()))
-      localStorage.setItem('home-v3', JSON.stringify(data))
+      localStorage.setItem('home-v4', JSON.stringify(data))
     } catch (e) { error = e }
   }
   // Use the last successful home response on repeat launches within the same interval.

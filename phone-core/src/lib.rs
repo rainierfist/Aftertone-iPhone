@@ -29,6 +29,7 @@ pub async fn call(a:&Value)->R<Value>{
         "mix"=>out(deezer::mix(ctx,id).await?),
         "appears"=>out(deezer::appears(ctx,name).await?),
         "about"=>ytm::about(ctx,name).await,
+        "spotify_artist"=>links::spotify_artist(ctx,name,a["known"].as_str(),serde_json::from_value(a["tracks"].clone()).unwrap_or_default()).await,
         "suggest"=>out(ytm::suggest(ctx,q).await?),
         "videos"=>out(ytm::videos(ctx,q).await?),
         "portrait"=>deezer::portrait(ctx,a["id"].as_u64(),name).await,

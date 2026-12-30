@@ -12,4 +12,5 @@ tokio = { version = "1", features = ["rt", "time"] }
 reqwest = {version="0.12", default-features=false,features=["json","rustls-tls","gzip"]}
 futures="0.3"
 percent-encoding="2"
+base64="0.22"
 roxmltree="0.20"

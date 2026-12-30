@@ -26,9 +26,35 @@
   import { library, load, toast, toasts } from './lib/library.svelte.js'
   import { player, audio, toggle, next, previous, seek, setVolume, current, resume, place } from './lib/player.svelte.js'
   import { iphone, native } from './lib/iphone.js'
+  // The page's scrollbar lies over the picture. The browser's own would keep a strip of the window for itself.
+  let list, thumb, haze, held = null
+  const beyond = () => list.scrollHeight - list.clientHeight
+  function measure() {
+    const far = beyond(), rail = thumb.parentElement.clientHeight
+    const size = far > 0 ? Math.max(36, rail * list.clientHeight / list.scrollHeight) : 0
+    thumb.style.height = size + 'px'
+    thumb.style.translate = `0 ${far > 0 ? (rail - size) * list.scrollTop / far : 0}px`
+  }
+  function grab(e) {
+    if (e.button || beyond() <= 0) return
+    const box = thumb.getBoundingClientRect()
+    held = e.clientY >= box.top && e.clientY <= box.bottom ? e.clientY - box.top : box.height / 2
+    e.currentTarget.setPointerCapture(e.pointerId)
+    drag(e)
+  }
+  function drag(e) {
+    if (held === null) return
+    const rail = e.currentTarget.getBoundingClientRect()
+    list.scrollTop = (e.clientY - rail.top - held) / (rail.height - thumb.offsetHeight) * beyond()
+  }
   function scrollActivity(node) {
     let timer
+    list = node
     function show() {
+      if (!nav.phone) {
+        measure()
+        haze.style.opacity = Math.min(1, node.scrollTop / 60)
+      }
       node.classList.add('scrolling')
       clearTimeout(timer)
       timer = setTimeout(() => node.classList.remove('scrolling'), 850)
@@ -137,8 +163,10 @@
       {/each}
     {/if}
   </main>
+  <div class="haze" bind:this={haze}></div>
+  <div class="rail" role="presentation" onpointerenter={measure} onpointerdown={grab} onpointermove={drag} onlostpointercapture={() => (held = null)}><i bind:this={thumb}></i></div>
   {#if nav.side && !nav.phone}
-    <aside {@attach glass} inert={nav.stage} transition:drawer>
+    <aside class="frame" {@attach glass} inert={nav.stage} transition:drawer>
       <div class="tabs">
         <button class={{ on: nav.side === 'lyrics' }} onclick={() => (nav.side = 'lyrics')}>Lyrics</button>
         <button class={{ on: nav.side === 'queue' }} onclick={() => (nav.side = 'queue')}>Up next</button>
@@ -158,20 +186,28 @@
 <style>
   /* `clip`: the bars and the player wait beyond the edges, and nothing may scroll the page after them. */
   .app { --l: 128px; --r: 44px; position: relative; height: 100%; overflow: clip; }
-  main { position: absolute; inset: 0; overflow: hidden auto; mask: linear-gradient(transparent 34px, #000 86px); }
+  main { position: absolute; inset: 0; padding-right: var(--side); overflow: hidden auto; scrollbar-width: none; }
+  /* What scrolls beneath the search bar blurs into the dark there. Cutting it off would give every picture an edge. */
+  .haze {
+    position: absolute; inset: 0 0 auto; height: 150px; opacity: 0; pointer-events: none; transition: opacity 180ms;
+    backdrop-filter: blur(20px); background: rgb(0 0 0 / 0.62);
+    mask: linear-gradient(#000 24%, rgb(0 0 0 / 0.844) 42%, rgb(0 0 0 / 0.5) 60%, rgb(0 0 0 / 0.156) 79%, transparent);
+  }
   .pageView { position: relative; }
   .pageView[hidden] { display: none; }
-  .left { position: absolute; left: 0; right: 0; pointer-events: none; }
+  .left { position: absolute; left: 0; right: var(--side); pointer-events: none; }
   .phone .pageView { will-change: opacity, translate; } /* or Safari paints the page twice, before and after its motion */
-  main::-webkit-scrollbar-track { margin-top: 78px; margin-bottom: 122px; }
-  main::-webkit-scrollbar-thumb { background-color: transparent; }
-  main:global(.scrolling)::-webkit-scrollbar-thumb { background-color: var(--line); }
-  main::-webkit-scrollbar-thumb:hover, main::-webkit-scrollbar-thumb:active { background-color: var(--dim); }
+  .rail { position: absolute; top: 78px; right: 0; bottom: 122px; width: 12px; touch-action: none; }
+  .rail i { display: block; width: 4px; margin-left: 4px; border-radius: 4px; background: var(--line); opacity: 0; transition: opacity 0.2s; }
+  main:global(.scrolling) + .rail i { opacity: 1; }
+  .rail:is(:hover, :active) i { opacity: 1; background: var(--dim); }
+  .side .rail { right: 392px; }
+  :is(.phone, .full) :is(.rail, .haze) { display: none; }
   /* What leaves goes first and what arrives waits a moment, so the page and the player never show through each other. */
   main, aside { transition: opacity 300ms cubic-bezier(.2,.7,.3,1) 60ms, visibility 300ms 60ms; }
   /* The page makes room for the panel beside it as that slides in. */
-  .app:not(.phone) main { right: 0; transition: opacity 300ms cubic-bezier(.2,.7,.3,1) 60ms, visibility 300ms 60ms, right 320ms cubic-bezier(.33,1,.68,1), --r 320ms cubic-bezier(.33,1,.68,1); }
-  .app.side main { right: 398px; --r: 18px; }
+  .app:not(.phone) main { transition: opacity 300ms cubic-bezier(.2,.7,.3,1) 60ms, visibility 300ms 60ms, --side 320ms cubic-bezier(.33,1,.68,1), --r 320ms cubic-bezier(.33,1,.68,1); }
+  .app.side main { --side: 398px; --r: 18px; } /* the page keeps clear of the panel, its picture runs on beneath */
   .app.full:not(.phone) :is(main, aside) { opacity: 0; visibility: hidden; transition-duration: 110ms; transition-delay: 0s; }
   .pageTop { display: contents; }
   .phone main { transition-delay: 110ms; } /* nothing hides the page behind a phone's player, so it waits until that is gone */
@@ -211,7 +247,7 @@
   .body > div { grid-area: 1 / 1; min-width: 0; min-height: 0; }
   .phone { --l: 16px; --r: 16px; }
   .phone .tucked { z-index: 31; }
-  .phone main { mask: linear-gradient(transparent, #000 calc(env(safe-area-inset-top) + 64px)); }
+  .phone main { --bar: calc(env(safe-area-inset-top) + 74px); mask: linear-gradient(transparent, rgb(0 0 0 / 0.156) calc(var(--bar) * 0.25), rgb(0 0 0 / 0.5) calc(var(--bar) * 0.5), rgb(0 0 0 / 0.844) calc(var(--bar) * 0.75), #000 var(--bar)); }
   .toasts { position: fixed; z-index: 60; left: 50%; bottom: 150px; transform: translateX(-50%); display: grid; gap: 8px; justify-items: center; pointer-events: none; }
   .toasts p { padding: 10px 18px; border-radius: 14px; background: var(--text); color: var(--bg); font-weight: 600; width: max-content; max-width: min(60ch, calc(100vw - 32px)); }
 </style>

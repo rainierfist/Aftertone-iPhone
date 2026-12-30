@@ -19,7 +19,7 @@
   const mute = () => { if (library.volume) { before = library.volume; setVolume(0) } else setVolume(before) }
 </script>
 
-<footer class={['glass', { pending: player.loading }]} bind:this={bar} {@attach glass}>
+<footer class={['glass frame', { pending: player.loading }]} bind:this={bar} {@attach glass}>
   <div class="song">
     {#if track}
       <button bind:this={art} onclick={() => showStage(!nav.stage)} aria-label={nav.stage ? 'Close full view' : 'Open full view'}><Case {track} size={58} spin={player.playing && !player.loading} out /></button>

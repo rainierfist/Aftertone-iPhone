@@ -43,6 +43,9 @@ pub struct Card {
     pub form: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub date: Option<String>,
+    /// A playlist of another service is opened by its link.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
     #[serde(skip)]
     pub fans: u64,
 }
