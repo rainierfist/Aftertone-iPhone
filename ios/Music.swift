@@ -231,7 +231,7 @@ final class Music: NSObject {
         case "toggle": setPlaying(!wantsPlay)
         case "sound":
             guard let gains = args["gains"] as? [Double], gains.count == 10 else { throw Problem.message("Invalid equalizer") }
-            tone = Equalizer.Setting(gains:gains.map { max(-12,min(12,$0)) },quiet:max(-40,min(0,args["quiet"] as? Double ?? 0)),
+            tone = Equalizer.Setting(gains:gains.map { max(-20,min(12,$0)) },quiet:max(-40,min(0,args["quiet"] as? Double ?? 0)),
                                      watch:args["watch"] as? Bool ?? false)
             meter?.equalizer.set(tone)
             if let quality = args["quality"] as? [String:String], quality != ahead.quality {

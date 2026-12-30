@@ -2,6 +2,7 @@
   import Icon from './Icon.svelte'
   import Case from './Case.svelte'
   import Swap from './Swap.svelte'
+  import Badge from './Badge.svelte'
   import { afterglow, tabWave } from '../lib/afterglow.js'
   import { glass } from '../lib/glass.js'
   import { fold } from '../lib/motion.js'
@@ -30,7 +31,7 @@
     <div class="mini" transition:fold style:--done={player.duration ? position / player.duration : 0}>
       <button class="open" onclick={() => showStage(true)} aria-label="Open player">
         <Case {track} size={44} spin={player.playing && !player.loading} out />
-        <span><strong><Swap text={track.title} /></strong><small class="dim"><Swap text={player.loading ? 'Finding song…' : track.artist} /></small></span>
+        <span><strong><Swap text={track.title} /></strong><small class="dim"><Swap text={player.loading ? 'Finding song…' : track.artist} /><Badge /></small></span>
       </button>
       <button class="icon" onclick={toggle} aria-label={player.playing ? 'Pause' : 'Play'}><Icon name={player.playing ? 'pause' : 'play'} size={26} /></button>
       <button class="icon" onclick={() => next()} aria-label="Next"><Icon name="next" size={24} /></button>
@@ -58,7 +59,7 @@
   .open { display: flex; align-items: center; gap: 11px; flex: 1; min-width: 0; }
   .open span { display: grid; min-width: 0; }
   strong { font-weight: 650; }
-  small { font-size: 13px; }
+  small { display: flex; align-items: center; min-width: 0; font-size: 13px; }
   .mini .icon { width: 44px; height: 44px; color: var(--text); }
   nav { display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px 0 2px; }
   nav button { display: grid; justify-items: center; gap: 2px; min-height: 48px; align-content: center; font-size: 11px; font-weight: 600; color: var(--dim); }

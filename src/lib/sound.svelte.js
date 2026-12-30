@@ -12,15 +12,23 @@ export const LIMIT = 12 // dB either way
 const FLAT = BANDS.map(() => 0)
 const WIDTH = 1.1 // how narrow a bell is; at this width neighbours pulled alike make one smooth hill
 export const SHAPES = {
-  Flat: FLAT,
   // Fuller bass that ends before the voice begins, no mud beneath it, the voice itself lifted along, air on top.
   Signature: [5.5, 5.5, 1.5, -2.5, 1, 1.5, 2, 2.5, 4.5, 7],
-  '808s': [7, 6, 4, 1.5, -1, -1.5, -0.5, 1, 1.5, 1],
-  Vocals: [-4, -3, -1.5, 0.5, 2.5, 4, 4, 3, 1, 0],
-  Headphones: [4.5, 3.5, 1.5, -0.5, -1.5, -0.5, 1, 2, 3.5, 4],
-  Car: [5, 4, 1, -2, -2.5, -1, 1, 2.5, 3, 2.5],
-  'Late night': [-6, -4, -1, 1.5, 2.5, 2.5, 1.5, -0.5, -2.5, -4],
-  Glow: [-1, -1, 0, 0, 0, 1, 2.5, 4, 5.5, 6],
+  Deep: [7, 6, 4, 1.5, -1, -1.5, -0.5, 1, 1.5, 1],
+  Vocal: [-4, -3, -1.5, 0.5, 2.5, 4, 4, 3, 1, 0],
+}
+/** What the listener moves: four parts of the music, each a few bells wide. Side by side they add up to all ten, so
+    moving all four alike only changes the loudness. `lift` evens them out when one is heard alone. */
+export const TONES = [
+  { name: 'Bass', says: 'kick, bass', of: [1, 1, 0.7, 0.2, 0, 0, 0, 0, 0, 0], lift: 3 },
+  { name: 'Mids', says: 'guitar, keys', of: [0, 0, 0.3, 0.8, 1, 0.35, 0, 0, 0, 0], lift: 9 },
+  { name: 'Voice', says: 'the singer', of: [0, 0, 0, 0, 0, 0.65, 1, 0.8, 0, 0], lift: 5 },
+  { name: 'Treble', says: 'cymbals, air', of: [0, 0, 0, 0, 0, 0, 0, 0.2, 1, 1], lift: 4 },
+]
+/** How far a tone is turned up, in dB: what the bells at its heart do. */
+export function toneOf(bands, i) {
+  const heart = bands.filter((_, k) => TONES[i].of[k] === 1)
+  return heart.reduce((a, b) => a + b, 0) / heart.length
 }
 const alike = (a, b) => a.every((v, i) => v === b[i])
 /** Which shape the bells are in; '' when it is the listener's own. */
@@ -70,14 +78,15 @@ export function sounding() {
 
 let watchers = 0
 let asked = 0
+let alone = -1 // the tone that is heard by itself for a moment
 /** Hands the listener's choices to where the music plays. */
 export function tune() {
-  const gains = library.eq.on ? $state.snapshot(library.eq.bands) : FLAT
+  const gains = alone >= 0 ? TONES[alone].of.map((v) => (v > 0.6 ? TONES[alone].lift : -20)) : library.eq.on ? $state.snapshot(library.eq.bands) : FLAT
   if (iphone) {
     // A pulled band changes with every frame; the phone hears of the latest only.
     cancelAnimationFrame(asked)
     asked = requestAnimationFrame(() => native('sound', { gains, quiet: quiet(gains), watch: watchers > 0, quality: $state.snapshot(library.quality) }).catch(() => {}))
-  } else if (element && (context || library.eq.on)) {
+  } else if (element && (context || library.eq.on || alone >= 0)) {
     if (!context) wire()
     context.resume()
     const glide = (param, to) => param.setTargetAtTime(to, context.currentTime, 0.04)
@@ -96,15 +105,22 @@ export function shape(bands) {
   library.eq.bands = [...bands]
   turn(true)
 }
-export function pull(i, gain) {
-  gain = Math.max(-LIMIT, Math.min(LIMIT, Math.round(gain * 2) / 2))
-  if (library.eq.on && library.eq.bands[i] === gain) return
-  library.eq.bands[i] = gain
+const within = (gain) => Math.max(-LIMIT, Math.min(LIMIT, Math.round(gain * 10) / 10))
+/** Brings a tone to `gain`, starting from the shape `from`, whose finer lines are kept. */
+export function pull(i, gain, from = library.eq.on ? library.eq.bands : FLAT) {
+  const by = within(gain) - toneOf(from, i)
+  library.eq.bands = from.map((v, k) => within(v + by * TONES[i].of[k]))
   library.eq.own = $state.snapshot(library.eq.bands)
   turn(true)
 }
+/** Lets one tone be heard by itself, so it is clear what it is; -1 brings the music back. */
+export function solo(i) {
+  if (alone === i) return
+  alone = i
+  tune()
+}
 
-// --- The music as the ring shows it: ten bands from 0 to 1, against the loudest of late.
+// --- The music as the equalizer shows it: ten bands from 0 to 1, against the loudest of late.
 let said = [] // iPhone: what it heard, a moment before it sounds, as [when, ...dB]
 if (iphone) window.aftertoneLevels = (serial, heard) => { said = [...(said.serial === serial ? said : []), ...heard].slice(-60); said.serial = serial }
 let top = -30

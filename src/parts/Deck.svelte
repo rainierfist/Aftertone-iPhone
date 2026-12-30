@@ -11,6 +11,7 @@
   import { player, current, energy, seek, toggle, next, previous, audio } from '../lib/player.svelte.js'
   import { sized, clock } from '../lib/format.js'
   import { tint } from '../lib/color.js'
+  import { made } from '../lib/sound.svelte.js'
   import { calm } from '../lib/motion.js'
   import { nav } from '../lib/nav.svelte.js'
   // `idle` is the song offered before anything plays: its disc waits in the case.
@@ -140,6 +141,58 @@
     const jewel = mesh(new THREE.BoxGeometry(2.1, 2.1, 0.13), [side, side, side, side, cover, backing], box)
     const spine = mesh(new THREE.BoxGeometry(0.16, 2.1, 0.138), side, box, -1.12, 0, 0)
     jewel.castShadow = spine.castShadow = jewel.receiveShadow = true
+
+    // --- A foil sticker on the case, as shops put on the wrapping: this copy is lossless. Its colours turn with the case.
+    const LABEL = { w: 0.86, h: 0.4 }
+    const label = new THREE.Group()
+    label.position.set(0.53, 0.76, 0.067)
+    label.rotation.z = -0.1
+    label.visible = false
+    box.add(label)
+    const filmArt = canvas(512, 256)
+    const fg = filmArt.getContext('2d')
+    // Slanted bands of colour that meet at the edges, so they can run on endlessly.
+    for (let x = -256; x < 512; x++) {
+      const at = (x + 512) / 512
+      fg.fillStyle = `oklch(${0.86 + 0.09 * Math.sin(at * Math.PI * 6)} ${0.11 + 0.05 * Math.sin(at * Math.PI * 4 + 1)} ${at * 360})`
+      fg.beginPath()
+      fg.moveTo(x, 0); fg.lineTo(x + 2, 0); fg.lineTo(x + 258, 256); fg.lineTo(x + 256, 256)
+      fg.fill()
+    }
+    const foil = new THREE.MeshPhysicalMaterial({ map: texture(filmArt), metalness: 0.55, roughness: 0.22, envMapIntensity: 1.5, clearcoat: 1, clearcoatRoughness: 0.08, transparent: true, side: THREE.DoubleSide })
+    foil.map.wrapS = THREE.RepeatWrapping
+    const cut = new THREE.ShapeGeometry(plate(LABEL.w, LABEL.h, 0.09), 12)
+    const uv = cut.attributes.uv
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / LABEL.w + 0.5, uv.getY(i) / LABEL.h + 0.5)
+    mesh(cut, foil, label).castShadow = true
+    const inkArt = canvas(860, 400)
+    const ink = new THREE.MeshBasicMaterial({ map: texture(inkArt), transparent: true, depthWrite: false })
+    mesh(new THREE.PlaneGeometry(LABEL.w, LABEL.h), ink, label, 0, 0, 0.002).renderOrder = 1
+    let stuck = 0 // 1 = pressed on, 0 = not there
+    let printed = ''
+    function letter(media) {
+      const words = made(media).replace('-bit', ' bit').toUpperCase().replace('KHZ', 'kHz')
+      if (words === printed) return
+      printed = words
+      const c = inkArt.getContext('2d')
+      c.clearRect(0, 0, 860, 400)
+      c.fillStyle = c.strokeStyle = '#0c0a0c'
+      c.lineWidth = 7
+      c.beginPath()
+      c.roundRect(24, 24, 812, 352, 68)
+      c.stroke()
+      c.textAlign = 'center'
+      const fit = (text, y, weight, size, wide) => {
+        c.font = `${weight} ${size}px "Inter Tight Variable", sans-serif`
+        c.font = `${weight} ${size * Math.min(1, wide / c.measureText(text).width)}px "Inter Tight Variable", sans-serif`
+        c.fillText(text, 430, y)
+      }
+      c.letterSpacing = '-6px'
+      fit('LOSSLESS', 214, 900, 160, 720)
+      c.letterSpacing = '1px'
+      fit(words, 306, 700, 66, 700)
+      ink.map.needsUpdate = true
+    }
 
     // --- Display and buttons.
     const lcd = canvas(640, 128)
@@ -490,13 +543,22 @@
       disc.scale.setScalar(deck.scale.x)
       disc.visible = (home < 0.995 || peek > 0.05) && have
 
+      // Pressed on once the copy is known and the new cover has come round.
+      const wantStuck = player.media?.lossless && !waiting && Math.abs(turn - flip) < 0.2 ? 1 : 0
+      if (wantStuck) letter(player.media)
+      stuck = jump ? wantStuck : step(stuck, wantStuck, dt / (wantStuck ? 0.34 : 0.2))
+      label.visible = stuck > 0
+      label.scale.setScalar(1 + (1 - ease(stuck)) * (wantStuck ? 0.55 : 0.08))
+      foil.map.offset.x = world.rotation.y * 0.9 + world.rotation.x * 0.7
+      foil.opacity = ink.opacity = Math.min(1, stuck * 1.6)
+
       const awake = tone.update(now, dt, { loud: touch ? loud * 1.25 : loud, still, // on a small screen the same beat has to reach further
         searching, playing: player.playing && !player.loading, alert: now < alertUntil || drag?.what === tone.drop, toward })
       const changing = recolour(dt)
       display(now)
       renderer.render(scene, camera)
 
-      const settled = !awake && !changing && (current() ? peek < 0.01 : peek > 0.99) && !drag && !waiting && speed < 0.002 && home === wantHome && Math.abs(lid - wantLid) < 0.002 && Math.abs(turn - flip) < 0.001 &&
+      const settled = !awake && !changing && (current() ? peek < 0.01 : peek > 0.99) && !drag && !waiting && speed < 0.002 && home === wantHome && Math.abs(lid - wantLid) < 0.002 && stuck === wantStuck && Math.abs(turn - flip) < 0.001 &&
         Math.abs(leanX - wantX) + Math.abs(leanY - wantY) < 0.004 && Math.abs(yaw) + Math.abs(pitch) < 0.002 && buttons.every((b) => b.userData.button.down < 0.01) && !searching
       if (!settled) wake()
     }

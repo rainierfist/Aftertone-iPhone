@@ -27,7 +27,7 @@
       <button bind:this={art} onclick={() => showStage(!nav.stage)} aria-label={nav.stage ? 'Close full view' : 'Open full view'}><Case {track} size={58} spin={player.playing && !player.loading} out /></button>
       <div>
         <strong><Swap text={track.title} /></strong>
-        <button class="clip dim link" onclick={() => visit('artist', track)}><Swap text={track.artist} /></button>
+        <span class="who dim"><button class="clip link" onclick={() => visit('artist', track)}><Swap text={track.artist} /></button><Badge onclick={() => open('sound')} /></span>
       </div>
       <button class={['icon', { on: isLiked(track) }]} onclick={(e) => { if (!isLiked(track)) afterglow(bar, e.currentTarget); toggleLike(track) }} aria-label={isLiked(track) ? 'Remove from liked songs' : 'Like'}><Icon name={isLiked(track) ? 'hearted' : 'heart'} /></button>
       <button class="icon" data-menu onclick={(e) => openMenu(e, track)} aria-label="More"><Icon name="more" /></button>
@@ -47,7 +47,6 @@
     </div>
   </div>
   <div class="tools">
-    <Badge tall />
     <button class={['icon', { on: player.shuffle }]} onclick={toggleShuffle} aria-label="Shuffle" aria-pressed={player.shuffle}><Icon name="shuffle" /></button>
     <button class={['icon repeat', { on: player.repeat !== 'off', one: player.repeat === 'one' }]} onclick={cycleRepeat} aria-label="Repeat: {player.repeat}"><Icon name="repeat" /></button>
     <button class={['icon', { on: nav.side === 'lyrics' && !nav.stage }]} onclick={() => side('lyrics')} aria-label="Lyrics"><Icon name="lyrics" /></button>
@@ -59,12 +58,15 @@
 </footer>
 
 <style>
-  footer { position: absolute; z-index: 20; left: 16px; right: 16px; bottom: 16px; height: 90px; padding: 0 22px 0 16px; border-radius: 30px; display: grid; grid-template-columns: minmax(200px, 290px) auto minmax(120px, 1fr) auto; align-items: center; gap: 22px; }
+  footer { position: absolute; z-index: 20; left: 16px; right: 16px; bottom: 16px; height: 90px; padding: 0 22px 0 16px; border-radius: 30px; display: grid; grid-template-columns: minmax(200px, 340px) auto minmax(120px, 1fr) auto; align-items: center; gap: 22px; }
   .song { display: flex; align-items: center; gap: 12px; min-width: 0; }
   .song div { display: grid; justify-items: start; min-width: 0; flex: 1; }
   .song div > * { max-width: 100%; }
   .song p { padding-left: 10px; }
   .song .icon + .icon { margin-left: -12px; }
+  .who { display: flex; align-items: center; }
+  .who :global(.badge b) { font-size: 0.94em; }
+  @media (max-width: 1240px) { .who :global(.badge) { display: none; } } /* a small window has room for the name alone */
   .song strong { font-size: 15px; font-weight: 700; }
   .controls { display: flex; align-items: center; gap: 8px; }
   .controls .icon { color: var(--text); width: 40px; height: 40px; }

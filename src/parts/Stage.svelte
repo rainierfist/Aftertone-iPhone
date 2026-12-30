@@ -8,7 +8,6 @@
   import Wave from './Wave.svelte'
   import Icon from './Icon.svelte'
   import By from './By.svelte'
-  import Badge from './Badge.svelte'
   import Equalizer from './Equalizer.svelte'
   import { tunable } from '../lib/sound.svelte.js'
   import Art from './Art.svelte'
@@ -85,7 +84,7 @@
     {#if nav.phone}
       <header>
         <button class="icon" onclick={() => showStage(false)} aria-label="Close player"><Icon name="down" size={26} /></button>
-        <div class="from"><span class="clip dim">{player.context}</span><Badge /></div>
+        <span class="clip dim">{player.context}</span>
         <button class="icon" data-menu onclick={(e) => openMenu(e, track)} aria-label="More"><Icon name="more" size={24} /></button>
       </header>
       <div class="view">
@@ -160,8 +159,6 @@
   .phone { will-change: transform, opacity; z-index: 30; padding: calc(env(safe-area-inset-top) + 8px) 22px calc(env(safe-area-inset-bottom) + 14px); grid-template: auto minmax(0, 1fr) auto auto auto auto auto / minmax(0, 1fr); gap: 0; }
   .phone header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 -10px; }
   .phone header .icon { width: 44px; height: 44px; color: var(--text); }
-  .from { display: grid; justify-items: center; align-content: center; gap: 3px; min-width: 0; min-height: 44px; line-height: 1.25; }
-  .from > span { max-width: 100%; }
   .view { min-height: 0; margin: 0 -14px 10px; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
   .pane { grid-area: 1 / 1; min-width: 0; min-height: 0; transition: opacity 0.28s ease-out 0.06s, visibility 0.28s 0.06s; }
   .away { opacity: 0; visibility: hidden; transition: opacity 0.16s ease-out, visibility 0.16s; }
