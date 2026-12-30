@@ -59,7 +59,7 @@
 <ol class={{ album: albums, ranked }} {@attach sight}>
   {#each rows as { t, key }, i (key)}
     <li class={{ now: isNow(t) }} animate:shift out:melt={{ ms: 260 }} {@attach (li) => enter(li, untrack(() => i))} onpointerenter={() => prepare(t)} onpointerleave={() => prepare()} oncontextmenu={(e) => openMenu(e, t, { playlist })}>
-      <button class="main" onclick={() => { played?.(t); isNow(t) ? toggle() : radio ? playList([t], 0, context) : playList(tracks, i, context) }} aria-label="{isNow(t) && player.playing ? 'Pause' : 'Play'} {t.title} by {t.artist}">
+      <button class="main" onclick={(e) => { tapLight(e, e.currentTarget.parentElement); played?.(t); isNow(t) ? toggle() : radio ? playList([t], 0, context) : playList(tracks, i, context) }} aria-label="{isNow(t) && player.playing ? 'Pause' : 'Play'} {t.title} by {t.artist}">
         <span class="n">
           <i class="dim">{i + 1}</i>
           <b>{#if isNow(t) && player.playing}<u><i></i><i></i><i></i></u>{:else}<Icon name="play" size={16} />{/if}</b>

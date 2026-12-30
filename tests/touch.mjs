@@ -1,5 +1,5 @@
 // Nothing looks chosen that was only scrolled past: a finger lights no row, and neither does a list that runs by
-// under a resting mouse. Run with `webkit` as the third argument for Safari's engine.
+// under a resting mouse. A song that is pressed answers with the light. Run with `webkit` as the third argument for Safari's engine.
 import {createRequire} from 'node:module'
 import {preview} from 'vite'
 import assert from 'node:assert/strict'
@@ -67,6 +67,7 @@ try {
       assert(await top()-start>80,'the list moved')
       assert.deepEqual(await page.evaluate(lit),[],'nothing stays lit')
       assert.equal(await page.locator('main .heart.on').count(),0,'nothing was liked')
+      assert.equal(await page.locator('main .after').count(),0,'no light without a tap')
     }
     if (phone) {
       // A tap likes the song, and leaves only the heart in colour.
@@ -102,6 +103,26 @@ try {
       await page.waitForTimeout(300)
       assert.equal((await page.evaluate(lit)).length,1,'the row the keyboard is in is lit')
     }
+    // A pressed song answers with the light: its row in a list, and in the queue until the light has passed.
+    const press = async (node) => { const b = await node.boundingBox(); const at = [b.x+b.width*.4,b.y+b.height/2]; phone ? await page.touchscreen.tap(...at) : await page.mouse.click(...at) }
+    const played = page.locator('main li').filter({hasText:'Song 20'}).first()
+    await played.evaluate((e)=>e.scrollIntoView({block:'center'}))
+    await page.waitForTimeout(400)
+    await press(played.locator('.main'))
+    await played.locator(':scope > .after.tabWave').waitFor({state:'attached',timeout:600})
+    assert.equal(await page.locator('main .after').count(),1,'only the pressed row')
+    await page.waitForTimeout(1300)
+    assert.equal(await page.locator('main .after').count(),0,'the light goes by itself')
+    if (phone) { await page.locator('.mini button').first().tap(); await page.waitForTimeout(1300) }
+    await page.getByRole('button',{name:/^(Queue|Up next)/}).last().click()
+    await page.waitForTimeout(1300)
+    const queue = page.locator('.queue').filter({visible:true}), next = queue.locator('.row').filter({hasText:'Song 23'}).first()
+    await press(next.locator('.go'))
+    await page.waitForTimeout(200)
+    assert.equal(await queue.locator('.row > .after').count(),1,'the pressed row in the queue is lit')
+    assert.equal(+await next.evaluate((e)=>getComputedStyle(e).opacity),1,'and still there')
+    await page.waitForTimeout(900)
+    assert.equal((await queue.locator('.row strong').first().textContent()),'Song 24','the queue goes on after the pressed song')
     assert.deepEqual(errors,[])
     await page.close()
   }
