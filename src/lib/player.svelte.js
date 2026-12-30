@@ -3,7 +3,7 @@ import { invoke, desktop, aac, STREAM } from './api.svelte.js'
 import { library, patchTrack, remember, save, toast } from './library.svelte.js'
 import { wear } from './color.js'
 import { beatAt, detectBeats, BEAT_STEP } from './beats.js'
-import { nav, go } from './nav.svelte.js'
+import { nav, go, places, restore } from './nav.svelte.js'
 
 export const player = $state({
   queue: [],
@@ -210,6 +210,10 @@ function adopt(track, media) {
 
 const details = (track) => invoke('lookup', { track: $state.snapshot(track) }).catch(() => null)
 
+/** What a song says about its artist's or album's page, to draw it with until the page itself is there. */
+export const seedOf = (kind, track) => kind === 'album' ? { kind, title: track.album, art: track.art }
+  : /[,&]| feat/.test(track.artist) ? null : { kind, title: track.artist, art: '' }
+
 /** Opens the page of a song's artist or album. Songs from bare links and files are looked up first. */
 export async function visit(kind, track) {
   let id = track[`${kind}Id`]
@@ -219,7 +223,7 @@ export async function visit(kind, track) {
     if (nav.view !== from) return
     if (kind === 'artist' || found?.album.toLowerCase() === track.album.toLowerCase()) id = found?.[`${kind}Id`]
   }
-  if (id) go(kind, { id })
+  if (id) go(kind, { id, seed: seedOf(kind, track) })
   else go('search', { q: kind === 'album' ? `${track.album} ${track.artist}` : track.artist, source: 'all' })
 }
 
@@ -456,6 +460,20 @@ function queueState() {
 function syncQueue() {
   if (iphone) return native('queue',queueState()).catch(toast)
 }
+/** iPhone: goes on with the song that played on while iOS ended the page, in the place it was in. */
+export async function resume() {
+  const { place, song } = await native('resume')
+  if (!song) return
+  const was = JSON.parse(place)
+  Object.assign(player, { queue: song.queue, index: song.index, repeat: song.repeat, loading: true, ...was?.player })
+  player.duration = current().duration
+  run = song.generation
+  wear(current())
+  if (was) restore(was.nav)
+  syncQueue() // the answer says how far the song is
+}
+/** What the app keeps for that moment, besides the song itself. */
+export const place = () => JSON.stringify({ player: { context: player.context, shuffle: player.shuffle }, nav: places() })
 let lastStart = -1
 // The iPhone hears the song a moment before it sounds and says when each beat falls. One that comes late counts from now.
 if (iphone) window.aftertoneBeat = (serial, hits) => {

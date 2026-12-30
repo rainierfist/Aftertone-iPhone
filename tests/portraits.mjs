@@ -63,7 +63,7 @@ try {
  await desktop.screenshot({path:'desktop-tilt.png'})
  await desktop.mouse.up()
  await desktop.locator('#search').fill('Drake')
- await desktop.locator('article .open').filter({hasText:'Drake'}).first().click()
+ await desktop.locator('.star .who').filter({hasText:'Drake'}).click()
  await desktop.getByText('Change picture').waitFor()
  await desktop.locator('.back img[data-set]').last().waitFor({timeout:30000})
  await desktop.waitForTimeout(1400)

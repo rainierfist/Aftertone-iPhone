@@ -17,6 +17,7 @@ export const library = $state({
   lyricSource: {}, // chosen lyric source index, by track id
   photos: {}, // chosen artist pictures, by name in lower case
   searched: [], // artists looked for, { id, name }, most recent first
+  recent: null, // what was opened from a search, cards or { kind: 'song', track }, most recent first; null before the first
 })
 
 export const local = $state({ tracks: [], scanning: false })
@@ -86,6 +87,18 @@ export async function scan() {
 export function searched(artist) {
   library.searched = [artist, ...library.searched.filter((a) => a.name !== artist.name)].slice(0, 20)
   save('searched')
+}
+
+const same = (a, b) => a.kind === b.kind && (a.track ? a.track.id === b.track.id : a.id === b.id)
+/** Recent searches. Artists looked for before the app kept them make the start. */
+export const recents = () => library.recent ?? library.searched.map(({ id, name }) => ({ kind: 'artist', id, title: name, subtitle: 'Artist', art: '' }))
+export function keepRecent(item) {
+  library.recent = [plain(item), ...recents().filter((r) => !same(r, item))].slice(0, 30)
+  save('recent')
+}
+export function dropRecent(item) {
+  library.recent = item ? recents().filter((r) => !same(r, item)) : []
+  save('recent')
 }
 
 /** The artists closest to the listener: recent plays and searches count most, then likes and playlists. */

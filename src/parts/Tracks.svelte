@@ -1,13 +1,17 @@
 <script>
   import Icon from './Icon.svelte'
   import Art from './Art.svelte'
-  import { player, current, playList, toggle, prepare, warm } from '../lib/player.svelte.js'
+  import Swap from './Swap.svelte'
+  import { player, current, playList, toggle, prepare, warm, enqueue, seedOf } from '../lib/player.svelte.js'
   import { isLiked, toggleLike } from '../lib/library.svelte.js'
+  import { tapLight } from '../lib/afterglow.js'
   import { nav, go, openMenu } from '../lib/nav.svelte.js'
   import { clock, named } from '../lib/format.js'
   import { melt, shift, calm } from '../lib/motion.js'
   import { untrack } from 'svelte'
-  let { tracks, radio = false, context = '', playlist = null, album = true } = $props()
+  // `ranked` keeps the numbers on a phone, `note` gives what stands in the place of the artist, and `played` hears
+  // of a song started here.
+  let { tracks, radio = false, context = '', playlist = null, album = true, ranked = false, note = null, played = null } = $props()
   const albums = $derived(album && tracks.some((t) => t.album))
   const isNow = (t) => current()?.id === t.id
 
@@ -20,8 +24,18 @@
   })
   const rows = $derived(named(tracks.slice(0, ready)))
   // The first rows of a new list rise in one after another. Rows that only move up later do not start over.
+  const again = untrack(() => nav.pages.find((p) => p.id === nav.shown)?.again)
   const enter = (li, i) => {
-    if (i < 14 && !calm.matches) li.animate([{ opacity: 0, translate: '0 14px' }, { opacity: 1, translate: '0 0' }], { duration: 500, delay: i * 28, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' })
+    if (i < 14 && !again && !calm.matches) li.animate([{ opacity: 0, translate: '0 14px' }, { opacity: 1, translate: '0 0' }], { duration: 500, delay: i * 28, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' })
+  }
+
+  // The light runs along the whole row from the button pressed.
+  let queued = $state('') // the row whose button shows that its song is lined up
+  function line(e, t, key) {
+    tapLight(e, e.currentTarget.closest('li'))
+    enqueue(t)
+    queued = key
+    setTimeout(() => queued === key && (queued = ''), 1600)
   }
 
   // Once the page rests, the first songs in sight are opened ahead of a click.
@@ -42,10 +56,10 @@
   }
 </script>
 
-<ol class={{ album: albums }} {@attach sight}>
+<ol class={{ album: albums, ranked }} {@attach sight}>
   {#each rows as { t, key }, i (key)}
-    <li class={{ now: isNow(t) }} animate:shift out:melt={{ ms: 160 }} {@attach (li) => enter(li, untrack(() => i))} onpointerenter={() => prepare(t)} onpointerleave={() => prepare()} oncontextmenu={(e) => openMenu(e, t, { playlist })}>
-      <button class="main" onclick={() => (isNow(t) ? toggle() : radio ? playList([t], 0, context) : playList(tracks, i, context))} aria-label="{isNow(t) && player.playing ? 'Pause' : 'Play'} {t.title} by {t.artist}">
+    <li class={{ now: isNow(t) }} animate:shift out:melt={{ ms: 260 }} {@attach (li) => enter(li, untrack(() => i))} onpointerenter={() => prepare(t)} onpointerleave={() => prepare()} oncontextmenu={(e) => openMenu(e, t, { playlist })}>
+      <button class="main" onclick={() => { played?.(t); isNow(t) ? toggle() : radio ? playList([t], 0, context) : playList(tracks, i, context) }} aria-label="{isNow(t) && player.playing ? 'Pause' : 'Play'} {t.title} by {t.artist}">
         <span class="n">
           <i class="dim">{i + 1}</i>
           <b>{#if isNow(t) && player.playing}<u><i></i><i></i><i></i></u>{:else}<Icon name="play" size={16} />{/if}</b>
@@ -55,26 +69,29 @@
       </button>
       <span class="artist clip dim">
         {#if t.explicit}<abbr title="Explicit">E</abbr>{/if}
-        {#if t.artistId}<button class="link" onclick={() => go('artist', { id: t.artistId })}>{t.artist}</button>{:else}{t.artist}{/if}
+        {#if note}<Swap text={note(t)} />
+        {:else if t.artistId}<button class="link" onclick={() => go('artist', { id: t.artistId, seed: seedOf('artist', t) })}>{t.artist}</button>{:else}{t.artist}{/if}
       </span>
       {#if albums}
         <span class="clip dim">
-          {#if t.albumId}<button class="link" onclick={() => go('album', { id: t.albumId })}>{t.album}</button>{:else}{t.album}{/if}
+          {#if t.albumId}<button class="link" onclick={() => go('album', { id: t.albumId, seed: seedOf('album', t) })}>{t.album}</button>{:else}{t.album}{/if}
         </span>
       {/if}
-      <button class={['icon heart', { on: isLiked(t) }]} onclick={() => toggleLike(t)} aria-label={isLiked(t) ? 'Remove from liked songs' : 'Like'}>
-        <Icon name={isLiked(t) ? 'hearted' : 'heart'} />
-      </button>
+      <span class="quick">
+        <button class={['icon heart', { on: isLiked(t) }]} onclick={(e) => { if (!isLiked(t)) tapLight(e, e.currentTarget.closest('li')); toggleLike(t) }} aria-label="{isLiked(t) ? 'Unlike' : 'Like'} {t.title}"><Icon name={isLiked(t) ? 'hearted' : 'heart'} size={19} /></button>
+        <button class="icon" data-menu onclick={(e) => openMenu(e, t, { lists: true })} aria-label="Add {t.title} to a playlist"><Icon name="plus" size={20} /></button>
+        <button class={['icon', { on: queued === key }]} onclick={(e) => line(e, t, key)} aria-label="Add {t.title} to the queue"><Icon name={queued === key ? 'check' : 'queue'} size={20} /></button>
+      </span>
       <span class="time dim">{t.duration ? clock(t.duration) : ''}</span>
-      <button class="icon" onclick={(e) => openMenu(e, t, { playlist })} aria-label="More for {t.title}"><Icon name="more" /></button>
+      <button class="icon dots" data-menu onclick={(e) => openMenu(e, t, { playlist })} aria-label="More for {t.title}"><Icon name="more" /></button>
     </li>
   {/each}
 </ol>
 
 <style>
   ol { list-style: none; padding: 0; margin: 0 -10px; }
-  li { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) 34px 48px 34px; gap: 14px; align-items: center; height: 54px; padding: 0 10px; border-radius: 8px; content-visibility: auto; contain-intrinsic-size: auto 54px; }
-  .album li { grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 3fr) 34px 48px 34px; }
+  li { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) auto 48px 34px; gap: 14px; align-items: center; height: 54px; padding: 0 10px; border-radius: 10px; position: relative; content-visibility: auto; contain-intrinsic-size: auto 54px; }
+  .album li { grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 3fr) auto 48px 34px; }
   li:hover, li:focus-within { background: var(--raise); }
   .main { display: flex; align-items: center; gap: 14px; min-width: 0; height: 100%; }
   .title { font-weight: 550; }
@@ -92,16 +109,23 @@
   li:hover .n b, .now .n b { opacity: 1; }
   .now .n b { color: var(--accent); }
   .time { text-align: right; font-variant-numeric: tabular-nums; }
-  .heart:not(.on) { opacity: 0; }
-  li:hover .heart, .heart:focus-visible { opacity: 1; }
+  .quick { display: flex; }
+  .quick .icon:not(.on) { opacity: 0; }
+  li:hover .quick .icon, .quick .icon:focus-visible { opacity: 1; }
+  @media (hover: none) { .quick .icon.icon { opacity: 1; } }
   abbr { display: inline-grid; place-items: center; width: 15px; height: 15px; margin-right: 7px; flex: none; border-radius: 3px; background: var(--line); font-size: 10px; font-weight: 700; text-decoration: none; }
   @media (max-width: 760px) {
-    ol li, .album li { grid-template-columns: minmax(0, 1fr) 44px; gap: 0 4px; height: 60px; }
+    ol li, .album li { grid-template-columns: minmax(0, 1fr) auto 34px; gap: 0 4px; height: 60px; padding-right: 4px; }
     .main { grid-row: 1 / 3; }
-    .n, .heart, .time, .artist ~ .clip { display: none; }
-    .artist { position: absolute; left: 64px; right: 60px; bottom: 9px; font-size: 13px; pointer-events: none; }
+    .n, .time, .artist ~ .clip { display: none; }
+    .ranked .n { display: grid; width: 20px; margin-right: -4px; }
+    .artist { position: absolute; left: 64px; right: 146px; bottom: 9px; font-size: 13px; pointer-events: none; }
+    .ranked .artist { left: 94px; }
+    .main { gap: 14px; }
+    .quick .icon.icon { opacity: 1; }
     .title { align-self: start; margin-top: 9px; font-size: 16px; line-height: 1.35; }
-    li { position: relative; grid-template-rows: 1fr; }
-    li > .icon:last-child { width: 44px; height: 44px; }
+    li { grid-template-rows: 1fr; }
+    /* As tall as the row, so a finger finds them side by side. */
+    .icon { width: 34px; height: 56px; border-radius: 14px; }
   }
 </style>

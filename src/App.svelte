@@ -24,7 +24,8 @@
   import { phonePress } from './lib/afterglow.js'
   import { desktop, invoke } from './lib/api.svelte.js'
   import { library, load, toast, toasts } from './lib/library.svelte.js'
-  import { player, audio, toggle, next, previous, seek, setVolume, current } from './lib/player.svelte.js'
+  import { player, audio, toggle, next, previous, seek, setVolume, current, resume, place } from './lib/player.svelte.js'
+  import { iphone, native } from './lib/iphone.js'
   function scrollActivity(node) {
     let timer
     function show() {
@@ -73,10 +74,19 @@
     return () => clearTimeout(t)
   })
 
-  load().catch((e) => toast(`Your library could not be read: ${e}`)).finally(() => {
+  const loaded = load().catch((e) => toast(`Your library could not be read: ${e}`))
+  Promise.all([loaded, iphone && resume().catch(() => {})]).then(() => {
     audio.volume = library.volume ** 2
     ready = true
     if (desktop && library.phone) invoke('phone_start').catch((e) => toast(`Your iPhone can't connect right now. ${e}`))
+  })
+
+  // iOS may end the page at any moment, so the app always knows where it was (see `resume`).
+  if (iphone) $effect(() => {
+    if (!ready) return
+    const now = place()
+    const t = setTimeout(() => native('place', { place: now }).catch(() => {}), 200)
+    return () => clearTimeout(t)
   })
 
   // The audio element reports time four times a second; lyrics need finer steps.
@@ -115,7 +125,7 @@
     {#if ready}
       {#each nav.pages as p (p.id)}
         {@const view = p.left?.view ?? nav.view}
-        <div class={['pageView', { left: p.left }]} data-page={p.id} data-mobile-page={p.id ? (p.left ? null : view.name) : 'home'} style={p.left && `top: ${p.left.top}px; ${p.left.inks}`}
+        <div class={['pageView', { left: p.left, again: p.again }]} data-page={p.id} data-mobile-page={p.id ? (p.left ? null : view.name) : 'home'} style={p.left && `top: ${p.left.top}px; ${p.left.inks}`}
           hidden={p.id !== nav.shown && !p.left} aria-hidden={!!p.left}>
           {#if !p.id}<Home active={nav.view.name === 'home'} />
           {:else if view.name === 'search'}<Search q={view.q} source={view.source} />
@@ -141,7 +151,7 @@
     <div class="phoneDock" inert={nav.stage}><PhoneBar /></div>
   {:else}<Dock />{/if}
 </div>
-{#if nav.menu}<Menu />{/if}
+{#key nav.menu}{#if nav.menu}<Menu />{/if}{/key}
 {#if nav.versions}<Versions close={() => (nav.versions = false)} />{/if}
 <div class="toasts" role="status">{#each toasts as t (t.id)}<p out:fold={{ ms: 240 }}>{t.text}</p>{/each}</div>
 

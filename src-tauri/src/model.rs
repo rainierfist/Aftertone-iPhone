@@ -38,6 +38,13 @@ pub struct Card {
     pub title: String,
     pub subtitle: String,
     pub art: String,
+    /// For an artist's own releases: album, single, ep or compile, the day it came out, and how many like it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub form: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub date: Option<String>,
+    #[serde(skip)]
+    pub fans: u64,
 }
 
 #[derive(Serialize, Clone, Default, Debug)]

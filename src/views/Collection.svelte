@@ -1,6 +1,6 @@
 <script>
   import { iphone } from '../lib/iphone.js'
-  import { invoke } from '../lib/api.svelte.js'
+  import { page, recall } from '../lib/api.svelte.js'
   import { desktop } from '../lib/api.svelte.js'
   import { open } from '@tauri-apps/plugin-dialog'
   import Icon from '../parts/Icon.svelte'
@@ -17,7 +17,9 @@
   import Backdrop from '../parts/Backdrop.svelte'
   import { total } from '../lib/format.js'
   let { view } = $props()
-  let remote = $state(null)
+  // What to ask for this page. One seen before is there at once.
+  const asks = () => ({ album: ['album', { id: view.id }], playlist: ['playlist', { id: view.id }], mix: ['mix', { id: view.id }], link: ['open_link', { url: view.url }] })[view.name]
+  let remote = $state.raw(asks() ? recall(...asks()) ?? null : null)
   let error = $state('')
   let sure = $state(false)
   let editing = $state(false)
@@ -29,16 +31,16 @@
     : view.name === 'history' ? { kind: 'Collection', title: 'Recently played', tracks: library.history, empty: 'Songs you play show up here.' }
     : view.name === 'files' ? iphone ? { kind:'On this iPhone', title:'Downloads', tracks:local.tracks, empty:'Open a song menu and choose Save offline.' } : { kind: 'On this PC', title: 'Your files', tracks: local.tracks, empty: local.scanning ? 'Reading your music…' : 'Add a folder of FLAC, MP3 or M4A files. When you own a song, Aftertone plays your copy first.' }
     : mine ? { kind: mine.kind || 'Your playlist', title: mine.title, subtitle: mine.subtitle, detail: mine.detail, art: mine.art, count: mine.count, tracks: mine.tracks, empty: nav.phone ? 'Tap the three dots beside any song and pick this playlist.' : 'Right-click any song to add it here.' }
-    : remote ?? (view.seed && !error ? { kind: view.seed.kind === 'album' ? 'Album' : 'Playlist', title: view.seed.title, subtitle: '', art: view.seed.art, tracks: [], empty: 'Loading…' } : null))
+    : remote ?? (view.seed && !error ? { kind: { album: 'Album', mix: 'Radio' }[view.seed.kind] ?? 'Playlist', title: view.seed.title, subtitle: '', art: view.seed.art, tracks: [], empty: 'Loading…' } : null))
   const art = $derived(mine?.cover || view.seed?.art || data?.art || data?.tracks.find((t) => t.art)?.art)
 
   $effect(() => {
     const id = ++run
-    remote = null
+    const ask = asks()
+    remote = (ask && recall(...ask)) ?? null
     error = ''
     sure = false
-    const ask = { album: () => invoke('album', { id: view.id }), playlist: () => invoke('playlist', { id: view.id }), link: () => invoke('open_link', { url: view.url }) }[view.name]
-    ask?.().then((r) => id === run && (remote = r), (e) => id === run && (error = e))
+    if (ask && !remote) page(...ask).then((r) => id === run && (remote = r), (e) => id === run && (error = e))
   })
 
   function keep() {
@@ -82,7 +84,7 @@
         {#if mine}<input class="name" value={mine.title} onchange={(e) => { mine.title = e.target.value.trim() || mine.title; save() }} aria-label="Playlist name" />
         {:else}<Poster text={data.title} />{/if}
         <p>
-          {#if data.artistId}<button class="link" onclick={() => go('artist', { id: data.artistId })}>{data.subtitle}</button>{:else if data.subtitle}{data.subtitle}{/if}
+          {#if data.artistId}<button class="link" onclick={() => go('artist', { id: data.artistId, seed: { title: data.subtitle, art: '' } })}>{data.subtitle}</button>{:else if data.subtitle}{data.subtitle}{/if}
           <span class="dim">{data.tracks.length || !view.seed ? total(data.tracks) : '\u00a0'}{mine ? ` · Made ${madeOn(mine).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}` : data.detail ? `, ${data.detail}` : ''}</span>
         </p>
         {#if mine?.detail}<p class="about" transition:fold>{mine.detail}</p>{/if}

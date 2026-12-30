@@ -3,7 +3,7 @@
   import { patchTrack } from '../lib/library.svelte.js'
   import { tilt, melt, calm } from '../lib/motion.js'
   import { sized } from '../lib/format.js'
-  import { isBlank, photoOf, picked } from '../lib/pictures.js'
+  import { isBlank, photoOf, coverOf, picked } from '../lib/pictures.js'
   // `artist` is the name when the picture shows a person.
   // `track` may lack artwork when it came from a Spotify playlist; its cover is fetched once visible.
   let { url = '', track = null, size = 40, round = false, lean = false, artist = '' } = $props()
@@ -17,7 +17,7 @@
     const [name, own] = [artist, url]
     face = ''
     if (name) isBlank(own, px).then(async (blank) => {
-      const other = blank && (await photoOf(name, own))
+      const other = blank && ((await photoOf(name, own)) || (await coverOf(name)))
       if (other && own === url) face = other
     })
   })
@@ -26,6 +26,7 @@
   function retry() {
     failed = src
     if (++tries < 4) setTimeout(() => (failed = ''), 2500 * tries)
+    else if (artist && !face) coverOf(artist).then((cover) => (face = cover))
   }
 
   // A picture still on its way fades in when it is there; the one before it stays beneath until then.
@@ -62,6 +63,7 @@
   span { display: block; position: relative; width: var(--size); aspect-ratio: 1; border-radius: 5px; overflow: hidden; background: var(--raise); flex: none; }
   .lean { transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); position: relative; will-change: transform; }
   .lean::after { content: ''; position: absolute; inset: 0; border-radius: inherit; opacity: 0; transition: opacity 0.35s; pointer-events: none; background: radial-gradient(circle at var(--lx, 50%) var(--ly, 50%), rgb(255 255 255 / 0.32), transparent 55%); mix-blend-mode: soft-light; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.25); }
+  @media (hover: none) { .lean { transform: none; will-change: auto; } } /* a layer of its own for every cover is too much for a phone */
   .lean:global([data-lit])::after { opacity: 1; }
   .round { border-radius: 50%; }
   img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }

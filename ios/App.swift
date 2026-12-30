@@ -2,6 +2,7 @@ import UIKit
 import WebKit
 import UniformTypeIdentifiers
 import AVFoundation
+import AVKit
 
 typealias JSON = [String:Any]
 let files = FileManager.default
@@ -119,6 +120,8 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
     var downloads = Set<String>()
     var library: JSON = [:]
     var revision = 1
+    var place = "null" // where the page was, as it last said
+    var gone = false // iOS ended the page while the app was in the background
     let db = root.appendingPathComponent("library.json")
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -139,15 +142,23 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
         web.scrollView.isScrollEnabled = false
         web.scrollView.bounces = false
         NotificationCenter.default.addObserver(self,selector:#selector(settle),name:UIResponder.keyboardDidHideNotification,object:nil)
+        NotificationCenter.default.addObserver(self,selector:#selector(back),name:UIApplication.willEnterForegroundNotification,object:nil)
         web.isOpaque = false
         view.backgroundColor = .black
         view.addSubview(web)
         music.attach(web)
         Task {
             _ = try? await engine("initCacheDir",["dir":root.path])
-            web.load(URLRequest(url:URL(string:"aftertone://app/index.html")!))
+            open()
         }
     }
+    private func open() { web.load(URLRequest(url:URL(string:"aftertone://app/index.html")!)) }
+    // iOS ends the page when memory runs short, most of all in the background, while the song goes on. The page
+    // starts anew and picks up the song and its place through "resume".
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        if UIApplication.shared.applicationState == .background { gone = true } else { open() }
+    }
+    @objc private func back() { if gone { gone = false; open() } }
     @objc private func settle() { web.scrollView.setContentOffset(.zero,animated:false) }
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy)->Void) {
@@ -204,6 +215,26 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
             let photo = Data(base64Encoded:a["data"] as? String ?? "") ?? Data()
             let found = try await Task.detached(priority:.utility) { try faces(in:photo) }.value
             return ["hair":1.2,"faces":found] as JSON // Apple draws the box from brow to chin
+        case "place":
+            place = a["place"] as? String ?? "null"
+            return true
+        case "resume":
+            return ["place":place,"song":music.now ?? NSNull()] as JSON
+        case "watch":
+            let id = try youtubeID(["id":"yt:"+(a["videoId"] as? String ?? "")])
+            guard let found = try await engine("resolveInnertubeVideo",["videoId":id]).value as? JSON,
+                  let text = found["url"] as? String, let url = URL(string:text), url.scheme == "https"
+            else { throw Problem.message("This video can't be shown here.") }
+            // Shown once it can play, so that a refused one leaves the song and the page as they are.
+            let video = AVPlayer(url:url)
+            for _ in 0..<80 where video.currentItem?.status == .unknown { try await Task.sleep(nanoseconds:100_000_000) }
+            guard video.currentItem?.status == .readyToPlay else { throw Problem.message("This video can't be shown here.") }
+            music.rest()
+            let film = AVPlayerViewController()
+            film.updatesNowPlayingInfoCenter = false // the song keeps its place on the lock screen
+            film.player = video
+            present(film,animated:true) { video.play() }
+            return true
         case "ahead":
             music.guess(a["tracks"] as? [JSON] ?? [])
             return true

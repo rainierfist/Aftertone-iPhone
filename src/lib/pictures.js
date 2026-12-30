@@ -55,12 +55,23 @@ export function photoOf(name, own) {
 // Apple's photos are square and made for circles. Next comes the artist's own picture from Deezer's second
 // address, which often still has it when the first one went blank, then YouTube Music's wide banner.
 async function search(name, own = '') {
+  if (!own) own = await invoke('portrait', { id: null, name }).catch(() => '')
+  if (own && !(await isBlank(own, 500))) return keep(name, own)
   const others = await invoke('more_photos', { name }).catch(() => [])
   const twin = own.replace('//cdn-images.', '//e-cdns-images.')
   const url = others.find((u) => u.includes('mzstatic.com')) ?? ((await isBlank(twin, 1000)) ? others[0] : twin) ?? ''
-  if (url) {
-    found[name] = url
-    localStorage.setItem('portraits', JSON.stringify(found))
-  } else asked.delete(name) // worth another try later
+  return url ? keep(name, url) : (asked.delete(name), '') // none is worth another try later
+}
+
+function keep(name, url) {
+  found[name] = url
+  localStorage.setItem('portraits', JSON.stringify(found))
   return url
+}
+
+// Nobody has a photo of some artists. In their circle stands the cover of one of their songs.
+const covers = new Map()
+export function coverOf(name) {
+  if (!covers.has(name)) covers.set(name, invoke('cover_by', { name }).catch(() => (covers.delete(name), '')))
+  return covers.get(name)
 }

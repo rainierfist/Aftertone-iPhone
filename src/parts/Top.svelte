@@ -42,6 +42,11 @@
     submit()
     field.focus()
   }
+  // A field that is empty when it is picked shows the recent searches.
+  function focused() {
+    nav.typing = true
+    if (!text && nav.view.name !== 'search') go('search', { q: '', source: 'all' })
+  }
   function typed() {
     clearTimeout(timer)
     if (!isLink(text)) timer = setTimeout(submit, iphone ? 350 : 150)
@@ -55,7 +60,7 @@
     {#if !nav.phone}<button class="icon" disabled={!nav.forward.length} onclick={() => step('forward', 'back')} aria-label="Forward"><Icon name="forward" /></button>{/if}
     <form class={['glass', { pending: busy.count }]} {@attach glass} onsubmit={(e) => { e.preventDefault(); submit() }}>
       <Icon name="search" />
-      <input id="search" bind:this={field} bind:value={text} oninput={typed} placeholder={nav.phone ? 'Search or paste a link' : 'Search, or paste a link from any music service'} spellcheck="false" autocomplete="off" aria-label="Search or paste a link" />
+      <input id="search" bind:this={field} bind:value={text} oninput={typed} onfocus={focused} onblur={() => (nav.typing = false)} placeholder={nav.phone ? 'Search or paste a link' : 'Search, or paste a link from any music service'} spellcheck="false" autocomplete="off" aria-label="Search or paste a link" />
       {#if link}<button class="open" transition:melt={{ grow: 0.8 }}>Open link</button>{/if}
       <!-- Pressing it must not take the field's focus, or a phone's keyboard would drop and rise again. -->
       {#if text}<button type="button" class="clear" transition:melt={{ grow: 0.6, ms: 180 }} onmousedown={(e) => e.preventDefault()} onclick={clear} aria-label="Clear search"><i><Icon name="close" size={14} /></i></button>{/if}

@@ -28,7 +28,7 @@
         <button class="clip dim link" onclick={() => visit('artist', track)}><Swap text={track.artist} /></button>
       </div>
       <button class={['icon', { on: isLiked(track) }]} onclick={(e) => { if (!isLiked(track)) afterglow(bar, e.currentTarget); toggleLike(track) }} aria-label={isLiked(track) ? 'Remove from liked songs' : 'Like'}><Icon name={isLiked(track) ? 'hearted' : 'heart'} /></button>
-      <button class="icon" onclick={(e) => openMenu(e, track)} aria-label="More"><Icon name="more" /></button>
+      <button class="icon" data-menu onclick={(e) => openMenu(e, track)} aria-label="More"><Icon name="more" /></button>
     {:else}<p class="dim">Pick a song to load the player</p>{/if}
   </div>
   <div class="controls">

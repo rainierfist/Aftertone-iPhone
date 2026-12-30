@@ -2,8 +2,8 @@ import { tick } from 'svelte'
 import { travel, calm } from './motion.js'
 
 // `pages` are the pages in the window: Home, which stays for good, the one on show, and for a moment the one it
-// replaces. That one has `left`: what it showed and where it stood.
-export const nav = $state({ view: { name: 'home' }, pages: [{ id: 0, left: null }], shown: 0, back: [], forward: [], side: null, stage: false, panel: 'deck', menu: null, versions: false, offer: null, phone: false, moving: false })
+// replaces. That one has `left`: what it showed and where it stood. A page returned to is drawn `again`: whole at once.
+export const nav = $state({ view: { name: 'home' }, pages: [{ id: 0, left: null }], shown: 0, back: [], forward: [], side: null, stage: false, panel: 'deck', menu: null, versions: false, offer: null, typing: false, phone: false, moving: false })
 
 const narrow = matchMedia('(max-width: 760px)')
 nav.phone = narrow.matches
@@ -29,7 +29,7 @@ let arriving = null
 // The page being left keeps its colours while everything else takes those of the next.
 const INKS = ['bg', 'raise', 'solid', 'hover', 'line', 'text', 'dim', 'accent', 'on-accent', 'ink', 'ink-1', 'ink-2'].map((n) => `--${n}`)
 const inks = () => { const now = getComputedStyle(document.documentElement); return INKS.map((n) => `${n}:${now.getPropertyValue(n)}`).join(';') }
-async function show(view, { x = 0, y = 0, scroll = 0, still = false } = {}) {
+async function show(view, { x = 0, y = 0, scroll = 0, still = false, again = false } = {}) {
   const id = ++turn
   const main = document.querySelector('main')
   const find = (page) => main.querySelector(`[data-page="${page}"]`)
@@ -42,7 +42,7 @@ async function show(view, { x = 0, y = 0, scroll = 0, still = false } = {}) {
   if (!still) old.left = { view: nav.view, top: scroll - stood, inks: inks() }
   nav.view = view
   nav.shown = view.name === 'home' ? 0 : id
-  if (nav.shown) nav.pages.push({ id, left: null })
+  if (nav.shown) nav.pages.push({ id, left: null, again })
   if (still) settle()
   if (!still) hold(480)
   await tick()
@@ -50,9 +50,10 @@ async function show(view, { x = 0, y = 0, scroll = 0, still = false } = {}) {
   main.scrollTop = scroll
   if (still) return
   old.left.top = main.scrollTop - stood
-  const leaving = find(old.id).animate([{ opacity: seen }, { opacity: 0 }], { duration: 170, easing: 'ease-out', fill: 'forwards' })
+  // Both pages move the same way, as one.
+  const leaving = find(old.id).animate([{ opacity: seen, translate: '0px 0px' }, { opacity: 0, translate: `${-x / 2}px 0px` }], { duration: 200, easing: 'cubic-bezier(.4,0,.8,.6)', fill: 'forwards' })
   const coming = find(nav.shown).animate([{ opacity: 0, translate: `${x}px ${y}px` }, { opacity: 1, translate: '0px 0px' }],
-    { duration: 340, delay: 50, easing: 'cubic-bezier(.2,.75,.25,1)', fill: 'backwards' })
+    { duration: 380, delay: 60, easing: 'cubic-bezier(.16,.8,.24,1)', fill: 'backwards' })
   leaving.pause()
   coming.pause()
   arriving = coming
@@ -70,7 +71,7 @@ function settle() {
 
 // The arrows lead through places: a page, or the full player over a page with the `player` panel it showed. The page
 // under the open player is always the latest place in `back`.
-const here = () => ({ ...nav.view, ...(nav.phone && { scrollY: document.querySelector('main')?.scrollTop || 0 }), ...(nav.stage && { player: nav.panel }) })
+const here = () => ({ ...nav.view, scrollY: document.querySelector('main')?.scrollTop || 0, ...(nav.stage && { player: nav.panel }) })
 const same = (a, b) => ['name', 'id', 'q', 'url'].every((k) => a[k] === b[k])
 
 export function go(name, params = {}, from = null) {
@@ -93,8 +94,10 @@ export function dismiss(gone) {
   nav.forward = nav.forward.filter(kept)
   const last = nav.back.at(-1)
   const to = last?.name === 'library' && !last.player ? nav.back.pop() : { name: 'library' }
-  return show(to, { x: -14, scroll: to.scrollY })
+  return show(to, { x: -SIDE, scroll: to.scrollY, again: true })
 }
+
+const SIDE = 44 // how far a page comes in from the side its arrow points to
 
 // When a step leads to the player over another page, that page waits until the player has covered it.
 let covered = null
@@ -108,9 +111,9 @@ export function step(from, to) {
   settled()
   const { player, ...view } = nav[from].pop()
   nav[to].push(here())
-  const turnTo = (x = 0) => same(view, nav.view) || show(view, { x, scroll: view.scrollY })
+  const turnTo = (x = 0) => same(view, nav.view) || show(view, { x, scroll: view.scrollY, again: true })
   if (!player) {
-    turnTo(view.name === 'home' ? 0 : from === 'back' ? -14 : 14)
+    turnTo(from === 'back' ? -SIDE : SIDE)
     nav.stage = false
     return
   }
@@ -119,6 +122,15 @@ export function step(from, to) {
   nav.stage = true
   const timer = setTimeout(settled, 700)
   covered = () => { clearTimeout(timer); turnTo() }
+}
+
+/** The places, for a page that has to start anew, and back to them. */
+export const places = () => ({ view: nav.view, back: nav.back.slice(-30), forward: nav.forward.slice(-30), stage: nav.stage, panel: nav.panel })
+export function restore(was) {
+  Object.assign(nav, was)
+  if (was.view.name === 'home') return
+  nav.shown = ++turn
+  nav.pages.push({ id: turn, left: null, again: true })
 }
 
 /** Opens a page; choosing the one already open leads back to its top. */
@@ -139,8 +151,10 @@ export function showStage(on) {
   nav.stage = true
 }
 
+/** Opens a song's menu beside the button pressed (a second press closes it) or, for a right click, at the pointer. */
 export function openMenu(event, track, extra = {}) {
   event.preventDefault()
-  event.stopPropagation()
-  nav.menu = { x: event.clientX, y: event.clientY, track, ...extra }
+  const button = event.type === 'click' ? event.currentTarget : null
+  if (button && nav.menu?.button === button) return void (nav.menu = null)
+  nav.menu = { button, x: event.clientX, y: event.clientY, track, ...extra }
 }

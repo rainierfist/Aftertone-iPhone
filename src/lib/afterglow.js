@@ -26,6 +26,13 @@ export function phonePress(event) {
   })
 }
 
+/** A tap's own light: the tabs' short wave, from where the finger came down across `node`. */
+export function tapLight(e, node = e.currentTarget) {
+  if (calm.matches) return
+  afterglow(node, e.clientX ? e : e.currentTarget)
+  node.lastElementChild.classList.add('tabWave')
+}
+
 // The app's signature. When something completes, a wave of light in the song's colours crosses the
 // surface it happened on, then stays on the rim for a moment. `from` is the event or element it starts at.
 export function afterglow(node, from) {

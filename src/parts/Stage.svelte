@@ -83,7 +83,7 @@
       <header>
         <button class="icon" onclick={() => showStage(false)} aria-label="Close player"><Icon name="down" size={26} /></button>
         <span class="clip dim">{player.context}</span>
-        <button class="icon" onclick={(e) => openMenu(e, track)} aria-label="More"><Icon name="more" size={24} /></button>
+        <button class="icon" data-menu onclick={(e) => openMenu(e, track)} aria-label="More"><Icon name="more" size={24} /></button>
       </header>
       <div class="view">
         <!-- The disc player stays ready beneath the other views, so each of them only fades over it. -->

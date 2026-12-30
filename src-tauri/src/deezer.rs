@@ -56,10 +56,13 @@ fn cards(v: &Value, kind: &'static str) -> Vec<Card> {
         subtitle: match kind {
             "album" => c["artist"]["name"].as_str().map(String::from)
                 .unwrap_or_else(|| s(&c["release_date"]).chars().take(4).collect()),
-            "playlist" => format!("{} songs", c["nb_tracks"]),
+            "playlist" => c["nb_tracks"].as_u64().map_or("Playlist".into(), |n| format!("{n} songs")),
             _ => "Artist".into(),
         },
         art: [&c["cover_big"], &c["picture_big"]].iter().find_map(|a| a.as_str()).unwrap_or_default().into(),
+        form: c["record_type"].as_str().map(String::from),
+        date: c["release_date"].as_str().map(String::from),
+        fans: c["fans"].as_u64().unwrap_or(0),
     }).collect()
 }
 
@@ -260,17 +263,58 @@ pub async fn playlist(ctx: &Ctx, id: u64) -> R<Collection> {
     })
 }
 
+/// An artist's page. The releases come most liked first, each once.
 pub async fn artist(ctx: &Ctx, id: u64) -> R<Value> {
     let (a, top, albums, related) = futures::try_join!(
         get(ctx, format!("/artist/{id}"), &[]),
         get(ctx, format!("/artist/{id}/top"), &[("limit", "20")]),
-        get(ctx, format!("/artist/{id}/albums"), &[("limit", "60")]),
+        get(ctx, format!("/artist/{id}/albums"), &[("limit", "100")]),
         get(ctx, format!("/artist/{id}/related"), &[("limit", "12")]),
     )?;
+    let mut albums = cards(&albums, "album");
+    albums.sort_by_key(|c| std::cmp::Reverse(c.fans));
+    let mut seen = std::collections::HashSet::new();
+    albums.retain(|c| seen.insert((c.title.to_lowercase(), c.form.clone())));
     Ok(json!({
         "id": id, "name": a["name"], "art": a["picture_xl"], "fans": a["nb_fan"],
-        "tracks": crate::matching::tidy(tracks(&top), ""), "albums": cards(&albums, "album"), "related": cards(&related, "artist"),
+        "tracks": crate::matching::tidy(tracks(&top), ""), "albums": albums, "related": cards(&related, "artist"),
     }))
+}
+
+/// Playlists an artist is on, after a radio of their own.
+pub async fn featuring(ctx: &Ctx, id: u64, name: &str, art: &str) -> R<Vec<Card>> {
+    let lists = get(ctx, format!("/artist/{id}/playlists"), &[("limit", "12")]).await?;
+    let mut out = vec![Card { kind: "mix", id, title: format!("{name} radio"), subtitle: "Radio".into(), art: art.into(), ..Default::default() }];
+    out.extend(cards(&lists, "playlist"));
+    Ok(out)
+}
+
+/// The radio of an artist: their songs among ones like them.
+pub async fn mix(ctx: &Ctx, id: u64) -> R<Collection> {
+    let (a, t) = futures::try_join!(
+        get(ctx, format!("/artist/{id}"), &[]),
+        get(ctx, format!("/artist/{id}/radio"), &[("limit", "40")]),
+    )?;
+    Ok(Collection {
+        kind: "Radio".into(), title: format!("{} radio", s(&a["name"])), subtitle: s(&a["name"]),
+        art: s(&a["picture_xl"]), artist_id: Some(id), tracks: tracks(&t), ..Default::default()
+    })
+}
+
+/// Albums of others with a song this artist is a guest on, the most played first.
+pub async fn appears(ctx: &Ctx, name: &str) -> R<Vec<Card>> {
+    let me = name.to_lowercase();
+    let v = get(ctx, "/search", &[("q", format!("track:\"feat. {name}\"").as_str()), ("limit", "100"), ("order", "RANKING")]).await?;
+    let mut hits: Vec<&Value> = list(&v).iter().filter(|t| {
+        let title = s(&t["title"]).to_lowercase();
+        s(&t["artist"]["name"]).to_lowercase() != me && title.find("feat").is_some_and(|i| title[i..].contains(&me))
+    }).collect();
+    hits.sort_by_key(|t| std::cmp::Reverse(t["rank"].as_u64()));
+    let mut seen = std::collections::HashSet::new();
+    Ok(hits.into_iter().filter(|t| seen.insert(s(&t["album"]["title"]).to_lowercase())).take(12).map(|t| Card {
+        kind: "album", id: t["album"]["id"].as_u64().unwrap_or(0), title: s(&t["album"]["title"]),
+        subtitle: s(&t["artist"]["name"]), art: s(&t["album"]["cover_big"]), ..Default::default()
+    }).collect())
 }
 
 /// The photo of a song's artist, by id or by exact name. Empty when Deezer has none.
@@ -284,6 +328,13 @@ pub async fn portrait(ctx: &Ctx, id: Option<u64>, name: &str) -> R<Value> {
     };
     let art = s(&a["picture_xl"]);
     Ok(json!(if art.contains("/artist//") { String::new() } else { art })) // a missing photo is a grey figure
+}
+
+/// The cover of an artist's best known song, for one nobody has a photo of.
+pub async fn cover_by(ctx: &Ctx, name: &str) -> R<String> {
+    let v = get(ctx, "/search", &[("q", name), ("limit", "10")]).await?;
+    let me = name.trim().to_lowercase();
+    Ok(list(&v).iter().find(|t| s(&t["artist"]["name"]).to_lowercase() == me).map(|t| s(&t["album"]["cover_big"])).unwrap_or_default())
 }
 
 pub async fn single(ctx: &Ctx, id: &str) -> R<Track> {

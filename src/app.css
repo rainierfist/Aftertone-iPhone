@@ -76,11 +76,15 @@ img { display: block; -webkit-user-drag: none; }
 .icon:active:not(:disabled) { transform: scale(0.86); }
 .icon { transition: color 0.15s, background 0.15s, transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.6); }
 .icon.on svg { animation: pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.6); }
-.toasts p, dialog[open], .menu { animation: rise 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
+.toasts p, dialog[open] { animation: rise 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
 article:nth-child(-n + 8) > .open { animation: rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) calc(min(sibling-index(), 14) * 28ms) backwards; }
 @keyframes pop { 40% { transform: scale(1.28); } }
 .note { animation: rise 0.34s cubic-bezier(0.16, 1, 0.3, 1); }
 @keyframes rise { from { opacity: 0; translate: 0 14px; } }
+/* A page returned to is there at once; nothing on it arrives a second time. */
+.again :is(article > .open, .note, h1 .line > span, .back i) { animation: none; }
+.again .back img { animation: fadeIn 0.2s ease-out; }
+@keyframes fadeIn { from { opacity: 0; } }
 ::view-transition-old(root) { animation: 0.16s ease-in both fade; }
 ::view-transition-new(root) { animation: 0.34s cubic-bezier(0.16, 1, 0.3, 1) both arrive; }
 ::view-transition-group(cover) { animation-duration: 0.46s; animation-timing-function: cubic-bezier(0.2, 0.85, 0.2, 1); }
@@ -109,6 +113,11 @@ article:nth-child(-n + 8) > .open { animation: rise 0.5s cubic-bezier(0.16, 1, 0
 .after.tabWave i:first-child { --lit: .52; animation-duration: 660ms; }
 .after.tabWave i:last-child { padding: 1px; animation-duration: 850ms; }
 @keyframes linger { 0% { opacity: 0; } 28% { opacity: 1; } 100% { opacity: 0; } }
+/* The same light all around the rim, going round for as long as something stands open. */
+.rim { position: absolute; inset: 0; z-index: 1; overflow: hidden; border-radius: inherit; padding: 1.5px; pointer-events: none; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+/* A small wheel of colour, drawn once and turned by the graphics chip, so it costs the page nothing. */
+.rim::before { content: ''; position: absolute; left: calc(50% - 50px); top: calc(50% - 50px); width: 100px; height: 100px; background: conic-gradient(var(--g1), var(--g2), #fff, var(--g3), transparent 62%, var(--g1)); animation: wheel 5s linear infinite; }
+@keyframes wheel { from { transform: rotate(0) scale(9.5); } to { transform: rotate(1turn) scale(9.5); } }
 /* While something is on its way, the light circles the rim. */
 .pending::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 2px; pointer-events: none; background: conic-gradient(from var(--turn), transparent 55%, var(--g1) 72%, var(--g2) 84%, #fff 92%, transparent 96%); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: circle 1.5s linear infinite; }
 @keyframes circle { to { --turn: 360deg; } }

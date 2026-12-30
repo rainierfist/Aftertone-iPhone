@@ -10,12 +10,23 @@ export const aac = ios || !new Audio().canPlayType('audio/webm; codecs="opus"')
 
 // Searches and links in progress, shown as light circling the search bar.
 export const busy = $state({ count: 0 })
-const SHOWN = ['search', 'playlists', 'search_source', 'open_link', 'album', 'playlist', 'artist', 'home']
+const SHOWN = ['search', 'playlists', 'search_source', 'open_link', 'album', 'playlist', 'mix', 'artist', 'home']
 
 export async function invoke(cmd, args = {}) {
   if (!SHOWN.includes(cmd)) return ask(cmd, args)
   untrack(() => busy.count++)
   try { return await ask(cmd, args) } finally { busy.count-- }
+}
+
+// Pages already opened, so going back to one shows it whole at once.
+const pages = new Map()
+const named = (cmd, args) => cmd + JSON.stringify(args)
+export const recall = (cmd, args) => pages.get(named(cmd, args))
+export async function page(cmd, args) {
+  const got = await invoke(cmd, args)
+  if (pages.size > 60) pages.delete(pages.keys().next().value)
+  pages.set(named(cmd, args), got)
+  return got
 }
 
 function unify(value) {
@@ -27,7 +38,7 @@ function unify(value) {
   }
   if (value.kind === 'artist' && /^muhammad tulus$/i.test(value.title)) { value.title = 'Tulus'; value.id = 1619043 }
   if (value.kind === 'album' && /^muhammad tulus$/i.test(value.subtitle)) value.subtitle = 'Tulus'
-  for (const key of ['tracks','artists','albums','picked','world','indonesia','history','liked','playlists','library','related','releases','like']) {
+  for (const key of ['tracks','artists','albums','picked','world','indonesia','history','liked','playlists','library','related','releases','like','recent']) {
     if (value[key]) value[key] = unify(value[key])
   }
   if (Array.isArray(value.artists)) {

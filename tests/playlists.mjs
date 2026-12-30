@@ -114,5 +114,6 @@ async function run(engine,phone) {
   assert.deepEqual(errors,[])
  } finally { await browser.close() }
 }
-try { await Promise.all([run('chromium',false),run('chromium',true),run('webkit',true)]) }
+// One after another: side by side they slow each other down until a fade has no frames to count.
+try { for (const [engine,phone] of [['chromium',false],['chromium',true],['webkit',true]]) await run(engine,phone) }
 finally { server.httpServer.close() }

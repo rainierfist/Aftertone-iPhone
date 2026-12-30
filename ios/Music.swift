@@ -217,7 +217,7 @@ final class Music: NSObject {
             queue = list
             mode = args["repeat"] as? String ?? "off"
             index = i
-            if cmd == "start" { open(i) } else { lookAhead() }
+            if cmd == "start" { open(i) } else { lookAhead(); publish() }
         case "toggle": setPlaying(!wantsPlay)
         case "seek": seek(args["time"] as? Double ?? 0)
         default: throw Problem.message("Unknown command")
@@ -242,6 +242,17 @@ final class Music: NSObject {
             player.play()
         } else { player.pause() }
         publish()
+    }
+    /// What a page that starts anew needs to go on with the song.
+    var now: JSON? {
+        guard queue.indices.contains(index) else { return nil }
+        return ["queue":queue,"index":index,"generation":generation,"repeat":mode]
+    }
+    /// A video has the sound for itself.
+    func rest() {
+        if wantsPlay { setPlaying(false) }
+        try? AVAudioSession.sharedInstance().setCategory(.playback,mode:.default)
+        try? AVAudioSession.sharedInstance().setActive(true)
     }
     func guess(_ tracks:[JSON]) { if !loading { ahead.guess(tracks) } }
     func forget(_ track:JSON) { ahead.forget(track) }

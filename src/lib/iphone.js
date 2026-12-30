@@ -26,10 +26,14 @@ export async function mobile(cmd, args) {
   const catalogue = (method=cmd) => native('aftertone',{...args,cmd:method,
     ...(args.track ? {track:{...args.track,albumId:null,artistId:null}} : {})})
   if (cmd === 'search_source' && args.source === 'deezer') return catalogue('deezer')
-  if (cmd === 'search_source' && args.source === 'youtube') {
+  if (cmd === 'search_source' && args.source === 'videos') {
+    const found = await catalogue('videos').catch(() => [])
+    if (found.length) return found
+  }
+  if (cmd === 'search_source' && ['youtube', 'videos'].includes(args.source)) {
     return songs(await native('searchYouTube', {query:args.query}))
   }
-  if (['artist','portrait','more_photos','open_link','spotify_art','lookup'].includes(cmd)) return catalogue()
+  if (['artist','featuring','mix','appears','about','suggest','portrait','cover_by','more_photos','open_link','spotify_art','lookup'].includes(cmd)) return catalogue()
   if (['album','playlist'].includes(cmd) && /^\d+$/.test(args.id)) return native('aftertone',{cmd,id:Number(args.id)})
   if (['search','home','playlists','lyrics'].includes(cmd)) {
     const data = await catalogue().catch(()=>null)

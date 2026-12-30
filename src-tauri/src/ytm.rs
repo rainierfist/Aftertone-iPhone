@@ -23,7 +23,7 @@ async fn call(ctx: &Ctx, endpoint: &str, client: (&str, &str), mut body: Value) 
     }
     let res = ctx.http.post(format!("https://music.youtube.com/youtubei/v1/{endpoint}?prettyPrint=false"))
         .header("Origin", "https://music.youtube.com").timeout(Duration::from_secs(3)).json(&body).send().await;
-    let refused = match &res { Ok(r) => matches!(r.status().as_u16(), 403 | 429), Err(e) => e.is_timeout() };
+    let refused = match &res { Ok(r) => matches!(r.status().as_u16(), 403 | 429), Err(e) => e.is_timeout() && !endpoint.starts_with("music/") };
     if refused {
         *REFUSED.lock().unwrap() = Some(Instant::now());
         return Err("YouTube Music is taking a break".into());
@@ -94,20 +94,62 @@ async fn rows(ctx: &Ctx, q: &str, kind: &str) -> R<Vec<Track>> {
     }).collect())
 }
 
-/// The whole photo behind an artist's page, by exact name. Empty when there is none.
-pub async fn portrait(ctx: &Ctx, name: &str) -> R<String> {
+/// What people look for that begins like this.
+pub async fn suggest(ctx: &Ctx, q: &str) -> R<Vec<String>> {
+    let v = call(ctx, "music/get_search_suggestions", WEB, json!({ "input": q })).await?;
+    let mut rows = vec![];
+    find_all(&v, "searchSuggestionRenderer", &mut rows);
+    Ok(rows.into_iter().map(|r| runs(&r["suggestion"])).filter(|s| !s.is_empty()).take(6).collect())
+}
+
+/// An artist's page, by exact name, or by the first part of it when that leads the answers: Dewa 19 is Dewa there.
+async fn page(ctx: &Ctx, name: &str) -> R<Option<Value>> {
     let v = call(ctx, "search", WEB, json!({ "query": name, "params": ARTISTS })).await?;
     let mut rows = vec![];
     find_all(&v, "musicResponsiveListItemRenderer", &mut rows);
-    let id = rows.into_iter()
-        .find(|r| runs(&r["flexColumns"][0]["musicResponsiveListItemFlexColumnRenderer"]["text"]).to_lowercase() == name.trim().to_lowercase())
+    let me = name.trim().to_lowercase();
+    let called = |r: &Value| runs(&r["flexColumns"][0]["musicResponsiveListItemFlexColumnRenderer"]["text"]).to_lowercase();
+    let id = rows.iter().find(|r| called(r) == me)
+        .or_else(|| rows.first().filter(|r| me.starts_with(&format!("{} ", called(r)))))
         .and_then(|r| r["navigationEndpoint"]["browseEndpoint"]["browseId"].as_str());
-    let Some(id) = id else { return Ok(String::new()) };
-    let page = call(ctx, "browse", WEB, json!({ "browseId": id })).await?;
+    let Some(id) = id else { return Ok(None) };
+    call(ctx, "browse", WEB, json!({ "browseId": id })).await.map(Some)
+}
+
+/// What stands beside the music on an artist's page: how many listen, their story, how often the top songs were
+/// played, and their videos.
+pub async fn about(ctx: &Ctx, name: &str) -> R<Value> {
+    let Some(page) = page(ctx, name).await? else { return Ok(Value::Null) };
+    let head = page["header"].as_object().and_then(|h| h.values().next()).cloned().unwrap_or_default();
+    let col = |r: &Value, i: usize| runs(&r["flexColumns"][i]["musicResponsiveListItemFlexColumnRenderer"]["text"]);
+    let (mut shelves, mut rows, mut rails) = (vec![], vec![], vec![]);
+    find_all(&page, "musicShelfRenderer", &mut shelves);
+    if let Some(top) = shelves.first() { find_all(top, "musicResponsiveListItemRenderer", &mut rows) }
+    let plays: Vec<_> = rows.into_iter().map(|r| (col(r, 0), col(r, 2))).filter(|(_, n)| n.ends_with("plays")).collect();
+    find_all(&page, "musicCarouselShelfRenderer", &mut rails);
+    let videos: Vec<Track> = rails.into_iter()
+        .filter(|r| matches!(runs(&r["header"]["musicCarouselShelfBasicHeaderRenderer"]["title"]).as_str(), "Videos" | "Live performances"))
+        .flat_map(|r| r["contents"].as_array().into_iter().flatten().take(8))
+        .filter_map(|c| {
+            let c = &c["musicTwoRowItemRenderer"];
+            Some(Track {
+                id: format!("yt:{}", c["navigationEndpoint"]["watchEndpoint"]["videoId"].as_str()?),
+                title: runs(&c["title"]), artist: name.to_string(), art: art(&c["thumbnailRenderer"]), ..Default::default()
+            })
+        }).collect();
+    Ok(json!({ "audience": runs(&head["monthlyListenerCount"]), "story": runs(&head["description"]), "photo": banner(&page), "plays": plays, "videos": videos }))
+}
+
+/// The whole photo behind an artist's page, by exact name. Empty when there is none.
+pub async fn portrait(ctx: &Ctx, name: &str) -> R<String> {
+    Ok(page(ctx, name).await?.map(|p| banner(&p)).unwrap_or_default())
+}
+
+fn banner(page: &Value) -> String {
     let mut found = vec![];
     find_all(&page["header"], "thumbnails", &mut found);
     let url = found.first().and_then(|t| t.as_array()?.last()?["url"].as_str()).unwrap_or_default();
-    Ok(url.rfind("=w").map(|i| format!("{}=w1600-h1600-l90-rj", &url[..i])).unwrap_or_default())
+    url.rfind("=w").map(|i| format!("{}=w1600-h1600-l90-rj", &url[..i])).unwrap_or_default()
 }
 
 async fn next(ctx: &Ctx, id: &str) -> R<Value> {

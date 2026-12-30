@@ -6,8 +6,20 @@
   import { toast } from '../lib/library.svelte.js'
   import { sized } from '../lib/format.js'
   import { afterglow } from '../lib/afterglow.js'
-  import { go } from '../lib/nav.svelte.js'
-  let { title, items, wrap = false, tall = false } = $props()
+  import { nav, go } from '../lib/nav.svelte.js'
+  let { title, items, wrap = false, tall = false, opened = null } = $props()
+
+  // A row is drawn as far as it was scrolled, and a window's width beyond. Sixty covers at once were more than an
+  // iPhone could hold, and it ended the page.
+  let ready = $state(8)
+  function reach(row) {
+    const more = () => { if (!wrap && ready < items.length && row.clientWidth && row.scrollLeft + row.clientWidth * 2 > row.scrollWidth - 80) ready += 8 }
+    $effect(() => { ready; more() })
+    const size = new ResizeObserver(more)
+    size.observe(row)
+    row.addEventListener('scroll', more, { passive: true })
+    return () => size.disconnect()
+  }
 
   // Touch and trackpad use native scrolling. Capture the mouse only after a drag.
   function dragRow(row) {
@@ -61,12 +73,12 @@
 
 {#if items?.length}
   <section>
-    <h2>{title}</h2>
-    <div class={{ wrap, tall }} {@attach dragRow}>
-      {#each items as c (c.kind + c.id)}
+    {#if title}<h2>{title}</h2>{/if}
+    <div class={{ wrap, tall }} {@attach dragRow} {@attach reach}>
+      {#each wrap ? items : items.slice(0, ready) as c (c.kind + c.id)}
         <article class={{ melt: tall }}>
-          <button class="open" onclick={(e) => go(c.kind, { id: c.id, seed: c }, e.currentTarget.querySelector('span'))}>
-            {#if tall}<i class="pool" style:background-image={`url("${sized(c.art, 250)}")`}></i>{/if}
+          <button class="open" onclick={(e) => { opened?.(c); go(c.kind, { id: c.id, seed: c }, e.currentTarget.querySelector('span')) }}>
+            {#if tall}<i class="pool" style:background-image={`url("${sized(c.art, nav.phone ? 24 : 250)}")`}></i>{/if}
             <Art url={c.art} size="100%" round={c.kind === 'artist'} artist={c.kind === 'artist' ? c.title : ''} lean={!tall} />
             <strong class="clip">{c.title}</strong>
             <span class="clip dim">{c.subtitle}</span>
@@ -110,6 +122,8 @@
   .melt .open { border-radius: inherit; overflow: hidden; height: 100%; position: relative; align-content: end; padding: 0 16px 16px; }
   /* The cover carries on below itself as blurred, darkened colour, so words always have a quiet ground. */
   .pool { position: absolute; z-index: -2; inset: -30px; background-size: cover; background-position: bottom; transform: scaleY(-1); filter: blur(22px) brightness(0.5) saturate(1.5); }
+  /* On a phone a cover of a few dots, drawn large, is as soft without the work of a blur. */
+  @media (max-width: 760px) { .melt { background: #000; } .pool { filter: none; opacity: 0.5; } }
   .melt .open > :global(span:first-of-type) { position: absolute; z-index: -1; inset: 0 0 auto; border-radius: 0; background: none; mask: linear-gradient(#000 58%, transparent 96%); transition: scale 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
   .melt:hover .open > :global(span:first-of-type) { scale: 1.06; }
   .melt strong { font: 800 21px/0.94 var(--display); letter-spacing: -0.04em; text-transform: uppercase; white-space: normal; text-overflow: clip; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; margin: 0 46px 6px 0; }

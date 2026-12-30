@@ -25,7 +25,14 @@ pub async fn call(a:&Value)->R<Value>{
         "playlist"=>out(deezer::playlist(ctx,id).await?),
         "playlists"=>out(deezer::playlists(ctx,q).await?),
         "artist"=>deezer::artist(ctx,id).await,
+        "featuring"=>out(deezer::featuring(ctx,id,name,a["art"].as_str().unwrap_or("")).await?),
+        "mix"=>out(deezer::mix(ctx,id).await?),
+        "appears"=>out(deezer::appears(ctx,name).await?),
+        "about"=>ytm::about(ctx,name).await,
+        "suggest"=>out(ytm::suggest(ctx,q).await?),
+        "videos"=>out(ytm::videos(ctx,q).await?),
         "portrait"=>deezer::portrait(ctx,a["id"].as_u64(),name).await,
+        "cover_by"=>out(deezer::cover_by(ctx,name).await?),
         "more_photos"=>{
             let (yt,apple)=futures::join!(ytm::portrait(ctx,name),links::apple_portrait(ctx,name));
             out([yt,apple].into_iter().flatten().filter(|s|!s.is_empty()).collect::<Vec<_>>())
