@@ -11,6 +11,8 @@ targets:
       - Music.swift
       - Length.swift
       - Ahead.swift
+      - Equalizer.swift
+      - Own.swift
       - Faces.swift
       - Assets.xcassets
       - path: ../dist

@@ -3,6 +3,7 @@ import { invoke, desktop, aac, STREAM } from './api.svelte.js'
 import { library, patchTrack, remember, save, toast } from './library.svelte.js'
 import { wear } from './color.js'
 import { beatAt, detectBeats, BEAT_STEP } from './beats.js'
+import { level, plug, sounding } from './sound.svelte.js'
 import { nav, go, places, restore } from './nav.svelte.js'
 
 export const player = $state({
@@ -30,6 +31,7 @@ export const audio = iphone ? {
   addEventListener() {}
 } : new Audio()
 audio.preload = 'auto'
+if (desktop) plug(audio)
 
 let run = 0 // goes up with every song change, so late answers for an old song are ignored
 let failures = 0
@@ -51,10 +53,10 @@ if (!desktop && !iphone) {
 
 const streamUrl = (key) => STREAM + key
 const ready = new Map() // songs already found, so the next one starts even while a phone is locked
-const named = (t) => `${t.id}|${t.pin ?? ''}`
+const named = (t) => `${t.id}|${t.pin ?? ''}|${level()}`
 
 async function resolve(track, fresh = false, ahead = false) {
-  const found = await invoke('resolve', { track: $state.snapshot(track), fresh, aac, ahead })
+  const found = await invoke('resolve', { track: $state.snapshot(track), fresh, aac, ahead, level: level() })
   if (ready.size > 24) ready.delete(ready.keys().next().value)
   ready.set(named(track), found)
   return found
@@ -109,7 +111,7 @@ async function stock() {
   if (track) {
     const from = performance.now()
     stocked.add(named(track))
-    await invoke('store', { track: $state.snapshot(track), aac }).catch(() => {})
+    await invoke('store', { track: $state.snapshot(track), aac, level: level() }).catch(() => {})
     if (performance.now() - from > 1000) opened.push(performance.now())
   }
   setTimeout(stock, track ? 500 : 5000)
@@ -177,7 +179,7 @@ export async function start(index, { fresh = false, at = 0 } = {}) {
     adopt(track, media)
     audio.src = streamUrl(media.key)
     audio.currentTime = at
-    if (player.playing) await audio.play()
+    if (player.playing) { sounding(); await audio.play() }
     if (id !== run) return
     failures = 0
     remember(track)
@@ -319,6 +321,9 @@ async function drawWave(id, media) {
   }
 }
 
+/** After a change of quality: the next song is looked for anew. */
+export const renew = () => { if (player.media) prepareNext(run) }
+
 async function prepareNext(id) {
   if (player.index + 1 >= player.queue.length && player.repeat === 'off' && library.autoplay) await extend(id)
   if (id !== run) return
@@ -441,7 +446,7 @@ audio.addEventListener('timeupdate', () => {
   next(true)
 })
 audio.addEventListener('durationchange', () => Number.isFinite(audio.duration) && (player.duration = doubled() ? player.media.duration : audio.duration))
-audio.addEventListener('play', () => (player.playing = true))
+audio.addEventListener('play', () => { player.playing = true; sounding() })
 audio.addEventListener('pause', () => !player.loading && !audio.ended && (player.playing = false))
 audio.addEventListener('playing', () => (player.loading = false))
 audio.addEventListener('waiting', () => (player.loading = true))
@@ -491,13 +496,17 @@ if (iphone) window.aftertoneState = s => {
   player.time = s.time
   player.duration = s.duration || current().duration
   if (s.error) { toast(s.error); return }
-  if (s.serial === lastStart) return
+  if (s.serial === lastStart) {
+    // What it is made of is known a moment after it was found.
+    if (s.sound && player.media) Object.assign(player.media, s.sound, { source: s.videoId ? 'YouTube Music' : 'Your files' })
+    return
+  }
   lastStart = s.serial
   beat = null
   const t = current()
   wear(t)
   player.lyrics = null
-  player.media = {key:t.id, videoId:s.videoId || (t.id.startsWith('yt:') ? t.id.slice(3) : null),duration:t.duration,source:'YouTube Music'}
+  player.media = {key:t.id, videoId:s.videoId || (t.id.startsWith('yt:') ? t.id.slice(3) : null),duration:t.duration,source:'YouTube Music',...s.sound}
   remember(t)
   if (!t.album || !t.artistId) details(t).then((catalog) => adopt(t, { duration: t.duration, catalog }))
   findLyrics(run,t,player.media)

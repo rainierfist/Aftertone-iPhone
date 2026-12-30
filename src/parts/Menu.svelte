@@ -58,7 +58,7 @@
       if (!remove) toast('Saving ' + t.title + '…')
       await native(remove ? 'remove' : 'download', {track:t})
       local.tracks = await native('local_tracks')
-      toast(remove ? 'Download removed' : 'Saved offline')
+      toast(!remove ? 'Saved offline' : t.id.startsWith('file:') ? 'File removed' : 'Download removed')
     } catch (e) { toast(String(e)) }
   }
   function removeFrom(t, p) {
@@ -92,7 +92,7 @@
     {#if !m.lists}
       {#if m.track.artist}<button role="menuitem" onclick={act((t) => visit('artist', t))}><Icon name="person" size={20} />Go to artist</button>{/if}
       {#if m.track.albumId || m.track.album}<button role="menuitem" onclick={act((t) => visit('album', t))}><Icon name="disc" size={20} />Go to album</button>{/if}
-      {#if iphone}<button role="menuitem" onclick={act((t) => offline(t, downloaded))}><Icon name={downloaded ? 'close' : 'save'} size={20} />{downloaded ? 'Remove download' : 'Save offline'}</button>{/if}
+      {#if iphone}<button role="menuitem" onclick={act((t) => offline(t, downloaded))}><Icon name={downloaded ? 'close' : 'save'} size={20} />{downloaded ? m.track.id.startsWith('file:') ? 'Remove file' : 'Remove download' : 'Save offline'}</button>{/if}
       {#if sound && !iphone}<button role="menuitem" onclick={act(() => (nav.versions = true))}><Icon name="swap" size={20} /><span>Choose another version<small class="clip dim">{quality(sound)}</small></span></button>{/if}
       {#if m.playlist}<button role="menuitem" onclick={act(removeFrom)}><Icon name="close" size={20} />Remove from this playlist</button>{/if}
     {/if}

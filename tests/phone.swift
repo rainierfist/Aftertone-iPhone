@@ -15,7 +15,7 @@ typealias JSON = [String:Any]
 
     @MainActor static func main() async throws {
         let log = Log()
-        let ahead = Ahead { track in
+        let ahead = Ahead { track,_ in
             let id = track["id"] as! String
             let times = await log.add(id)
             try await Task.sleep(nanoseconds:60_000_000)

@@ -18,6 +18,7 @@
   import Search from './views/Search.svelte'
   import Collection from './views/Collection.svelte'
   import Artist from './views/Artist.svelte'
+  import Sound from './views/Sound.svelte'
   import { nav, showStage, hold, drawn } from './lib/nav.svelte.js'
   import { calm, melt, fold } from './lib/motion.js'
   import { glass } from './lib/glass.js'
@@ -26,6 +27,7 @@
   import { library, load, toast, toasts } from './lib/library.svelte.js'
   import { player, audio, toggle, next, previous, seek, setVolume, current, resume, place } from './lib/player.svelte.js'
   import { iphone, native } from './lib/iphone.js'
+  import { tune } from './lib/sound.svelte.js'
   // The page's scrollbar lies over the picture. The browser's own would keep a strip of the window for itself.
   let list, thumb, haze, held = null
   const beyond = () => list.scrollHeight - list.clientHeight
@@ -103,6 +105,7 @@
   const loaded = load().catch((e) => toast(`Your library could not be read: ${e}`))
   Promise.all([loaded, iphone && resume().catch(() => {})]).then(() => {
     audio.volume = library.volume ** 2
+    if (iphone) tune()
     ready = true
     if (desktop && library.phone) invoke('phone_start').catch((e) => toast(`Your iPhone can't connect right now. ${e}`))
   })
@@ -158,6 +161,7 @@
           {:else if view.name === 'artist'}<Artist id={view.id} seed={view.seed} />
           {:else if view.name === 'library'}<Library />
           {:else if view.name === 'phone'}<Phone />
+          {:else if view.name === 'sound'}<Sound />
           {:else}<Collection {view} />{/if}
         </div>
       {/each}

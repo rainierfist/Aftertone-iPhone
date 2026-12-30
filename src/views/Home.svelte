@@ -24,7 +24,12 @@
   let { active = true } = $props()
   let data = $state(cached)
   let error = $state('')
-  const recent = $derived(library.history.slice(0, 7))
+  // While Home is looked at these keep their order: a song just pressed must not move away under the finger.
+  let kept = []
+  const recent = $derived.by(() => {
+    const now = library.history.slice(0, 7)
+    return (kept = !active || nav.stage || !kept.length ? now : kept)
+  })
   const playing = $derived(current())
   const lead = $derived(playing ?? recent[0] ?? data?.indonesia[0] ?? data?.world[0])
   // Before anything plays, the room takes its colour from the song on offer.
@@ -51,7 +56,7 @@
     <section class="hero">
       <div class="words">
         <p class="dim">{playing ? (player.playing ? 'Now playing' : 'Paused') : recent.length ? 'Pick up where you left off' : iphone && !data?.indonesia.length ? 'Top songs' : 'Number one in Indonesia'}</p>
-        <Poster text={lead.title} tall={nav.phone ? 84 : 132} />
+        <Poster text={lead.title} tall={nav.phone ? 84 : 132} high={nav.phone ? 150 : Infinity} />
         <p class="who"><Swap text={lead.artist} /></p>
         <div class="acts">
           <button class="go" onclick={(e) => { afterglow(e.currentTarget, e); begin() }}><Icon name={player.playing ? 'pause' : 'play'} size={22} />{player.playing ? 'Pause' : 'Play'}</button>
@@ -101,6 +106,9 @@
     .hero { display: flex; flex-direction: column-reverse; align-items: stretch; height: auto; margin: 0; }
     .deck { height: min(104vw, 52vh); margin: 0 -16px; }
     .mobileHome .deck { margin-top: 144px; }
+    /* As tall as with the longest title, so the page below stays where it is when the song changes. */
+    .words { display: flex; flex-direction: column; justify-content: flex-end; min-height: 292px; }
+    .who { overflow: hidden; white-space: nowrap; }
     .words :global(h1) { margin: 8px 0 12px; }
     .acts { margin-top: 18px; }
   }

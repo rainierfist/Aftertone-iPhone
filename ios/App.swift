@@ -38,14 +38,23 @@ func savedVideo(_ track: JSON) throws -> String? {
     return nil
 }
 
-func playableSource(_ track: JSON) async throws -> (String,URL,Int) {
+/// Where a song is to be had: the video it is from, or none for the listener's own file, its address and its size.
+func playableSource(_ track: JSON, saver: Bool = false) async throws -> (String,URL,Int) {
     guard let key = track["id"] as? String, let title = track["title"] as? String,
           let artist = track["artist"] as? String else { throw Problem.message("Missing song details") }
+    if key.hasPrefix("file:") {
+        guard let file = ownFile(key) else { throw Problem.message("This file is no longer on your iPhone") }
+        return ("",file,0)
+    }
+    var want = track
+    want["albumId"] = NSNull()
+    want["artistId"] = NSNull()
+    if let file = await ownCopy(want) { return ("",file,0) }
     var tried = Set<String>()
     func check(_ id:String) async -> (String,URL,Int)? {
         guard !Task.isCancelled, tried.count < 4, tried.insert(id).inserted else { return nil }
         do {
-            let (url,size) = try await source(id)
+            let (url,size) = try await source(id,saver:saver)
             // AVPlayer opens the selected stream once. Probing every candidate
             // as an AVURLAsset can download media before playback even starts.
             return Task.isCancelled ? nil : (id,url,size)
@@ -58,9 +67,6 @@ func playableSource(_ track: JSON) async throws -> (String,URL,Int) {
         if let hit = await check(id) { return hit }
     }
     if verified.isEmpty, let direct = try? youtubeID(track), let hit = await check(direct) { return hit }
-    var want = track
-    want["albumId"] = NSNull()
-    want["artistId"] = NSNull()
     if key == "yt:4IbRT6Vfl_U" { want["duration"] = 174 }
     for method in ["searchYtMusic","searchYouTube"] {
         try Task.checkCancellation()
@@ -91,10 +97,15 @@ func youtubeID(_ track: JSON) throws -> String {
     else { throw Problem.message("Invalid song") }
     return String(id.dropFirst(3))
 }
-func source(_ id: String) async throws -> (URL,Int) {
+func source(_ id: String, saver: Bool) async throws -> (URL,Int) {
     let file = root.appendingPathComponent(id+".m4a")
     if files.fileExists(atPath:file.path) { return (file,0) }
-    let raw = try await engine("resolveInnertubeAudio", ["videoId":id,"prefs":["prefer":"aac"]])
+    // AAC at 128 kbps is the most YouTube has that iOS plays; at 48 it needs little more than a third of the data.
+    if saver, let small = try? await stream(id,atMost:64) { return small }
+    return try await stream(id,atMost:0)
+}
+private func stream(_ id: String, atMost kbps: Int) async throws -> (URL,Int) {
+    let raw = try await engine("resolveInnertubeAudio", ["videoId":id,"prefs":["prefer":"aac","maxKbps":kbps]])
     guard let data = raw.value as? JSON, let string = data["url"] as? String,
           let url = URL(string:string), url.scheme == "https",
           (data["mimeType"] as? String)?.contains("mp4") == true
@@ -117,6 +128,7 @@ final class App: UIResponder, UIApplicationDelegate {
 final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSchemeHandler, WKNavigationDelegate {
     var web: WKWebView!
     let music = Music()
+    let chooser = Chooser()
     var downloads = Set<String>()
     var library: JSON = [:]
     var revision = 1
@@ -261,17 +273,31 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
         case "local_tracks":
             return try files.contentsOfDirectory(at:root,includingPropertiesForKeys:nil)
                 .filter { $0.pathExtension == "song" && files.fileExists(atPath:$0.deletingPathExtension().appendingPathExtension("m4a").path) }
-                .compactMap { try? JSONSerialization.jsonObject(with:Data(contentsOf:$0)) as? JSON }
+                .compactMap { try? JSONSerialization.jsonObject(with:Data(contentsOf:$0)) as? JSON } + ownSongs()
+        case "add_files":
+            var refused: [String] = []
+            let chosen = await chooser.choose(on:self)
+            for url in chosen {
+                do { try await keepOwn(url) } catch { refused.append(error.localizedDescription) }
+            }
+            music.ahead.forgetAll() // a song found elsewhere may now be here
+            return ["added":chosen.count - refused.count,"refused":refused.first ?? ""] as JSON
         case "remove","download":
             let track = a["track"] as? JSON ?? [:]
             defer { music.forget(track) } // where it is changes with this
+            if cmd == "remove", let id = track["id"] as? String, id.hasPrefix("file:") {
+                try dropOwn(track)
+                music.ahead.forgetAll()
+                return true
+            }
             if cmd == "remove" {
                 guard let id = try savedVideo(track) else { throw Problem.message("Download not found") }
                 try files.removeItem(at:root.appendingPathComponent(id+".m4a"))
                 try? files.removeItem(at:root.appendingPathComponent(id+".song"))
                 return true
             }
-            let (id,url,size) = try await playableSource(track)
+            let (id,url,size) = try await playableSource(track,saver:music.ahead.quality["download"] == "saver")
+            if id.isEmpty { throw Problem.message("Your own file of this song is already on this iPhone") }
             let file = root.appendingPathComponent(id+".m4a")
             let meta = root.appendingPathComponent(id+".song")
             guard downloads.insert(id).inserted else { throw Problem.message("Already downloading") }

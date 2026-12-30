@@ -22,7 +22,7 @@
     tabWave(e)
     if (nav.view.name !== view) drawn(() => go(view, view === 'search' ? { q: '', source: 'all' } : {}))
   }
-  const on = (view) => nav.view.name === view || (view === 'library' && ['liked', 'history', 'files', 'mine'].includes(nav.view.name))
+  const on = (view) => nav.view.name === view || (view === 'library' && ['liked', 'history', 'files', 'mine', 'sound'].includes(nav.view.name))
 </script>
 
 <footer class={['glass', { pending: player.loading }]} bind:this={bar} {@attach glass}>

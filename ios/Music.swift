@@ -17,6 +17,8 @@ private final class BeatMeter {
     private var count = 0
     private var cooldown = 0
     var floatPCM = false
+    let equalizer: Equalizer
+    init(_ setting: Equalizer.Setting) { equalizer = Equalizer(setting) }
     private var rate = 44_100.0
     private var window = 882
     private var filter: Float = 0.024
@@ -97,7 +99,7 @@ private final class BeatMeter {
                 let desc = format.pointee
                 meter.floatPCM = desc.mFormatID == kAudioFormatLinearPCM &&
                     (desc.mFormatFlags & kAudioFormatFlagIsFloat) != 0 && desc.mBitsPerChannel == 32
-                if desc.mSampleRate > 0 { meter.prepare(desc.mSampleRate) }
+                if desc.mSampleRate > 0 { meter.prepare(desc.mSampleRate); meter.equalizer.prepare(desc.mSampleRate) }
             },
             unprepare: nil,
             process: { tap, frames, _, buffers, framesOut, flagsOut in
@@ -115,7 +117,9 @@ private final class BeatMeter {
                 if channels > 1 { right = left + 1 }
                 else if list.count > 1, let other = list[1].mData { right = other.assumingMemoryBound(to: Float.self) }
                 let count = min(Int(first.mDataByteSize) / MemoryLayout<Float>.size / channels, framesOut.pointee)
-                meter.capture(left, right, frames: count, stride: channels, start: range.start.isNumeric ? range.start.seconds : 0)
+                let start = range.start.isNumeric ? range.start.seconds : 0
+                meter.capture(left, right, frames: count, stride: channels, start: start)
+                meter.equalizer.run(list, left, right, frames: count, stride: channels, start: start)
             }
         )
         var result: MTAudioProcessingTap?
@@ -149,8 +153,10 @@ final class Music: NSObject {
     private var effectiveEnd: Double?
     private var meter: BeatMeter?
     private var meterTick = 0
-    private let ahead = Ahead { track in
-        let (video,url,_) = try await playableSource(track)
+    private var tone = Equalizer.Setting()
+    private var sound: JSON? // what the song playing is made of
+    let ahead = Ahead { track,saver in
+        let (video,url,_) = try await playableSource(track,saver:saver)
         return (video,url,await songLength(url))
     }
 
@@ -197,6 +203,10 @@ final class Music: NSObject {
             web?.callAsyncJavaScript("window.aftertoneBeat?.(serial, hits)",
                                      arguments:["serial":serial,"hits":hits],in:nil,in:.page,completionHandler:nil)
         }
+        if tone.watch, let heard = meter?.equalizer.take(), !heard.isEmpty, UIApplication.shared.applicationState == .active {
+            web?.callAsyncJavaScript("window.aftertoneLevels?.(serial, heard)",
+                                     arguments:["serial":serial,"heard":heard],in:nil,in:.page,completionHandler:nil)
+        }
         meterTick = (meterTick + 1) % 4
         if meterTick == 0 { publish() }
     }
@@ -219,6 +229,15 @@ final class Music: NSObject {
             index = i
             if cmd == "start" { open(i) } else { lookAhead(); publish() }
         case "toggle": setPlaying(!wantsPlay)
+        case "sound":
+            guard let gains = args["gains"] as? [Double], gains.count == 10 else { throw Problem.message("Invalid equalizer") }
+            tone = Equalizer.Setting(gains:gains.map { max(-12,min(12,$0)) },quiet:max(-40,min(0,args["quiet"] as? Double ?? 0)),
+                                     watch:args["watch"] as? Bool ?? false)
+            meter?.equalizer.set(tone)
+            if let quality = args["quality"] as? [String:String], quality != ahead.quality {
+                ahead.quality = quality
+                lookAhead()
+            }
         case "seek": seek(args["time"] as? Double ?? 0)
         default: throw Problem.message("Unknown command")
         }
@@ -271,6 +290,7 @@ final class Music: NSObject {
         boundary = nil
         effectiveEnd = nil
         meter = nil
+        sound = nil
         status = nil
         if let end { NotificationCenter.default.removeObserver(end) }
         if let failure { NotificationCenter.default.removeObserver(failure) }
@@ -295,7 +315,7 @@ final class Music: NSObject {
                 videoID = place.video
                 let item = AVPlayerItem(url:place.url)
                 if let length = place.length { stopAt(length,item,token) }
-                let beat = BeatMeter()
+                let beat = BeatMeter(tone)
                 meter = beat
                 item.preferredForwardBufferDuration = 4
                 item.preferredPeakBitRate = 160_000
@@ -327,6 +347,8 @@ final class Music: NSObject {
                     guard let tracks = try? await item.asset.loadTracks(withMediaType: .audio),
                           let first = tracks.first, self.serial == token, self.player.currentItem === item else { return }
                     item.audioMix = beat.mix(for: first)
+                    let made = await describe(first)
+                    if self.serial == token { self.sound = made }
                 }
                 if wantsPlay { player.play() }
             } catch { if token == serial { fail(error.localizedDescription) } }
@@ -370,6 +392,7 @@ final class Music: NSObject {
                          "index":index,"generation":generation,"serial":serial,"id":track["id"] as? String ?? ""]
         state["error"] = error
         state["videoId"] = videoID
+        state["sound"] = sound
         web?.callAsyncJavaScript("window.aftertoneState?.(state)",arguments:["state":state],in:nil,in:.page,completionHandler:nil)
     }
 }

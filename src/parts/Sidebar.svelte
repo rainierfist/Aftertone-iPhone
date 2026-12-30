@@ -6,7 +6,8 @@
   import { nav, open, drawn } from '../lib/nav.svelte.js'
   import { fold } from '../lib/motion.js'
   import { library } from '../lib/library.svelte.js'
-  const items = $derived([['home', 'Home', 'home'], ...(nav.phone ? [['search', 'Search', 'search']] : []), ['library', 'Library', 'list'], ['liked', 'Liked', 'heart'], ...(nav.phone ? [] : [['phone', 'iPhone', 'phone']])])
+  import { tunable } from '../lib/sound.svelte.js'
+  const items = $derived([['home', 'Home', 'home'], ...(nav.phone ? [['search', 'Search', 'search']] : []), ['library', 'Library', 'list'], ['liked', 'Liked', 'heart'], ...(tunable ? [['sound', 'Sound', 'sound']] : []), ...(nav.phone ? [] : [['phone', 'iPhone', 'phone']])])
   // The light starts first; the page, which is heavier, follows two frames later.
   function press(e, view, params) {
     tabWave(e)

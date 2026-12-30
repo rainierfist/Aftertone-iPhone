@@ -46,7 +46,7 @@ pub async fn call(a:&Value)->R<Value>{
             let t=track()?;
             let candidates=serde_json::from_value::<Vec<model::Track>>(a["candidates"].clone()).unwrap_or_default();
             let mut ranked=candidates.into_iter().map(|r|(matching::score(&t,&r.title,&r.artist,r.duration),r))
-                .filter(|(s,r)|*s>0.70 && r.id!="yt:4IbRT6Vfl_U").collect::<Vec<_>>();
+                .filter(|(s,r)|*s>a["least"].as_f64().unwrap_or(0.70) && r.id!="yt:4IbRT6Vfl_U").collect::<Vec<_>>();
             ranked.sort_by(|a,b|b.0.total_cmp(&a.0));
             if a["cmd"]=="matches" {return out(ranked.iter().take(5).map(|(_,r)|&r.id).collect::<Vec<_>>())}
             Ok(json!(ranked.first().map(|(_,r)|&r.id)))

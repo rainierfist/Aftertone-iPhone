@@ -7,8 +7,10 @@
   import Wave from './Wave.svelte'
   import { player, current, toggle, next, previous, toggleShuffle, cycleRepeat, setVolume, visit } from '../lib/player.svelte.js'
   import { library, isLiked, toggleLike } from '../lib/library.svelte.js'
-  import { nav, showStage, openMenu } from '../lib/nav.svelte.js'
+  import { nav, open, showStage, openMenu } from '../lib/nav.svelte.js'
   import { clock } from '../lib/format.js'
+  import { tunable } from '../lib/sound.svelte.js'
+  import Badge from './Badge.svelte'
   let bar = $state()
   let art = $state()
   // The song has been found: light runs from its cover across the whole bar.
@@ -45,10 +47,12 @@
     </div>
   </div>
   <div class="tools">
+    <Badge tall />
     <button class={['icon', { on: player.shuffle }]} onclick={toggleShuffle} aria-label="Shuffle" aria-pressed={player.shuffle}><Icon name="shuffle" /></button>
     <button class={['icon repeat', { on: player.repeat !== 'off', one: player.repeat === 'one' }]} onclick={cycleRepeat} aria-label="Repeat: {player.repeat}"><Icon name="repeat" /></button>
     <button class={['icon', { on: nav.side === 'lyrics' && !nav.stage }]} onclick={() => side('lyrics')} aria-label="Lyrics"><Icon name="lyrics" /></button>
     <button class={['icon', { on: nav.side === 'queue' && !nav.stage }]} onclick={() => side('queue')} aria-label="Queue"><Icon name="queue" /></button>
+    {#if tunable}<button class={['icon', { on: library.eq.on }]} onclick={() => open('sound')} aria-label="Equalizer and quality"><Icon name="sound" /></button>{/if}
     <button class="icon" onclick={mute} aria-label={library.volume ? 'Mute' : 'Unmute'}><Icon name={library.volume ? 'volume' : 'muted'} /></button>
     <input type="range" min="0" max="1" step="0.01" value={library.volume} oninput={(e) => setVolume(+e.target.value)} style:--v="{library.volume * 100}%" aria-label="Volume" />
   </div>

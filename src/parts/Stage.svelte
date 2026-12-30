@@ -8,6 +8,9 @@
   import Wave from './Wave.svelte'
   import Icon from './Icon.svelte'
   import By from './By.svelte'
+  import Badge from './Badge.svelte'
+  import Equalizer from './Equalizer.svelte'
+  import { tunable } from '../lib/sound.svelte.js'
   import Art from './Art.svelte'
   import Backdrop from './Backdrop.svelte'
   import { player, current, toggle, next, previous, toggleShuffle, cycleRepeat } from '../lib/player.svelte.js'
@@ -31,7 +34,7 @@
   })
   $effect(() => worn && track && claim(songLook(track)))
   const deck = import('./Deck.svelte') // carries the 3D engine, so it loads only when needed
-  const panel = $derived(nav.panel) // deck | video, and on a phone also lyrics | queue
+  const panel = $derived(nav.panel) // deck | video, and on a phone also lyrics | queue | tone
   const flip = (to) => (nav.panel = panel === to ? 'deck' : to)
 
   // The small cover beside the title makes its own room.
@@ -82,7 +85,7 @@
     {#if nav.phone}
       <header>
         <button class="icon" onclick={() => showStage(false)} aria-label="Close player"><Icon name="down" size={26} /></button>
-        <span class="clip dim">{player.context}</span>
+        <div class="from"><span class="clip dim">{player.context}</span><Badge /></div>
         <button class="icon" data-menu onclick={(e) => openMenu(e, track)} aria-label="More"><Icon name="more" size={24} /></button>
       </header>
       <div class="view">
@@ -90,12 +93,12 @@
         <div class={['pane', { away: panel !== 'deck' }]}>{#await deck then { default: Deck }}<Deck idle={track} active={open && panel === 'deck'} />{/await}</div>
         {#key panel}
           {#if panel !== 'deck'}<div class="pane" in:melt|global={{ ms: 280, delay: 60 }} out:melt|global={{ ms: 160 }}>
-            {#if panel === 'lyrics'}<Lyrics big active={open} />{:else if panel === 'queue'}<Queue />{:else}<Video />{/if}
+            {#if panel === 'lyrics'}<Lyrics big active={open} />{:else if panel === 'queue'}<Queue />{:else if panel === 'tone'}<Equalizer lone active={open} />{:else}<Video />{/if}
           </div>{/if}
         {/key}
       </div>
       <div class="title">
-        {#if panel === 'lyrics' || panel === 'queue'}<div class="small" transition:widen><Art {track} size={48} /></div>{/if}
+        {#if ['lyrics', 'queue'].includes(panel)}<div class="small" transition:widen><Art {track} size={48} /></div>{/if}
         <div class="name">
           <strong class="clip">{track.title}</strong>
           <By {track} />
@@ -115,6 +118,7 @@
         <button class={['pill', { on: panel === 'lyrics' }]} onclick={() => flip('lyrics')}>Lyrics</button>
         {#if !iphone}<button class={['pill', { on: panel === 'video' }]} onclick={() => flip('video')}>Video</button>{/if}
         <button class={['pill', { on: panel === 'queue' }]} onclick={() => flip('queue')}>Up next</button>
+        {#if tunable}<button class={['pill', { on: panel === 'tone' }]} onclick={() => flip('tone')}>Equalizer</button>{/if}
       </div>
     {:else}
       {#if desktop}<div class="grip" data-tauri-drag-region></div>{/if}
@@ -156,6 +160,8 @@
   .phone { will-change: transform, opacity; z-index: 30; padding: calc(env(safe-area-inset-top) + 8px) 22px calc(env(safe-area-inset-bottom) + 14px); grid-template: auto minmax(0, 1fr) auto auto auto auto auto / minmax(0, 1fr); gap: 0; }
   .phone header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 -10px; }
   .phone header .icon { width: 44px; height: 44px; color: var(--text); }
+  .from { display: grid; justify-items: center; align-content: center; gap: 3px; min-width: 0; min-height: 44px; line-height: 1.25; }
+  .from > span { max-width: 100%; }
   .view { min-height: 0; margin: 0 -14px 10px; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
   .pane { grid-area: 1 / 1; min-width: 0; min-height: 0; transition: opacity 0.28s ease-out 0.06s, visibility 0.28s 0.06s; }
   .away { opacity: 0; visibility: hidden; transition: opacity 0.16s ease-out, visibility 0.16s; }

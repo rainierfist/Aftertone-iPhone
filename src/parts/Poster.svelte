@@ -1,7 +1,7 @@
 <script>
-  // A title set like a poster: as large as its longest line allows.
+  // A title set like a poster: as large as its longest line allows, and with `high` no taller than that in all.
   import { headline } from '../lib/format.js'
-  let { text: full, tall = 120, still = false } = $props() // `still` where the same words stood a moment ago
+  let { text: full, tall = 120, high = Infinity, still = false } = $props() // `still` where the same words stood a moment ago
 
   const lines = $derived.by(() => {
     const text = headline(full)
@@ -25,14 +25,14 @@
       if (!room) return
       node.style.fontSize = '100px'
       const longest = Math.max(...[...node.querySelectorAll('.line > span')].map((r) => r.offsetWidth))
-      node.style.fontSize = `${Math.min(tall, (room / longest) * 98)}px`
+      node.style.fontSize = `${Math.min(tall, (room / longest) * 98, high / lines.length / 0.86)}px`
       node.dataset.set = ''
     }
     const again = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(set) }
     const size = new ResizeObserver(again)
     size.observe(node)
     document.fonts.load('800 40px "Inter Tight Variable"').then(again)
-    $effect(() => { lines; tall; again() })
+    $effect(set) // at once, or new words would be seen for a moment in the size of the last
     return () => { size.disconnect(); cancelAnimationFrame(frame) }
   }
 </script>

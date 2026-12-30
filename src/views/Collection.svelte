@@ -29,7 +29,7 @@
   const data = $derived(
     view.name === 'liked' ? { kind: 'Collection', title: 'Liked songs', tracks: library.liked, empty: 'Tap the heart on any song and it lands here.' }
     : view.name === 'history' ? { kind: 'Collection', title: 'Recently played', tracks: library.history, empty: 'Songs you play show up here.' }
-    : view.name === 'files' ? iphone ? { kind:'On this iPhone', title:'Downloads', tracks:local.tracks, empty:'Open a song menu and choose Save offline.' } : { kind: 'On this PC', title: 'Your files', tracks: local.tracks, empty: local.scanning ? 'Reading your music…' : 'Add a folder of FLAC, MP3 or M4A files. When you own a song, Aftertone plays your copy first.' }
+    : view.name === 'files' ? iphone ? { kind:'On this iPhone', title:'Downloads', tracks:local.tracks, empty:'Open a song menu and choose Save offline, or add music files of your own under Sound.' } : { kind: 'On this PC', title: 'Your files', tracks: local.tracks, empty: local.scanning ? 'Reading your music…' : 'Add a folder of FLAC, MP3 or M4A files. When you own a song, Aftertone plays your copy first.' }
     : mine ? { kind: mine.kind || 'Your playlist', title: mine.title, subtitle: mine.subtitle, detail: mine.detail, art: mine.art, count: mine.count, tracks: mine.tracks, empty: nav.phone ? 'Tap the three dots beside any song and pick this playlist.' : 'Right-click any song to add it here.' }
     : remote ?? (view.seed && !error ? { kind: { album: 'Album', mix: 'Radio' }[view.seed.kind] ?? 'Playlist', title: view.seed.title, subtitle: '', art: view.seed.art, tracks: [], empty: 'Loading…' } : null))
   const art = $derived(mine?.cover || view.seed?.art || data?.art || data?.tracks.find((t) => t.art)?.art)
