@@ -91,14 +91,14 @@ final class Touch: XCTestCase {
 
         // 3. The lock screen, song by song.
         ask("[...document.querySelectorAll('.pill')].find((b)=>b.innerText.trim()==='All').click(); type('travis scott sirens'); return 1")
-        _ = until("[...document.querySelectorAll('.pageView:not([hidden]):not(.left) li strong')].some((e)=>/sirens/i.test(e.innerText))",20); sleep(1)
-        ask("[...document.querySelectorAll('.pageView:not([hidden]):not(.left) li')].find((e)=>/sirens/i.test(e.innerText)).querySelector('button').click(); return 1")
+        _ = until("[...document.querySelectorAll('.pageView:not([hidden]):not(.left) li button.main')].some((e)=>/sirens/i.test(e.innerText))",20); sleep(1)
+        ask("[...document.querySelectorAll('.pageView:not([hidden]):not(.left) li button.main')].find((e)=>/sirens/i.test(e.innerText)).click(); return 1")
         for i in 1...3 {
             sleep(6)
             say("        lock screen \(i): \(ask("LOCK lock\(i)") ?? "nothing"), the page plays \(ask("return document.querySelector('section.phone h1, .bar strong, footer strong')?.innerText ?? ''") ?? "")")
             if i < 3 { ask("go('Next'); return 1"); usleep(150_000); say("        right after the change: \(ask("LOCK change\(i)") ?? "nothing")") }
         }
-        ask("[...document.querySelectorAll('.pageView:not([hidden]):not(.left) li')].find((e)=>/sirens/i.test(e.innerText)).querySelector('button').click(); return 1"); sleep(3)
+        ask("[...document.querySelectorAll('.pageView:not([hidden]):not(.left) li button.main')].find((e)=>/sirens/i.test(e.innerText)).click(); return 1"); sleep(3)
         ask("go('Open player'); return 1"); sleep(3); shot("player")
 
         // 4. The slider: how far the colour is from the finger, at every picture drawn.
