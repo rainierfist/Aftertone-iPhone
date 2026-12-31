@@ -25,6 +25,7 @@ extension Screen {
                         let image = await Task.detached { art?.image(at:CGSize(width:600,height:600)) }.value
                         try? image?.pngData()?.write(to:URL(fileURLWithPath:dir + "/" + text.dropFirst(5) + ".png"))
                         said = ["title":info[MPMediaItemPropertyTitle] ?? "","rate":info[MPNowPlayingInfoPropertyPlaybackRate] ?? 0,"art":image.map { "\($0.size.width)x\($0.size.height)" } ?? "none"]
+                    } else if text == "FINDER" { said = await finder.state()
                     } else {
                         do { said = try await web.callAsyncJavaScript(text,arguments:[:],in:nil,contentWorld:.page) ?? NSNull() } catch { said = "ERROR \(error)" }
                     }
@@ -39,6 +40,21 @@ extension Screen {
 }
 
 final class Screen: UIViewController,""",1)
+open(p,'w',encoding='utf-8').write(s)
+p='ios/Finder.swift'; s=open(p,encoding='utf-8').read()
+a="        view.insertSubview(page,at:0)\n"; assert s.count(a)==1
+s=s.replace(a,r"""        config.userContentController.addUserScript(WKUserScript(source:"window.log=[];addEventListener('error',e=>log.push('error '+(e.message||e.target?.src||e.target?.href)),true);addEventListener('unhandledrejection',e=>log.push('rejected '+e.reason));const f=fetch;window.fetch=(...a)=>f(...a).then(r=>{const h=r.url.split('?')[0].slice(8,80);log.push(r.status+' '+h);return r},e=>{log.push(e+' '+String(a[0]?.url??a[0]).slice(8,80));throw e})",injectionTime:.atDocumentStart,forMainFrameOnly:true))
+"""+a)
+a="    private func close() {\n"; assert s.count(a)==1
+s=s.replace(a,r"""    /// What the page looks like when it finds nothing.
+    func state() async -> String {
+        guard let page else { return "no page" }
+        return (try? await page.evaluateJavaScript("[location.href,document.title,document.readyState,document.visibilityState,'asked '+window.asked,'turn '+window.turn,'pool '+window.pool?.size,'links '+document.querySelectorAll('a[href^=\"/playlist/\"]').length,document.scripts.length+' scripts',(document.body?.innerText??'').replace(/\\s+/g,' ').slice(0,500),(window.log??[]).join(' ; ')].join(' | ')") as? String) ?? "it does not answer, loading \(page.isLoading), \(page.url?.absoluteString ?? "no address")"
+    }
+"""+a)
+a="        if Date().timeIntervalSince(start) >= 15 { close() }"; assert s.count(a)==1
+s=s.replace(a,"        if Date().timeIntervalSince(start) >= 15 { gone += \"\\n        after 15 s: \" + (await state()); close() }")
+s=s.replace("        guard let page else { return \"no page\" }","        guard let page else { return \"no page\" + gone }").replace("    private var turn = 0, waiting = 0\n","    private var turn = 0, waiting = 0, gone = \"\"\n")
 open(p,'w',encoding='utf-8').write(s)
 p='ios/project.yml'; s=open(p,encoding='utf-8').read()
 s=s.replace("target/ios/iosArm64","target/ios/iosSimulatorArm64").replace("        UIUserInterfaceStyle: Dark\n","        UIUserInterfaceStyle: Dark\n        NSAppTransportSecurity: {NSAllowsArbitraryLoads: true}\n")

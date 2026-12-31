@@ -49,6 +49,24 @@ final class Touch: XCTestCase {
         }
     }
 
+    /// Playlists straight from the app's own search.
+    func playlists(_ queries: [String]) {
+        for query in queries {
+            let got = ask("""
+            const t = performance.now(), out = []
+            for (let i = 0; i < 3; i++) {
+              const lists = await webkit.messageHandlers.aftertone.postMessage(JSON.stringify({cmd:'playlists',args:{query:'\(query)',yields:true}}))
+              const rank = lists.map((c)=>(c.official ? 1e12 : 0) + (c.saves ?? 0))
+              out.push(`${lists.length} at ${Math.round(performance.now()-t)} ms, ${lists.filter((c)=>c.official).length} official, ordered ${rank.every((v,i)=>!i || v <= rank[i-1])}, without a cover ${lists.filter((c)=>!c.art).length}: ${lists.slice(0,3).map((c)=>c.title+' '+(c.saves ?? '')).join(' / ')}`)
+              if (lists.length >= 20) break
+            }
+            return out.join('\\n        ')
+            """,80) as? String ?? "nothing"
+            expect(!got.hasPrefix("0 at") && got.contains("ordered true") && !got.contains("ordered false") && got.contains("cover 0"),query + ": " + got)
+            if !got.contains("30 at") { say("        " + (ask("FINDER") as? String ?? "")) }
+        }
+    }
+
     func testApp() throws {
         hurry(); continueAfterFailure = true
         app.launchEnvironment["ASK"] = dir
@@ -67,6 +85,7 @@ final class Touch: XCTestCase {
         """)
         shot("home")
 
+        playlists(["travis scott","dewa 19"])
         // 1. Home beside the 3D player.
         let box = ask("const b = document.querySelector('.deck').getBoundingClientRect(); return [b.left,b.top,b.width,b.height,innerWidth,innerHeight]") as? [Double] ?? []
         say("        player \(box), screen \(app.frame)")
@@ -136,20 +155,8 @@ final class Touch: XCTestCase {
             expect(abs(after - before) > 60,"pulled up they still scroll: \(Int(after - before)) px")
             shot("lyrics2")
         }
-        // 5. Playlists straight from the app's own search.
-        for query in ["tulus","juicy luicy","rainy day"] {
-            let got = ask("""
-            const t = performance.now(), out = []
-            for (let i = 0; i < 3; i++) {
-              const lists = await webkit.messageHandlers.aftertone.postMessage(JSON.stringify({cmd:'playlists',args:{query:'\(query)',yields:true}}))
-              const rank = lists.map((c)=>(c.official ? 1e12 : 0) + (c.saves ?? 0))
-              out.push(`${lists.length} at ${Math.round(performance.now()-t)} ms, ${lists.filter((c)=>c.official).length} official, ordered ${rank.every((v,i)=>!i || v <= rank[i-1])}, without a cover ${lists.filter((c)=>!c.art).length}: ${lists.slice(0,3).map((c)=>c.title+' '+(c.saves ?? '')).join(' / ')}`)
-              if (lists.length >= 20) break
-            }
-            return out.join('\\n        ')
-            """,80) as? String ?? "nothing"
-            expect(!got.hasPrefix("0 at") && got.contains("ordered true") && !got.contains("ordered false") && got.contains("cover 0"),query + ": " + got)
-        }
+        // 5. The same once more, with the player open and a song playing.
+        playlists(["tulus","juicy luicy","rainy day"])
         ask("go('Close player'); return 1"); sleep(1); ask("go('Search'); return 1"); sleep(1)
         ask("type('tulus'); return 1")
         _ = until("document.querySelector('.pageView:not([hidden]):not(.left) .star')",20)

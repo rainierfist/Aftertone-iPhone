@@ -49,6 +49,7 @@ final class Finder: NSObject, WKNavigationDelegate {
             if let found = try? await page.evaluateJavaScript(script) as? [JSON], !found.isEmpty { return found }
             try? await Task.sleep(nanoseconds:100_000_000)
         }
+        if Date().timeIntervalSince(start) >= 15 { close() } // whatever it hangs on, the next search opens it anew
         return []
     }
     private func open(_ url: URL,_ view: UIView) async -> WKWebView {
