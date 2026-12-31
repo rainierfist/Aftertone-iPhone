@@ -1,6 +1,6 @@
 <script>
   import { iphone } from '../lib/iphone.js'
-  import { page, recall } from '../lib/api.svelte.js'
+  import { load, loads, opened } from '../lib/spotify.js'
   import { desktop } from '../lib/api.svelte.js'
   import { open } from '@tauri-apps/plugin-dialog'
   import Icon from '../parts/Icon.svelte'
@@ -8,7 +8,7 @@
   import { player } from '../lib/player.svelte.js'
   import Poster from '../parts/Poster.svelte'
   import Tracks from '../parts/Tracks.svelte'
-  import { playList, shufflePlay } from '../lib/player.svelte.js'
+  import { playList, shufflePlay, artistOf } from '../lib/player.svelte.js'
   import { library, local, scan, save, keepList, toast, picture, removePlaylist, madeOn } from '../lib/library.svelte.js'
   import { go, dismiss, nav } from '../lib/nav.svelte.js'
   import { fold, giveWay, melt } from '../lib/motion.js'
@@ -17,9 +17,7 @@
   import Backdrop from '../parts/Backdrop.svelte'
   import { total } from '../lib/format.js'
   let { view } = $props()
-  // What to ask for this page. One seen before is there at once.
-  const asks = () => ({ album: ['album', { id: view.id }], playlist: ['playlist', { id: view.id }], mix: ['mix', { id: view.id }], link: ['open_link', { url: view.url }] })[view.name]
-  let remote = $state.raw(asks() ? recall(...asks()) ?? null : null)
+  let remote = $state.raw(opened(view) ?? null) // one seen before is there at once
   let error = $state('')
   let sure = $state(false)
   let editing = $state(false)
@@ -32,19 +30,18 @@
     : view.name === 'files' ? iphone ? { kind:'On this iPhone', title:'Downloads', tracks:local.tracks, empty:'Open a song menu and choose Save offline, or add music files of your own under Sound.' } : { kind: 'On this PC', title: 'Your files', tracks: local.tracks, empty: local.scanning ? 'Reading your music…' : 'Add a folder of FLAC, MP3 or M4A files. When you own a song, Aftertone plays your copy first.' }
     : mine ? { kind: mine.kind || 'Your playlist', title: mine.title, subtitle: mine.subtitle, detail: mine.detail, art: mine.art, count: mine.count, tracks: mine.tracks, empty: nav.phone ? 'Tap the three dots beside any song and pick this playlist.' : 'Right-click any song to add it here.' }
     : remote ?? (view.seed && !error ? { kind: { album: 'Album', mix: 'Radio' }[view.seed.kind] ?? 'Playlist', title: view.seed.title, subtitle: '', art: view.seed.art, tracks: [], empty: 'Loading…' } : null))
-  const art = $derived(mine?.cover || view.seed?.art || data?.art || data?.tracks.find((t) => t.art)?.art)
+  const art = $derived(mine?.cover || (view.name === 'album' && remote?.art) || view.seed?.art || data?.art || data?.tracks.find((t) => t.art)?.art)
 
   $effect(() => {
     const id = ++run
-    const ask = asks()
-    remote = (ask && recall(...ask)) ?? null
+    remote = opened(view) ?? null
     error = ''
     sure = false
-    if (ask && !remote) page(...ask).then((r) => id === run && (remote = r), (e) => id === run && (error = e))
+    if (loads(view) && !remote) load(view).then((r) => id === run && (remote = r), (e) => id === run && (error = e))
   })
 
   function keep() {
-    const { list } = keepList(data, view.url ?? `${view.name}/${view.id}`)
+    const { list } = keepList(data, data.url ?? view.url ?? `${view.name}/${view.id}`)
     toast(`${data.title} saved to your playlists`)
     go('mine', { id: list.id })
   }
@@ -73,7 +70,7 @@
   {:else if !data}
     <p class="note" out:giveWay>{view.name === 'link' ? 'Reading that link…' : 'Loading…'}</p>
   {:else}
-    {#if data.tracks.length || !view.seed}<Backdrop own={mine?.back} tracks={data.tracks} artist={data.artistId ? { id: data.artistId, name: data.subtitle } : null} figure={{ liked: 1, history: 2, files: 0 }[view.name] ?? 1} look={{ key: `page ${data.title} ${mine?.cover ?? ''}`, art, hue: { liked: 352, history: 205, files: 95 }[view.name] }} spot={{ x: 0.76, y: 0.32 }} />{/if}
+    {#if data.tracks.length || !view.seed}<Backdrop own={mine?.back} tracks={data.tracks} artist={data.artistUrl || data.artistId ? { id: data.artistId, name: data.subtitle } : null} figure={{ liked: 1, history: 2, files: 0 }[view.name] ?? 1} look={{ key: `page ${data.title} ${mine?.cover ?? ''}`, art, hue: { liked: 352, history: 205, files: 95 }[view.name] }} spot={{ x: 0.76, y: 0.32 }} />{/if}
     <header in:melt>
       <div class="cover">
         <Case url={art} record={data.kind === 'Album' && data.tracks[0] ? { artist: data.tracks[0].artist, album: data.title, title: data.tracks[0].title } : null} size="var(--art, 250px)" out spin={player.playing && player.context === data.title} />
@@ -84,7 +81,7 @@
         {#if mine}<input class="name" value={mine.title} onchange={(e) => { mine.title = e.target.value.trim() || mine.title; save() }} aria-label="Playlist name" />
         {:else}<Poster text={data.title} />{/if}
         <p>
-          {#if data.artistId}<button class="link" onclick={() => go('artist', { id: data.artistId, seed: { title: data.subtitle, art: '' } })}>{data.subtitle}</button>{:else if data.subtitle}{data.subtitle}{/if}
+          {#if data.artistUrl || data.artistId}<button class="link" onclick={() => go(...artistOf({ ...data, artist: data.subtitle }))}>{data.subtitle}</button>{:else if data.subtitle}{data.subtitle}{/if}
           <span class="dim">{data.tracks.length || !view.seed ? total(data.tracks) : '\u00a0'}{mine ? ` · Made ${madeOn(mine).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}` : data.detail ? `, ${data.detail}` : ''}</span>
         </p>
         {#if mine?.detail}<p class="about" transition:fold>{mine.detail}</p>{/if}

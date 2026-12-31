@@ -2,7 +2,7 @@
   // What was opened from a search, to go back to with one press.
   import Art from './Art.svelte'
   import Icon from './Icon.svelte'
-  import { invoke } from '../lib/api.svelte.js'
+  import { load, viewOf } from '../lib/spotify.js'
   import { tapLight } from '../lib/afterglow.js'
   import { go } from '../lib/nav.svelte.js'
   import { playList, prepare } from '../lib/player.svelte.js'
@@ -18,14 +18,14 @@
     tapLight(e, e.currentTarget.parentElement)
     keepRecent(r)
     if (r.track) playList([r.track], 0, 'Recent searches')
-    else go(r.kind, { ...(r.url ? { url: r.url } : { id: r.id }), seed: r.kind === 'artist' && !r.art ? undefined : { ...r } })
+    else go(r.kind, viewOf({ ...r }))
   }
   async function keep(e, r) {
     const row = e.currentTarget.parentElement
     if (r.track) { if (!isLiked(r.track)) tapLight(e, row); return toggleLike(r.track) }
     tapLight(e, row)
     try {
-      keepList(await (r.url ? invoke('open_link', { url: r.url }) : invoke(r.kind, { id: r.id })), from(r))
+      keepList(await load(viewOf(r)), from(r))
       toast(`${r.title} saved to your playlists`)
     } catch (e) { toast(`${r.title} could not be saved. ${e}`) }
   }

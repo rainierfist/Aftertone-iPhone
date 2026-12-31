@@ -5,6 +5,7 @@ import { wear } from './color.js'
 import { sized } from './format.js'
 import { official } from './covers.svelte.js'
 import { findRelease, putRight, releaseOf, stays } from './releases.js'
+import { idIn, idOf, leadOf } from './spotify.js'
 import { beatAt, detectBeats, BEAT_STEP } from './beats.js'
 import { level, loudness, plug, sounding } from './sound.svelte.js'
 import { nav, go, places, restore } from './nav.svelte.js'
@@ -236,26 +237,17 @@ export const tidyUp = () => putRight([...library.history, ...library.liked, ...l
 
 const details = (track) => invoke('lookup', { track: $state.snapshot(track) }).catch(() => null)
 
-/** What a song says about its artist's or album's page, to draw it with until the page itself is there. */
-export const seedOf = (kind, track) => kind === 'album' ? { kind, title: track.album, art: track.art }
-  : /[,&]| feat/.test(track.artist) ? null : { kind, title: track.artist, art: '' }
+/** Where a song's artist and album have their pages, for `go`: at their official address, or found by name. */
+export const artistOf = (t) => ['artist', { ...(t.artistUrl ? { url: t.artistUrl } : { id: t.artistId ?? t.artist, by: t.artist }), seed: /[,&]| feat/.test(t.artist) ? null : { kind: 'artist', title: t.artist, art: '' } }]
+export const albumOf = (t) => t.album ? ['album', { ...(t.albumUrl ? { url: t.albumUrl } : { id: t.albumId ?? `${t.album}|${t.artist}` }), seed: { kind: 'album', title: t.album, art: t.art, by: t.artist } }] : null
 
-/** Where a song's album has its page: in the catalogue, or as officially released. For `go`. */
-export const albumOf = (t) => t.albumId ? ['album', { id: t.albumId, seed: seedOf('album', t) }]
-  : t.albumUrl ? ['link', { url: t.albumUrl, seed: seedOf('album', t) }] : null
-
-/** Opens the page of a song's artist or album. Songs from bare links and files are looked up first. */
+/** Opens the page of a song's artist or album. A song without an album is looked up first. */
 export async function visit(kind, track) {
-  if (kind === 'album' && albumOf(track)) return go(...albumOf(track))
-  let id = track[`${kind}Id`]
-  if (!id) {
-    const from = nav.view
-    const found = await details(track)
-    if (nav.view !== from) return
-    if (kind === 'artist' || found?.album.toLowerCase() === track.album.toLowerCase()) id = found?.[`${kind}Id`]
-  }
-  if (id) go(kind, { id, seed: seedOf(kind, track) })
-  else go('search', { q: kind === 'album' ? `${track.album} ${track.artist}` : track.artist, source: 'all' })
+  if (kind === 'artist') return go(...artistOf(track))
+  const from = nav.view
+  const to = albumOf(track) ?? albumOf((await details(track)) ?? {})
+  if (nav.view !== from) return
+  to ? go(...to) : go('search', { q: `${track.title} ${track.artist}`, source: 'all' })
 }
 
 async function findLyrics(id, track, media) {
@@ -374,7 +366,7 @@ async function extend(id) {
   let more = seed ? await invoke('radio', { videoId: seed }).catch(() => []) : []
   if (id !== run || current()?.id !== track.id) return
   if (!iphone && track.artist && !more.some(t => t.id !== 'yt:' + seed && t.id !== track.id)) {
-    more = await invoke('artist_radio', { seed: { id:track.artistId, name:track.artist } }).catch(() => [])
+    more = await invoke('artist_radio', { seed: { id: track.artistId ?? null, name: track.artist, known: idIn(track.artistUrl) || await idOf(await leadOf(track.artist)) || null } }).catch(() => [])
     if (id !== run) return
   }
   const known = new Set(player.queue.map((t) => `${t.title}|${t.artist}`.toLowerCase()))
@@ -388,6 +380,7 @@ async function extend(id) {
     ids.add(t.id)
     player.queue.push(t)
   }
+  putRight(player.queue.slice(player.index + 1, player.index + 13).map((t) => $state.snapshot(t)), correct) // the panel shows these
 }
 
 export function toggle() {

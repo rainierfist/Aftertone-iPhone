@@ -11,7 +11,7 @@ const browser = await (engine==='webkit' ? pw.webkit.launch() : pw.chromium.laun
 const song = {id:'dz:1',title:'Risalah Hati',artist:'Dewa 19',album:'Bintang Lima',albumId:8,artistId:7,duration:200,art:'/icon.png'}
 const answer = {
   home:{world:[],picked:[],indonesia:[],releases:[],like:[],artists:[],albums:[],playlists:[]},
-  search:{tracks:[song],artists:[],albums:[]}, artist:{name:'Dewa 19',art:'/figures/0.webp',tracks:[song],albums:[],related:[],fans:1},
+  search:{tracks:[song],artists:[],albums:[]}, spotify_page:{url:'https://open.spotify.com/artist/48bKH1ugFBhERC1rdojP9d',name:'Dewa 19',art:'/figures/0.webp',tracks:[song],plays:{},albums:[],related:[],appears:[],lists:[],story:'',followers:1,listeners:1},
   album:{title:'Bintang Lima',kind:'Album',subtitle:'Dewa 19',tracks:[song],art:'/icon.png'},
   library:{rev:1,library:{history:[{...song,id:'dz:9',artist:'Tulus',artistId:3}],playlists:[{id:'m0aaaaaaaa',title:'Everything',tracks:Array.from({length:500},(_,i)=>({...song,id:'dz:'+(100+i),title:'Song '+i}))}]}}, save:{rev:2},
   lyrics:[{source:'LRCLIB',synced:true,lines:[{t:0,text:'Hidupku tanpa cintamu'}]}], lookup:null, words_ready:false, words_saved:null,

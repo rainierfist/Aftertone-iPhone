@@ -1,6 +1,6 @@
 <script module>
   // The last home screen shows at once, also after a restart, while a new one loads.
-  let cached = JSON.parse(localStorage.getItem('home-v4') ?? 'null')
+  let cached = JSON.parse(localStorage.getItem('home-v5') ?? 'null')
   let made = localStorage.getItem('homeFor') ?? '' // whose taste it was made for, and in which hours
   const deck = import('../parts/Deck.svelte')
 </script>
@@ -15,6 +15,7 @@
   import Cards from '../parts/Cards.svelte'
   import Tracks from '../parts/Tracks.svelte'
   import Backdrop from '../parts/Backdrop.svelte'
+  import { idOf } from '../lib/spotify.js'
   import { library, favourites } from '../lib/library.svelte.js'
   import { player, current, playList, toggle } from '../lib/player.svelte.js'
   import { afterglow } from '../lib/afterglow.js'
@@ -39,11 +40,11 @@
   const stamp = () => String(Math.floor(Date.now() / (3 * 3600e3)))
   async function load() {
     error = ''
-    const seeds = favourites()
+    const seeds = await Promise.all(favourites().map(async (a) => ({ ...a, known: (await idOf(a.name)) || null })))
     try {
       data = cached = await invoke('home', { seeds })
       localStorage.setItem('homeFor', (made = stamp()))
-      localStorage.setItem('home-v4', JSON.stringify(data))
+      localStorage.setItem('home-v5', JSON.stringify(data))
     } catch (e) { error = e }
   }
   // Use the last successful home response on repeat launches within the same interval.

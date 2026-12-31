@@ -1,6 +1,6 @@
 <script>
   // New albums as a row of cases you flick through: the one in the middle turns to face you.
-  import { invoke } from '../lib/api.svelte.js'
+  import { load, viewOf } from '../lib/spotify.js'
   import Icon from './Icon.svelte'
   import Art from './Art.svelte'
   import { playList } from '../lib/player.svelte.js'
@@ -40,7 +40,7 @@
   }
   async function play(c) {
     try {
-      playList((await invoke(c.kind, { id: c.id })).tracks, 0, c.title)
+      playList((await load(viewOf(c))).tracks, 0, c.title)
     } catch (e) {
       toast(`${c.title} could not be opened. ${e}`)
     }
@@ -48,7 +48,7 @@
   function open(e, i) {
     if (dragged) return
     if (i !== centre) return show(i)
-    go(items[i].kind, { id: items[i].id, seed: items[i] }, e.currentTarget.querySelector('span'))
+    go(items[i].kind, viewOf(items[i]), e.currentTarget.querySelector('span'))
   }
   $effect(() => { if (row && items.length > 4) row.scrollLeft = 2 * step() })
 </script>
@@ -58,7 +58,7 @@
 <section class="shelf">
   <h2>{title}</h2>
   <div class="row" bind:this={row} onscroll={track} onpointerdown={down} role="list">
-    {#each items as c, i (c.id)}
+    {#each items as c, i (c.url ?? c.id)}
       <div class={['slot', { mid: i === centre }]} role="listitem">
         <button onclick={(e) => open(e, i)} aria-label="{c.title} by {c.subtitle}" tabindex={i === centre ? 0 : -1}
           onkeydown={(e) => { const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (by) { e.stopPropagation(); show(centre + by) } }}>

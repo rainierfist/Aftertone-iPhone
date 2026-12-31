@@ -45,14 +45,16 @@
 <script>
   // The picture behind a page: a photo of the artist who fills most of it, or one of the app's
   // own masked figures, printed in the song's colours, when there is nobody to show.
+  import { untrack } from 'svelte'
   import { library } from '../lib/library.svelte.js'
   import { claim } from '../lib/color.js'
   import { sized } from '../lib/format.js'
   import { melt } from '../lib/motion.js'
   // `figure` picks the drawing, `tag` is printed across it; `low` keeps the picture quiet behind busy content;
   // `look` is what the page takes its colour from; `spot` is the clear part of the page where the head goes:
-  // its middle, as fractions of the backdrop's width and height. `own` is a photo the listener chose for the page.
-  let { own = '', photo = '', tracks = [], artist = null, figure = 0, tag = '', low = false, look = null, spot = { x: 0.64, y: 0.46 } } = $props()
+  // its middle, as fractions of the backdrop's width and height. `own` is a photo the listener chose for the page,
+  // `spare` one to fall back on: large enough for a card, but not for a window.
+  let { own = '', photo = '', spare = '', tracks = [], artist = null, figure = 0, tag = '', low = false, look = null, spot = { x: 0.64, y: 0.46 } } = $props()
 
   $effect(() => look && claim({ ...look }))
   const lead = $derived.by(() => {
@@ -78,8 +80,9 @@
     const [id, name] = [lead?.id ?? null, lead?.name ?? '']
     const given = chosen || (photo && !photo.includes('/artist//') ? photo : '')
     // A photo that is certain, and any on the phone, shows at once and is refined in its place.
-    found = given && (chosen || !who || iphone) ? { url: given, src: sized(given, 1000) } : null
-    const first = chosen || !who ? Promise.resolve(given) : (given ? Promise.resolve(given) : invoke('portrait', { id, name })).then((url) => best(url, name))
+    const soon = given && (chosen || !who || iphone) ? given : iphone ? untrack(() => spare) : ''
+    found = soon ? { url: soon, src: sized(soon, 1000) } : null
+    const first = chosen || !who ? Promise.resolve(given) : (given ? Promise.resolve(given) : invoke('portrait', { id, name })).then((url) => best(url, name)).then((url) => url || spare)
     first.then(async (url) => {
       if (!url) return live && (found = '')
       const px = (await sizeOf(url)) || sharp

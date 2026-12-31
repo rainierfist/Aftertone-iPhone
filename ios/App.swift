@@ -229,13 +229,15 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
         case "aftertone","searchYtMusic","searchYouTube","getYtmHome","getYtmAlbum","getYtmPlaylist":
             return try await engine(cmd,a).value
         case "playlists":
-            let found = await finder.find(a["query"] as? String ?? "",songs:false,yields:a["yields"] as? Bool ?? false,beside:view)
+            let found = await finder.find(a["query"] as? String ?? "",kind:"playlists",yields:a["yields"] as? Bool ?? false,beside:view)
             if found.isEmpty { return found }
             return try await engine("aftertone",["cmd":"spotify_lists","found":found]).value
-        case "official":
-            let later = a["later"] as? Bool ?? false
-            if music.saves || (later && music.costly) { return [] as [JSON] } // the page would cost more than the songs' names are worth there
-            return await finder.find(a["query"] as? String ?? "",songs:true,yields:true,later:later,beside:view)
+        case "official","official_cards","official_songs","official_releases":
+            let kind = ["official":"tracks","official_cards":"all","official_songs":"songs"][cmd] ?? "releases"
+            let later = a["later"] as? Bool ?? ["songs","releases"].contains(kind)
+            // The rest of a list comes from the page that is open already.
+            if music.saves || (later && music.costly && kind != "songs") { return [] as [JSON] } // the page would cost more than the songs' names are worth there
+            return await finder.find((a["query"] ?? a["id"]) as? String ?? "",kind:kind,yields:kind != "all",later:later,beside:view)
         case "faces":
             let photo = Data(base64Encoded:a["data"] as? String ?? "") ?? Data()
             let found = try await Task.detached(priority:.utility) { try faces(in:photo) }.value

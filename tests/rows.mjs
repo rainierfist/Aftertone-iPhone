@@ -72,7 +72,7 @@ try {
  const song={id:'dz:1',title:'Example',artist:'Drake',album:'Views',artistId:7,albumId:8,duration:195,art:'/icon.png'}
  await desk.route('**/api/*',r=>{
    const cmd = r.request().url().split('/').pop()
-   return r.fulfill({json:cmd==='library'?{rev:1,library:{history:[song]}}:cmd==='home'?home:cmd==='portrait'?'':cmd==='resolve'?{key:'none',duration:195}:cmd==='album'?{title:'Views',kind:'album',tracks:[]}:[]})
+   return r.fulfill({json:cmd==='library'?{rev:1,library:{history:[song]}}:cmd==='home'?home:cmd==='portrait'||cmd==='cover_by'?'':cmd==='resolve'?{key:'none',duration:195}:cmd==='album'?{title:'Views',kind:'album',tracks:[]}:[]})
  })
  await desk.addInitScript(()=>{
    window.pictures=0
@@ -124,9 +124,9 @@ try {
    window.webkit={messageHandlers:{aftertone:{postMessage:async raw=>{
      const {cmd,args} = JSON.parse(raw)
      calls.push({cmd,args})
-     if(cmd==='aftertone' && args.cmd==='portrait')return ''
+     if(cmd==='aftertone' && /^(portrait|cover_by|photo)$/.test(args.cmd))return ''
      if(cmd==='aftertone' && args.cmd==='lookup')return {id:'dz:5',title:'Example',artist:'Drake',album:'Views',artistId:7,albumId:8,art:'',duration:195}
-     if(cmd==='aftertone' && args.cmd==='artist')return {name:'Drake',art:'',fans:1,albums:[],tracks:[],related:[]}
+     if(cmd==='aftertone' && args.cmd==='spotify_page')return {url:'https://open.spotify.com/artist/3TVXtAsR1Inumwj472S9r4',name:'Drake',art:'',followers:1,listeners:1,story:'',plays:{},albums:[],tracks:[],related:[],appears:[],lists:[]}
      if(cmd==='expiry')return Date.now()+3*86400000-30000
      if(cmd==='library')return {rev:1,library:{}}
      if(cmd==='getYtmHome')return {shelves:[{tracks:[{...t,title:'Radio song',video_id:'abcdef98765'}],albums:Array.from({length:8},(_,i)=>({browse_id:'A'+i,title:'Album '+i,thumbnail_url:'/icon.png',year:2020}))}]}

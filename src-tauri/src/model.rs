@@ -9,9 +9,11 @@ pub struct Track {
     pub title: String,
     pub artist: String,
     pub artist_id: Option<u64>,
+    /// The pages of the first artist and of the album as officially released, where they are known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub artist_url: Option<String>,
     pub album: String,
     pub album_id: Option<u64>,
-    /// The page of the album where the catalogue does not have it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub album_url: Option<String>,
     pub art: String,
@@ -26,6 +28,7 @@ impl Track {
     /// Takes over what the catalogue knows about this song.
     pub fn describe(&mut self, k: &Track) {
         self.artist_id = k.artist_id;
+        self.artist_url = k.artist_url.clone();
         self.album_id = k.album_id;
         self.album_url = k.album_url.clone();
         self.album = k.album.clone();
@@ -47,7 +50,7 @@ pub struct Card {
     pub form: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub date: Option<String>,
-    /// A playlist of another service is opened by its link.
+    /// The page it stands for, opened by its link.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
     #[serde(skip)]
@@ -68,6 +71,11 @@ pub struct Collection {
     pub detail: String,
     pub art: String,
     pub artist_id: Option<u64>,
+    /// Where the artist and the collection itself are officially at home.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub artist_url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
     /// How many songs the playlist really has, when its service says so.
     pub count: Option<u64>,
     pub tracks: Vec<Track>,

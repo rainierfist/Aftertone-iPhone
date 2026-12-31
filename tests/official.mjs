@@ -13,13 +13,16 @@ const quick = [song('dz:1','Aku Milikmu','Aku Milikmu',{albumId:5}),song('dz:2',
 const right = [song('dz:2','Pupus','Cintailah Cinta',{albumId:6}),song('dz:1','Aku Milikmu','Format Masa Depan',{albumUrl:'https://open.spotify.com/album/4eEU7HKuOnfbovQM9mISBy'})]
 const artist = {kind:'artist',id:12799,title:'Dewa 19',subtitle:'Artist',art:'/icon.png'}
 const pair = {kind:'artist',id:99,title:'Travis Scott & Kodak Black',subtitle:'Artist',art:'https://cdn-images.dzcdn.net/images/artist//500x500-000000-80-0-0.jpg'}
+const HOME = 'https://open.spotify.com/', ID = {dewa:'48bKH1ugFBhERC1rdojP9d',album:'4eEU7HKuOnfbovQM9mISBy',love:'6ifjItwHx7S2mhoX6tWSlK'}
+const long = Array.from({length:25},(_,i)=>song('sp:'+i,'Panjang '+i,'Panjang',{albumUrl:HOME+'album/'+ID.album}))
+const cards = [{kind:'artist',title:'Dewa 19',subtitle:'Artist',art:'/icon.png',url:HOME+'artist/'+ID.dewa},{kind:'artist',title:'Ari Lasso',subtitle:'Artist',art:'/icon.png',url:HOME+'artist/'+ID.love},{kind:'album',title:'Format Masa Depan',subtitle:'Dewa 19',art:'/icon.png',date:'1994',url:HOME+'album/'+ID.album}]
 const answer = {
   home:{world:[],picked:[],indonesia:quick,releases:[],like:[],artists:[],albums:[],playlists:[]},
-  library:{rev:1,library:{history:quick,playlists:[],recent:[pair,artist]}}, save:{rev:2}, lookup:null, words_ready:false, words_saved:null, portrait:'', spotify_artist:null,
+  library:{rev:1,library:{history:quick,playlists:[],recent:[pair,artist]}}, save:{rev:2}, lookup:null, words_ready:false, words_saved:null, portrait:'',
   lyrics:[0,1].map((n)=>({source:['Better Lyrics','LRCLIB'][n],synced:true,lines:[{t:0,text:'Aku milikmu'}]})),
-  search:{artists:[artist],tracks:quick,albums:[],playlists:[]}, settle:{tracks:right,people:{'Dewa 19':'2ZzHQVTBSqrqnlTWCMXgfv'}},
+  search:{artists:[artist],tracks:quick,albums:[{kind:'album',id:5,title:'Aku Milikmu',subtitle:'Dewa 19',art:'/icon.png'}],playlists:[]}, spotify_cards:cards, settle:{tracks:right,people:{'Dewa 19':'2ZzHQVTBSqrqnlTWCMXgfv'}},
   artist:{id:12799,name:'Dewa 19',art:'/icon.png',fans:350,tracks:quick,albums:[],related:[]}, about:{audience:'',plays:[],videos:[]},
-  featuring:[{kind:'mix',id:7,title:'Dewa 19 radio',subtitle:'Radio',art:'/icon.png'}], playlists:[{kind:'playlist',id:4,title:'Another list',subtitle:'someone',art:'/icon.png'}],
+  playlists:[{kind:'playlist',id:4,title:'Another list',subtitle:'someone',art:'/icon.png'}],
   resolve:{key:'none',duration:333,source:'YouTube Music',codec:'Opus',kbps:134}, open_link:{kind:'Album',title:'Format Masa Depan',subtitle:'Dewa 19',detail:'1994',art:'/icon.png',tracks:[right[1]]},
 }
 const failed = []
@@ -35,6 +38,10 @@ try {
     const reply = async (cmd,args)=>{
       asked.push([cmd,args])
       if (cmd==='official') { await new Promise(r=>setTimeout(r,slow)); return [{id:'1'}] }
+      if (cmd==='official_cards') return /cintailah/i.test(args.query) ? [{kind:'album',id:ID.love,title:'Cintailah Cinta',by:'Dewa'}] : [{}]
+      if (cmd==='official_songs') return /panjang/.test(args.query) ? long.map(({id})=>({id})) : []
+      if (cmd==='settle' && args.rows.length>1) return {tracks:[...long,...quick],people:{}}
+      if (cmd==='spotify_page') throw new Error('no answer')
       return cmd in answer ? answer[cmd] : []
     }
     await page.exposeFunction('reply',reply)
@@ -70,6 +77,9 @@ try {
     await page.waitForFunction(()=>document.querySelector('.pageView:not([hidden]):not(.left) ol .title')?.innerText==='Pupus')
     check((await titles()).join()==='Pupus,Aku Milikmu',on+'then in the official order, each once')
     if (!phone) check(await shown.locator('ol').innerText().then(t=>t.includes('Format Masa Depan')),on+'with the official album')
+    await shown.locator('article',{hasText:'Format Masa Depan'}).waitFor()
+    const there = async ()=>(await shown.locator('article strong').allInnerTexts()).join()
+    check((await there()).endsWith('Format Masa Depan,Dewa 19,Ari Lasso') && !(await there()).includes('Aku Milikmu'),on+'and then the official albums and artists: '+await there())
     const pills = async ()=>(await shown.locator('.tabs .pill').allInnerTexts()).map(t=>t.trim()).join()
     check(await pills()==='All,Songs,Artists,Albums,Playlists,Videos,Dig deeper',on+'the choices: '+await pills())
     await press('Dig deeper'); await page.waitForTimeout(600)
@@ -84,6 +94,10 @@ try {
     await press('Playlists'); await shown.locator('.note:not([inert])',{hasText:'some others'}).waitFor(); await clean('when the official playlists do not come')
     await press('All'); await page.waitForTimeout(500)
 
+    // A long official list leaves out what only others know, and is asked for again when it gave way to another search.
+    await page.locator('#search').fill('panjang'); await shown.locator('li',{hasText:'Panjang 24'}).waitFor(); await page.waitForTimeout(600)
+    check(!(await titles()).some(t=>/Pupus|Milikmu/.test(t)) && (await titles()).length===25,on+'a long list is official down to its end: '+(await titles()).length)
+
     // A song was started before the official order came: nothing moves under the pointer.
     slow = 2500
     await page.locator('#search').fill('aku milik'); await page.waitForTimeout(700)
@@ -92,16 +106,19 @@ try {
     await clean('while a song plays')
 
     // Its album opens where it was released.
-    await page.locator('#search').fill('aku milikmu'); await page.waitForTimeout(500)
+    await page.locator('#search').fill('aku milikmu'); await page.waitForTimeout(1200)
     await shown.locator('li',{hasText:'Aku Milikmu'}).locator('.dots').click()
     await page.getByRole('menuitem',{name:'Go to album'}).click()
     await shown.locator('header h1, header .name',{hasText:/format/i}).first().waitFor()
     check(asked.some(([c,a])=>c==='open_link' && a.url.endsWith('4eEU7HKuOnfbovQM9mISBy')),on+'the album opens as it was released')
     await clean('on an album')
+    await page.locator('#search').fill('aku milikmu'); await page.waitForTimeout(1200)
+    const pupus = shown.locator('li',{hasText:'Pupus'}).locator('.dots'); await pupus.scrollIntoViewIfNeeded(); await page.waitForTimeout(500); await pupus.click(); await page.getByRole('menuitem',{name:'Go to album'}).click(); await page.waitForTimeout(700)
+    check(asked.some(([c,a])=>c==='open_link' && a.url.endsWith(ID.love)),on+'one known by name only is looked up there')
 
     await shown.getByRole('button',{name:'Dewa 19'}).first().click().catch(()=>{})
     await page.locator('#search').fill('dewa 19'); await shown.locator('.star .who').click()
-    await shown.locator('dl').waitFor(); await page.waitForTimeout(1600)
+    await shown.locator('.rest').waitFor(); await page.waitForTimeout(1600)
     check(!/fans\b(?! also)/i.test(await shown.innerText()),on+'an artist nobody has numbers for shows none: '+(await shown.locator('dl').innerText()).replace(/\s+/g,' '))
     await clean('on an artist')
 

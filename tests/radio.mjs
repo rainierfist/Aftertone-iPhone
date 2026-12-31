@@ -7,7 +7,8 @@ assert.match(read('src/parts/Tracks.svelte'), /radio \? playList\(\[t\], 0, cont
 const src = read('src/lib/player.svelte.js')
 const song = id => ({id:'yt:'+id,title:id,artist:'Artist'})
 const player = {queue:[song('a')],media:{videoId:'a'},repeat:'off'}
-const ctx = {iphone:false,player, library:{autoplay:true},run:1,current:()=>player.queue[0],
+const checked = []
+const ctx = {iphone:false,player,$state:{snapshot:t=>t},correct(){},idIn:()=>'',idOf:async ()=>'',leadOf:async a=>a,putRight:songs=>checked.push(songs.map(t=>t.title).join()), library:{autoplay:true},run:1,current:()=>player.queue[0],
   invoke:async cmd=>cmd==='radio' ? ['a','b','b','c'].map(song) : [song('a')]}
 vm.runInNewContext(src.slice(src.indexOf('async function extend('),src.indexOf('export function toggle()')),ctx)
 await ctx.extend(1)

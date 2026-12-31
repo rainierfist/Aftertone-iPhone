@@ -46,7 +46,7 @@ try {
     page.on('pageerror',e=>/ResizeObserver loop/.test(String(e)) || errors.push(String(e)+' '+(e.stack ?? '')))
     const answer = {
       home:{world:[],picked:[],indonesia:[fine],releases:[],like:[],artists:[],albums:cards,playlists:[]}, save:{rev:2},
-      library:{rev:1,library:{history:[single,kept],playlists:[]}}, lookup:null, words_ready:false, words_saved:null, portrait:'', spotify_artist:null, album,
+      library:{rev:1,library:{history:[single,kept],playlists:[]}}, lookup:null, words_ready:false, words_saved:null, portrait:'', album,
       resolve:{key:'none',duration:333,source:'',codec:'Opus',kbps:134},
     }
     await page.exposeFunction('reply',async (cmd,args)=>{
