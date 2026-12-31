@@ -35,7 +35,7 @@ fn track(v: &Value) -> Track {
         artist: s(&v["artist"]["name"]),
         artist_id: v["artist"]["id"].as_u64(),
         album: s(&v["album"]["title"]),
-        album_id: v["album"]["id"].as_u64(), album_url: None,
+        album_id: v["album"]["id"].as_u64(), album_url: None, artist_url: None,
         art: s(&v["album"]["cover_xl"]),
         duration: v["duration"].as_f64().unwrap_or(0.0),
         isrc: v["isrc"].as_str().map(String::from),
@@ -164,10 +164,10 @@ pub async fn search_with_budget(ctx: &Ctx, q: &str, budget: Option<std::time::Du
 
 /// An artist the listener plays or searches for.
 #[derive(serde::Deserialize)]
-pub struct Seed { id: Option<u64>, name: String }
+pub struct Seed { id: Option<u64>, name: String, known: Option<String> }
 
 /// One from each list in turn, each song or card once.
-fn blend<T>(lists: Vec<Vec<T>>, key: impl Fn(&T) -> String, most: usize) -> Vec<T> {
+pub fn blend<T>(lists: Vec<Vec<T>>, key: impl Fn(&T) -> String, most: usize) -> Vec<T> {
     let mut seen = std::collections::HashSet::new();
     let mut lists: Vec<_> = lists.into_iter().map(Vec::into_iter).collect();
     let mut out = vec![];
@@ -192,6 +192,9 @@ pub async fn find_cards(ctx: &Ctx, kind: &'static str, names: Vec<(String, Strin
 
 /// Everything around one artist: similar artists, songs in the same vein, newest albums by date.
 pub async fn artist_radio(ctx: &Ctx, seed: Seed) -> R<Vec<Track>> {
+    if let Some(known) = &seed.known {
+        if let Ok(radio) = crate::links::spotify_radio(ctx, known).await { return Ok(radio.tracks) }
+    }
     let id = match seed.id {
         Some(id) => id,
         None => find_cards(ctx, "artist", vec![(seed.name, String::new())])
@@ -201,6 +204,11 @@ pub async fn artist_radio(ctx: &Ctx, seed: Seed) -> R<Vec<Track>> {
 }
 
 async fn around(ctx: &Ctx, seed: &Seed) -> Option<(Vec<Card>, Vec<Track>, Vec<(String, Card)>)> {
+    if let Some(known) = &seed.known {
+        if let Some((like, songs, fresh)) = crate::links::spotify_near(ctx, known).await {
+            return Some((like, songs, fresh.into_iter().map(|c| (c.date.clone().unwrap_or_default(), c)).collect()));
+        }
+    }
     let id = match seed.id {
         Some(id) => id,
         None => find_cards(ctx, "artist", vec![(seed.name.clone(), String::new())]).await.first()?.id,
@@ -240,17 +248,13 @@ pub async fn home(ctx: &Ctx, seeds: Vec<Seed>) -> R<Value> {
             songs = crate::links::apple_songs(ctx, &ids, "id").await.unwrap_or_default().0;
             songs.sort_by_key(|t| chart.iter().position(|c| t.id[3..] == c.0));
         }
-        let mut names: Vec<(String, String)> = vec![];
-        for t in &songs {
-            let name = t.artist.split([',', '&']).next().unwrap_or_default().trim().to_string();
-            if !names.iter().any(|n| n.0 == name) { names.push((name, String::new())) }
-        }
-        names.truncate(8);
-        (songs, find_cards(ctx, "artist", names).await)
+        let artists = crate::links::spotify_leads(ctx, &songs, 8).await;
+        (songs, artists)
     };
     let albums = async {
-        let chart = crate::links::indonesia(ctx, "albums").await.unwrap_or_default();
-        find_cards(ctx, "album", chart.into_iter().take(18).map(|(_, name, artist)| (name, artist)).collect()).await
+        crate::links::indonesia(ctx, "albums").await.unwrap_or_default().into_iter().take(18).map(|(id, name, artist, art)| Card {
+            kind: "album", title: name, subtitle: artist, art, url: Some(format!("https://music.apple.com/id/album/{id}")), ..Default::default()
+        }).collect::<Vec<_>>()
     };
     let world = async {
         let songs = crate::links::spotify_chart(ctx, "37i9dQZEVXbMDoHDwVN2tF").await;
@@ -273,9 +277,9 @@ pub async fn home(ctx: &Ctx, seeds: Vec<Seed>) -> R<Value> {
     for (a, b, c) in near.into_iter().flatten() { related.push(a); radio.push(b); fresh.extend(c) }
     fresh.sort_by(|a: &(String, Card), b| b.0.cmp(&a.0));
     let fresh: Vec<Card> = fresh.into_iter().map(|x| x.1).collect();
-    let id = |c: &Card| c.id.to_string();
+    let id = |c: &Card| c.url.clone().unwrap_or(c.id.to_string());
     let mut like = blend(related, id, 16);
-    like.retain(|c| !seeds.iter().any(|x| x.id == Some(c.id) || x.name.eq_ignore_ascii_case(&c.title)));
+    like.retain(|c| !seeds.iter().any(|x| (c.id > 0 && x.id == Some(c.id)) || x.name.eq_ignore_ascii_case(&c.title)));
     let releases = blend(vec![fresh.into_iter().chain(albums.iter().cloned()).collect()], id, 18);
     Ok(json!({
         "picked": crate::matching::tidy(blend(radio, |t| t.id.clone(), 24), ""), "like": like, "releases": releases,
@@ -298,7 +302,7 @@ pub async fn album(ctx: &Ctx, id: u64) -> R<Collection> {
         kind: "Album".into(), title: s(&a["title"]), subtitle: s(&a["artist"]["name"]),
         detail: [s(&a["release_date"]).chars().take(4).collect(), s(&a["label"])].into_iter()
             .filter(|x: &String| !x.is_empty()).collect::<Vec<_>>().join(", "),
-        art: s(&a["cover_xl"]), artist_id: a["artist"]["id"].as_u64(), count: None, tracks,
+        art: s(&a["cover_xl"]), artist_id: a["artist"]["id"].as_u64(), tracks, ..Default::default()
     })
 }
 
@@ -309,7 +313,7 @@ pub async fn playlist(ctx: &Ctx, id: u64) -> R<Collection> {
     )?;
     Ok(Collection {
         kind: "Playlist".into(), title: s(&p["title"]), subtitle: s(&p["creator"]["name"]),
-        detail: s(&p["description"]), art: s(&p["picture_xl"]), artist_id: None, count: None, tracks: tracks(&t),
+        detail: s(&p["description"]), art: s(&p["picture_xl"]), tracks: tracks(&t), ..Default::default()
     })
 }
 
@@ -336,13 +340,6 @@ pub async fn artist(ctx: &Ctx, id: u64) -> R<Value> {
     }))
 }
 
-/// A radio of the artist, then the playlists Spotify's page about them shows. `known` is their id there.
-pub async fn featuring(ctx: &Ctx, id: u64, name: &str, art: &str, known: Option<&str>) -> Vec<Card> {
-    let mut out = vec![Card { kind: "mix", id, title: format!("{name} radio"), subtitle: "Radio".into(), art: art.into(), ..Default::default() }];
-    if let Some(known) = known { out.extend(crate::links::spotify_around(ctx, known).await) }
-    out
-}
-
 /// The radio of an artist: their songs among ones like them.
 pub async fn mix(ctx: &Ctx, id: u64) -> R<Collection> {
     let (a, t) = futures::try_join!(
@@ -353,22 +350,6 @@ pub async fn mix(ctx: &Ctx, id: u64) -> R<Collection> {
         kind: "Radio".into(), title: format!("{} radio", s(&a["name"])), subtitle: s(&a["name"]),
         art: s(&a["picture_xl"]), artist_id: Some(id), tracks: tracks(&t), ..Default::default()
     })
-}
-
-/// Albums of others with a song this artist is a guest on, the most played first.
-pub async fn appears(ctx: &Ctx, name: &str) -> R<Vec<Card>> {
-    let me = name.to_lowercase();
-    let v = get(ctx, "/search", &[("q", format!("track:\"feat. {name}\"").as_str()), ("limit", "100"), ("order", "RANKING")]).await?;
-    let mut hits: Vec<&Value> = list(&v).iter().filter(|t| {
-        let title = s(&t["title"]).to_lowercase();
-        s(&t["artist"]["name"]).to_lowercase() != me && title.find("feat").is_some_and(|i| title[i..].contains(&me))
-    }).collect();
-    hits.sort_by_key(|t| std::cmp::Reverse(t["rank"].as_u64()));
-    let mut seen = std::collections::HashSet::new();
-    Ok(hits.into_iter().filter(|t| seen.insert(s(&t["album"]["title"]).to_lowercase())).take(12).map(|t| Card {
-        kind: "album", id: t["album"]["id"].as_u64().unwrap_or(0), title: s(&t["album"]["title"]),
-        subtitle: s(&t["artist"]["name"]), art: s(&t["album"]["cover_big"]), ..Default::default()
-    }).collect())
 }
 
 /// The photo of a song's artist, by id or by exact name. Empty when Deezer has none.

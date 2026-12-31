@@ -159,7 +159,7 @@
           hidden={p.id !== nav.shown && !p.left} aria-hidden={!!p.left}>
           {#if !p.id}<Home active={nav.view.name === 'home'} />
           {:else if view.name === 'search'}<Search q={view.q} source={view.source} />
-          {:else if view.name === 'artist'}<Artist id={view.id} seed={view.seed} />
+          {:else if view.name === 'artist'}<Artist {view} />
           {:else if view.name === 'library'}<Library />
           {:else if view.name === 'phone'}<Phone />
           {:else if view.name === 'sound'}<Sound />

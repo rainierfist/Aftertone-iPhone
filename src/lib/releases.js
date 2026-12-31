@@ -1,4 +1,5 @@
 import { busy, invoke } from './api.svelte.js'
+import { idIn, leadOf, meet } from './spotify.js'
 
 // Which album a song was officially released on, with that album's cover. Songs come from many places, some of which
 // file one under a single or a collection. Each song played or kept is asked about once and then remembered.
@@ -11,6 +12,8 @@ const without = (t) => t.replace(/\s*[([](feat|ft|with|prod)\b[^)\]]*[)\]]/i, ''
 
 function keep(id, fields) {
   known[id] = fields
+  const all = Object.keys(known)
+  if (all.length > 4000) for (const old of all.slice(0, 400)) delete known[old]
   localStorage.setItem('releases', JSON.stringify(known))
 }
 
@@ -29,8 +32,9 @@ export async function findRelease(track) {
   const rows = await invoke('official', { query, later: true }).catch(() => [])
   if (!rows.length) return null
   const now = await invoke('release', { track, rows }).catch(() => null)
-  const fields = now && now.album !== track.album ? { album: now.album, albumId: now.albumId ?? null, albumUrl: now.albumUrl ?? null, art: now.art } : {}
+  const fields = now && now.album !== track.album ? { album: now.album, albumId: now.albumId ?? null, albumUrl: now.albumUrl ?? null, art: now.art, artistUrl: now.artistUrl } : {}
   keep(track.id, fields)
+  if (now?.artistUrl) leadOf(track.artist).then((name) => meet({ [name]: idIn(now.artistUrl) }))
   return fields
 }
 

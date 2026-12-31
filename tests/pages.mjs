@@ -12,17 +12,19 @@ const browser = await (engine==='webkit' ? pw.webkit.launch() : pw.chromium.laun
 const art = '/icon.png'
 const songs = Array.from({length:9},(_,i)=>({id:'dz:'+(i+1),title:'Song '+(i+1),artist:'U2',album:'Album '+(i+1),albumId:20+i,artistId:163,duration:200,art}))
 const card = (kind,id,title,more={})=>({kind,id,title,subtitle:kind,art,...more})
-const albums = [['Boy','album','1980-10-20'],['War','album','1983-02-28'],['One','single','1992-02-24'],['Late','single','2026-11-01'],['Wide Awake','ep','1985-05-01'],['Pop','album','1997-03-03'],['Zooropa','album','1993-07-05'],['October','album','1981-10-12']].map(([t,form,date],i)=>card('album',40+i,t,{form,date,subtitle:date.slice(0,4)}))
+const U2 = 'https://open.spotify.com/artist/51Blml2LZPmy7TTiAg47vQ', idOf = i=>String(i).padStart(22,'a'), at = i=>'https://open.spotify.com/album/'+idOf(i)
+const albums = [['Boy','album','1980-10-20'],['War','album','1983-02-28'],['One','single','1992-02-24'],['Late','single','2026-11-01'],['Wide Awake','ep','1985-05-01'],['Pop','album','1997-03-03'],['Zooropa','album','1993-07-05'],['October','album','1981-10-12']].map(([t,form,date],i)=>card('album',40+i,t,{url:at(i),form,date,subtitle:date.slice(0,4)}))
 const answer = {
   home:{world:[],picked:[],indonesia:[],releases:[],like:[],artists:[],albums:[],playlists:[]},
   search:{tracks:songs,artists:[card('artist',163,'U2'),card('artist',9,'U2 Tribute')],albums:[card('album',20,'Album 1')]},
   search_source:songs.slice(0,3), videos:songs.slice(0,3), playlists:[card('playlist',70,'Rock list')],
-  artist:{id:163,name:'U2',art,fans:3200000,tracks:songs,albums,related:Array.from({length:30},(_,i)=>card('artist',200+i,'Alike '+i))},
   about:{audience:'15.1M monthly audience',story:'Four people from Dublin.',photo:art,plays:[['Song 2','616M plays']],videos:[{id:'yt:aaaaaaaaaaa',title:'Song 1 (Official Video)',artist:'U2',art}]},
-  spotify_artist:{id:'s1',followers:46296484,listeners:67096287,tracks:[songs[3],songs[0],...songs.filter((_,i)=>i!==3&&i!==0)],plays:{'dz:4':3307795474,'dz:1':616000000},story:'Four people from Dublin, says Spotify.',photo:art,
-    releases:['War'],related:[card('artist',300,'Coldplay')],kin:[['Coldplay','s2']]},
+  spotify_page:{url:U2,name:'U2',art,followers:46296484,listeners:67096287,tracks:[songs[3],songs[0],...songs.filter((_,i)=>i!==3&&i!==0)],plays:{'dz:4':3307795474,'dz:1':616000000},story:'Four people from Dublin, says Spotify.',
+    latest:albums[3].url,albums:[albums[1],...albums.filter((_,i)=>i!==1)],related:[card('artist',300,'Coldplay'),...Array.from({length:30},(_,i)=>card('artist',200+i,'Alike '+i))],
+    appears:[card('album',90,'A Very Special Christmas')],lists:[{id:'u2',title:'This Is U2'}]},
+  spotify_lists:[{...card('link',0,'This Is U2'),url:'https://open.spotify.com/playlist/u2'}],
+  official_releases:[{kind:'album',id:idOf(1),title:'War',year:'1983',form:'album'},{kind:'album',id:idOf(60),title:'Three',year:'1979',form:'ep'}], spotify_cards:[card('album',60,'Three',{url:at(60),form:'ep',date:'1979',subtitle:'1979'})],
   open_link:{title:'This Is U2',kind:'Spotify playlist',subtitle:'Spotify',tracks:songs,art},
-  featuring:[card('mix',163,'U2 radio'),{...card('link',0,'This Is U2'),url:'https://open.spotify.com/playlist/u2'}], appears:[card('album',90,'A Very Special Christmas')],
   suggest:['u2 one','u2 with or without you'], mix:{title:'U2 radio',kind:'Radio',subtitle:'U2',tracks:songs,art},
   album:{title:'Album 1',kind:'Album',subtitle:'U2',tracks:songs,art}, playlist:{title:'Rock giants',kind:'Playlist',subtitle:'Deezer',tracks:songs,art},
   library:{rev:1,library:{searched:[{id:7,name:'Dewa 19'}],playlists:[{id:'m0aaaaaaaa',title:'Late drive',tracks:[]}]}}, save:{rev:2},
@@ -157,7 +159,7 @@ try {
     assert.match(await shown.locator('.about').innerText(),/says Spotify/)
     const lists = shown.locator('section',{has:page.getByRole('heading',{name:/featuring u2/i})}).first()
     assert.deepEqual((await lists.locator('strong').allInnerTexts()),['U2 radio','This Is U2'])
-    assert.deepEqual(JSON.parse(await page.evaluate(()=>localStorage['spotify-ids'])),{coldplay:'s2',u2:'s1'})
+    assert(asked.some(([c,a])=>c==='spotify_page' && U2.endsWith(a.id)) && !asked.some(([c])=>c==='artist'),'all of it comes from the official page')
     await button('Show all',popular).click()
     await count(popular.locator('li'),9)
     const releases = shown.locator('section',{has:page.getByRole('heading',{name:'Popular releases'})}).first()
@@ -166,7 +168,7 @@ try {
     await button('Singles',releases).click()
     await count(releases.locator('li'),2)
     await button('All',releases).click(); await button('See discography',releases).click()
-    await count(releases.locator('li'),8)
+    await count(releases.locator('li'),9) // and one the page itself does not name
     assert(await shown.locator('section',{hasText:/fans also like/i}).last().locator('article').count()<30,'a long row is drawn as far as it is seen')
     if (phone) { await shown.locator('.film').click(); await wait(200); assert.equal(await page.evaluate(()=>sessionStorage.watched),'aaaaaaaaaaa') }
     say('the artist page has its songs, releases, playlists, videos, story and company')
@@ -182,10 +184,10 @@ try {
       assert(seen.length>5 && seen.every(f=>!f[3] && f[2]>=Math.min(5,seen.at(-1)[2])),`${name}: ${JSON.stringify(seen.slice(0,4))}`)
       return seen
     }
-    const once = asked.filter(([c])=>['artist','search','about'].includes(c)).length
+    const once = asked.filter(([c])=>['spotify_page','search','about'].includes(c)).length
     await film('Back'); assert.equal(await field.inputValue(),'u2')
     await film('Forward')
-    assert.equal(asked.filter(([c])=>['artist','search','about'].includes(c)).length,once,'nothing is asked twice')
+    assert.equal(asked.filter(([c])=>['spotify_page','search','about'].includes(c)).length,once,'nothing is asked twice')
     assert(Math.abs(await page.locator('main').evaluate(e=>e.scrollTop)-900)<4,'and it stands where it was left')
     say('the arrows bring back whole pages at once')
 

@@ -1,19 +1,21 @@
 <script>
-  // What an artist brought out: the newest first, then the best liked, sorted by kind.
+  // What an artist brought out: the newest first, then the most popular, then all others, sorted by kind.
   import Art from './Art.svelte'
   import Icon from './Icon.svelte'
   import Swap from './Swap.svelte'
   import { tapLight } from '../lib/afterglow.js'
   import { nav, go } from '../lib/nav.svelte.js'
+  import { viewOf } from '../lib/spotify.js'
   import { melt, shift } from '../lib/motion.js'
-  let { items, artist } = $props()
+  // `newest` is the address of the last one, where that is known; else the dates tell.
+  let { items, artist, newest = null } = $props()
   const FORMS = { all: 'All', album: 'Albums', single: 'Singles', ep: 'EPs', compile: 'Compilations' }
   const ONE = { album: 'Album', single: 'Single', ep: 'EP', compile: 'Compilation' }
   let form = $state('all')
   let whole = $state(false)
   const forms = $derived(Object.keys(FORMS).filter((f) => f === 'all' || items.some((c) => c.form === f)))
-  const latest = $derived(items.reduce((a, b) => ((b.date ?? '') > (a?.date ?? '') ? b : a), null))
-  const list = $derived(form === 'all' ? [latest, ...items.filter((c) => c !== latest)] : items.filter((c) => c.form === form))
+  const latest = $derived(items.find((c) => newest && c.url === newest) ?? items.reduce((a, b) => ((b.date ?? '') > (a?.date ?? '') ? b : a), null))
+  const list = $derived(form !== 'all' ? items.filter((c) => c.form === form) : latest ? [latest, ...items.filter((c) => c !== latest)] : items)
   const few = $derived(nav.phone ? 4 : 6)
   const shown = $derived(whole ? list : list.slice(0, few))
 </script>
@@ -24,9 +26,9 @@
     {#each forms as f}<button class={['pill', { on: form === f }]} aria-pressed={form === f} onclick={(e) => { tapLight(e); form = f }}>{FORMS[f]}</button>{/each}
   </div>{/if}
   <ul>
-    {#each shown as c (c.id)}
+    {#each shown as c (c.url ?? c.id)}
       <li animate:shift in:melt={{ delay: 60 }} out:melt={{ ms: 140 }}>
-        <button onclick={(e) => { tapLight(e); go('album', { id: c.id, seed: c }, e.currentTarget.querySelector('span')) }}>
+        <button onclick={(e) => { tapLight(e); go('album', viewOf({ ...c, by: artist }), e.currentTarget.querySelector('span')) }}>
           <Art url={c.art} size="84px" record={{ artist, album: c.title }} />
           <span>
             {#if c === latest}<em>Latest release</em>{/if}

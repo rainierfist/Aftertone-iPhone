@@ -19,7 +19,7 @@ try {
          window.artistName=name
          return {artists:[{id:4495513,title:name,kind:'artist',art}],tracks:[],albums:[],playlists:[]}
        }
-       if(args.cmd==='artist')return {name,art,fans:3200000,albums:[],related:[],tracks:[]}
+       if(args.cmd==='spotify_page')return {url:'https://open.spotify.com/artist/'+args.id,name,art,followers:3200000,listeners:1,story:'',plays:{},albums:[],related:[],appears:[],lists:[],tracks:[]}
        if(args.cmd==='portrait'||args.cmd==='more_photos')return new Promise(()=>{})
      }
      return []
@@ -49,7 +49,7 @@ try {
  const artist={title:'Drake',kind:'artist',art:'/artists/drake.jpg',id:246791}
  await desktop.route('**/api/*',r=>{
    const cmd=r.request().url().split('/').pop()
-   return r.fulfill({json:cmd==='library'?{rev:1,library:{}}:cmd==='search'?{artists:[artist],tracks:[],albums:[],playlists:[]}:cmd==='artist'?{name:'Drake',art:artist.art,fans:100000,albums:[],related:[],tracks:[]}:{world:[{artist:'Drake',title:'Radio song',id:'1',duration:200,art:''}],picked:[],indonesia:[],releases:[],albums:[],playlists:[],artists:[],like:[]}})
+   return r.fulfill({json:cmd==='library'?{rev:1,library:{}}:cmd==='search'?{artists:[artist],tracks:[],albums:[],playlists:[]}:cmd==='spotify_page'?{url:'https://open.spotify.com/artist/3TVXtAsR1Inumwj472S9r4',name:'Drake',art:artist.art,followers:100000,listeners:1,story:'',plays:{},albums:[],related:[],appears:[],lists:[],tracks:[]}:/^official|^spotify/.test(cmd)?[]:{world:[{artist:'Drake',title:'Radio song',id:'1',duration:200,art:''}],picked:[],indonesia:[],releases:[],albums:[],playlists:[],artists:[],like:[]}})
  })
  await desktop.goto('http://127.0.0.1:43129/')
  await desktop.locator('.back img[data-set]').waitFor({timeout:30000})

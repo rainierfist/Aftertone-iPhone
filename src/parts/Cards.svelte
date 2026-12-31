@@ -1,5 +1,5 @@
 <script>
-  import { invoke } from '../lib/api.svelte.js'
+  import { load, viewOf } from '../lib/spotify.js'
   import Icon from './Icon.svelte'
   import Art from './Art.svelte'
   import { playList } from '../lib/player.svelte.js'
@@ -64,8 +64,7 @@
 
   async function play(c) {
     try {
-      const data = await (c.url ? invoke('open_link', { url: c.url }) : invoke(c.kind, { id: c.id }))
-      playList(data.tracks, 0, c.title)
+      playList((await load(viewOf(c))).tracks, 0, c.title)
     } catch (e) {
       toast(`${c.title} could not be opened. ${e}`)
     }
@@ -78,7 +77,7 @@
     <div class={{ wrap, tall }} {@attach dragRow} {@attach reach}>
       {#each wrap ? items : items.slice(0, ready) as c (c.url ?? c.kind + c.id)}
         <article class={{ melt: tall }}>
-          <button class="open" onclick={(e) => { opened?.(c); go(c.kind, { ...(c.url ? { url: c.url } : { id: c.id }), seed: c }, e.currentTarget.querySelector('span')) }}>
+          <button class="open" onclick={(e) => { opened?.(c); go(c.kind, viewOf(c), e.currentTarget.querySelector('span')) }}>
             {#if tall}<i class="pool" style:background-image={`url("${sized(c.art, nav.phone ? 24 : 250)}")`}></i>{/if}
             <Art url={c.art} size="100%" round={c.kind === 'artist'} artist={c.kind === 'artist' ? c.title : ''} record={c.kind === 'album' ? { artist: c.subtitle, album: c.title } : null} lean={!tall} />
             <strong class="clip">{c.title}</strong>

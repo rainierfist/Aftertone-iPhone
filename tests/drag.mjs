@@ -14,10 +14,10 @@ const list = (id,title,saves,official)=>({kind:'link',id:0,title,subtitle:'By '+
 const found = [list('a','This Is',224242,true),list('b','Mix',0,true),list('c','Fan list',45787),list('d','Small one',12)]
 const answer = {
   home:{world:[],picked:[],indonesia:Array.from({length:10},(_,i)=>({...song,id:'dz:'+(20+i),title:'Hit '+i})),releases:[],like:[],artists:[],albums:[],playlists:[]},
-  library:{rev:1,library:{history:[song],playlists:[]}}, save:{rev:2}, lookup:null, words_ready:false, words_saved:null, portrait:'', spotify_artist:null,
+  library:{rev:1,library:{history:[song],playlists:[]}}, save:{rev:2}, lookup:null, words_ready:false, words_saved:null, portrait:'',
   lyrics:[{source:'Better Lyrics',synced:true,lines:Array.from({length:12},(_,i)=>({t:i*20,text:words.map((w)=>w[2]).join(''),words:words.map(([s,e,t])=>[i*20+s/4,i*20+e/4,t])}))}],
   search:{artists:[{kind:'artist',id:7,title:'Travis Scott',subtitle:'Artist',art:'/icon.png'}],tracks:[song],albums:[],playlists:[]},
-  featuring:[{kind:'mix',id:7,title:'Travis Scott radio',subtitle:'Radio',art:'/icon.png'}], playlists:found, resolve:{key:'none',duration:200,source:'YouTube Music'},
+  spotify_page:{url:'https://open.spotify.com/artist/0Y5tJX1MQlPlqiwlOH1tJY',name:'Travis Scott',art:'/icon.png',followers:1,listeners:2,story:'',tracks:[song],plays:{},albums:[],related:[],appears:[],lists:[]}, playlists:found, resolve:{key:'none',duration:200,source:'YouTube Music'},
   open_link:{kind:'Playlist',title:'A list',subtitle:'someone',detail:'',art:'/icon.png',count:1,tracks:[song]},
 }
 const failed = []

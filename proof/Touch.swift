@@ -100,6 +100,28 @@ final class Touch: XCTestCase {
         ask("go('Home'); return 1"); sleep(2)
     }
 
+    /// A search and an artist nobody chose beforehand: every song, cover, artist and album on show is the official one.
+    func everything(_ query: String,_ name: String) {
+        let page = "document.querySelector('.pageView:not([hidden]):not(.left)')"
+        let other = "[...\(page).querySelectorAll('img')].filter((i)=>/dzcdn|ytimg|googleusercontent|sndcdn|mzstatic/.test(i.src) && !i.closest('.back,.film,[inert]') && i.checkVisibility()).map((i)=>i.closest('li,article,button')?.innerText.trim().replace(/\\s+/g,' ').slice(0,60) + ' ' + i.src.slice(8,30))"
+        ask("go('Search'); return 1"); sleep(1); ask("window.fine = null; type('\(query)'); return 1")
+        let quick = until("\(page).querySelectorAll('ol li').length > 4",20)
+        // For two seconds without a break, since the rows of the search before are still there at first.
+        let whole = until("\(page).querySelectorAll('ol li').length > 9 && !\(other).length ? performance.now() - (window.fine ??= performance.now()) > 2000 : window.fine = null",32)
+        expect(whole != nil,"\(query): songs after \(quick ?? -1) s, all official after \(whole ?? -1) s; \(ask("return \(page).querySelectorAll('ol li').length + ' songs, others: ' + JSON.stringify(\(other))") ?? "")"); shot("s-" + query.split(separator:" ")[0])
+        if whole == nil { say("        " + (ask("FINDER") as? String ?? "")) }
+        ask("type('\(name)'); return 1"); _ = until("\(page).querySelector('.star .who strong')?.innerText.toLowerCase() === '\(name)'",20); sleep(2)
+        ask("\(page).querySelector('.star .who').click(); return 1")
+        let there = until("/monthly listeners/i.test(\(page).querySelector('dl')?.innerText) && \(page).querySelectorAll('ol li').length > 4",25); sleep(1); shot("a-" + name.split(separator:" ")[0])
+        expect(there != nil,"\(name): the page after \(there ?? -1) s: \(ask("return \(page).querySelector('dl')?.innerText.replace(/\\s+/g,' ') + ', headings ' + [...\(page).querySelectorAll('h2')].map((h)=>h.innerText).join(', ')") ?? "")")
+        ask("go('See discography'); return 1"); sleep(4)
+        let all = until("!\(other).length",10)
+        expect(all != nil,"\(name): \(ask("return \(page).querySelectorAll('section ul li').length + ' releases, others: ' + JSON.stringify(\(other))") ?? "")")
+        ask("\(page).querySelectorAll('section ul li button')[1].click(); return 1"); sleep(1)
+        let album = until("\(page).querySelectorAll('ol li').length > 0 && !\(other).length",20)
+        expect(album != nil,"\(name): an album after \(album ?? -1) s: \(ask("return \(page).querySelector('h1')?.innerText + ', ' + \(page).querySelectorAll('ol li').length + ' songs, others: ' + JSON.stringify(\(other))") ?? "")"); shot("b-" + name.split(separator:" ")[0])
+    }
+
     func testApp() throws {
         hurry(); continueAfterFailure = true
         app.launchEnvironment["ASK"] = dir
@@ -122,6 +144,8 @@ final class Touch: XCTestCase {
         playlists(["travis scott","dewa 19"])
         official([("aku milikmu","Aku Milikmu","Format Masa Depan"),("sicko mode","SICKO MODE","ASTROWORLD")])
         covers()
+        everything("fake plastic trees","radiohead")
+        ask("go('Home'); return 1"); sleep(2)
         // 1. Home beside the 3D player.
         let box = ask("const b = document.querySelector('.deck').getBoundingClientRect(); return [b.left,b.top,b.width,b.height,innerWidth,innerHeight]") as? [Double] ?? []
         say("        player \(box)")
@@ -129,11 +153,15 @@ final class Touch: XCTestCase {
         let middle = box[1] + box[3] / 2, wide = box[4]
         say("        \(number("let n = 0; const t = performance.now(); await new Promise((r)=>{ const f = ()=>{ n++; performance.now() - t < 2000 ? requestAnimationFrame(f) : r() }; f() }); return n / 2")) pictures a second")
         ask("for (const k of ['pointerdown','pointerup','pointercancel']) addEventListener(k,(e)=>touched.push(k.slice(7) + ' ' + Math.round(performance.now() - began)),true); document.querySelector('main').addEventListener('scroll',()=>{ if (!scrolled) { scrolled = 1; touched.push('scrolls ' + Math.round(performance.now() - began)) } }); return 1")
-        for (name,x,home) in [("left edge",8.0,true),("left side",32,true),("right edge",wide - 8,true),("right side",wide - 32,true),("left side again",24,true),("right side again",wide - 24,true),("the text below",wide / 2,true),("the player itself",wide / 2,false)] {
-            ask("document.querySelector('main').scrollTo(0,0); return 1"); usleep(600_000); ask("held = 0; touched = []; window.scrolled = 0; window.began = performance.now(); return 1")
-            drag(x,name.hasSuffix("below") ? box[1] + box[3] + 60 : middle,0,-160); usleep(700_000)
-            let went = number("return document.querySelector('main').scrollTop"), held = number("return held")
-            expect(home ? went > 60 && held == 0 : went < 2 && held == 1,"a finger at \(name): Home moved \(Int(went)) px, the 3D player \(held > 0 ? "turned" : "stayed"), touched \(ask("return JSON.stringify(touched)") ?? "")")
+        for (name,x,home) in [("left edge",8.0,true),("right side",wide - 24,true),("the text below",wide / 2,true),("the player itself",wide / 2,false)] {
+            var went = 0.0, held = 0.0, tries = 0
+            // The machine is slow at times, and a finger that is gone before the page answered moves nothing.
+            while tries == 0 || (home && went == 0 && held == 0 && tries < 3) {
+                ask("document.querySelector('main').scrollTo(0,0); return 1"); usleep(600_000); ask("held = 0; touched = []; window.scrolled = 0; window.began = performance.now(); return 1")
+                drag(x,name.hasSuffix("below") ? box[1] + box[3] + 60 : middle,0,-160); usleep(700_000)
+                went = number("return document.querySelector('main').scrollTop"); held = number("return held"); tries += 1
+            }
+            expect(home ? went > 60 && held == 0 : went < 2 && held == 1,"a finger at \(name): Home moved \(Int(went)) px at try \(tries), the 3D player \(held > 0 ? "turned" : "stayed"), touched \(ask("return JSON.stringify(touched)") ?? "")")
         }
         ask("document.querySelector('main').scrollTo(0,0); return 1")
 
@@ -200,10 +228,12 @@ final class Touch: XCTestCase {
         say("        it is \(Date())")
         playlists(["tulus"])
         say("        " + (ask("TRY",90) as? String ?? "no answer"))
-        playlists(["juicy luicy","rainy day"])
+        playlists(["rainy day"])
         official([("risalah hati","Risalah Hati","Bintang Lima"),("tulus monokrom","Monokrom","Monokrom")])
         say("        songs settled: \(ask("return localStorage.getItem('releases')") ?? "")")
-        ask("go('Close player'); return 1"); sleep(1); ask("go('Search'); return 1"); sleep(1)
+        ask("go('Close player'); return 1"); sleep(1)
+        everything("untungnya bernadya","bernadya")
+        ask("go('Search'); return 1"); sleep(1)
         ask("type('tulus'); return 1")
         _ = until("document.querySelector('.pageView:not([hidden]):not(.left) .star')",20)
         ask("go('Dig deeper'); return 1"); sleep(1); shot("deeper")

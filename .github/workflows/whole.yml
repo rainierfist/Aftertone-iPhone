@@ -37,7 +37,7 @@ jobs:
         timeout-minutes: 14
         run: |
           nohup node proof/serve.mjs > /dev/null 2>&1 &
-          nohup xcrun simctl spawn $ID log stream --level info --style compact --predicate 'subsystem == "com.apple.WebKit" AND (eventMessage CONTAINS "rovisional" OR eventMessage CONTAINS "loadRequest" OR eventMessage CONTAINS "SafeBrowsing" OR eventMessage CONTAINS[c] "policy" OR eventMessage CONTAINS "main frame" OR eventMessage CONTAINS "NetworkProcess" OR eventMessage CONTAINS "suspend")' > /tmp/ask/web.txt 2>&1 &
+          nohup xcrun simctl spawn $ID log stream --level info --style compact --predicate 'subsystem == "com.apple.WebKit" AND (eventMessage CONTAINS "rovisional" OR eventMessage CONTAINS "loadRequest" OR eventMessage CONTAINS "SafeBrowsing" OR eventMessage CONTAINS[c] "policy" OR eventMessage CONTAINS "main frame" OR eventMessage CONTAINS "InterceptNavigation" OR eventMessage CONTAINS "NetworkProcess" OR eventMessage CONTAINS "suspend")' > /tmp/ask/web.txt 2>&1 &
           (N=0; while [ $N -lt 4 ]; do sleep 1; [ -f /tmp/ask/alive ] || continue; AGE=$(( $(date +%s) - $(stat -f %m /tmp/ask/alive) )); [ $AGE -lt 4 ] && continue; P=$(cat /tmp/ask/alive); N=$((N+1)); echo "        the app has not moved for $AGE s, $(ps -p $P -o pid=,%cpu=,state= || echo it is gone)" >> /tmp/ask/out.txt; sample $P 2 -file /tmp/ask/sample$N.txt > /dev/null 2>&1; sleep 8; done) &
           tail -f /tmp/ask/out.txt & (cd ios; xcodebuild test-without-building -project Aftertone.xcodeproj -scheme Touch -destination id=$ID -derivedDataPath build > /tmp/ask/test.txt 2>&1); grep -E "error:|failed|Executed|TEST" /tmp/ask/test.txt | head -40
       - name: Send what it found

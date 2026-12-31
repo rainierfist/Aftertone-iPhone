@@ -1,47 +1,151 @@
-// What Spotify shows everyone about an artist: followers, listeners, most played songs. Their id there is in a list of
-// the 2500 most heard that comes with the app, or was named on the page of a similar artist. Anyone else is found
-// through one of their songs, which takes some seconds the first time.
-import { invoke } from './api.svelte.js'
+// The pages of artists, albums and radios as they are officially: from Spotify, which shows them to everyone. An artist
+// or album named by its address there opens at once. One known by name only is looked up first. The catalogue the
+// songs are found in stands in when there is no answer.
+import { invoke, page } from './api.svelte.js'
 import { isBlank, photoOf, coverOf } from './pictures.js'
 
+// Artists' ids by name: a list of the 2500 most heard comes with the app, others were met on the way.
 const met = JSON.parse(localStorage.getItem('spotify-ids') ?? '{}')
 const named = (name) => name.trim().toLowerCase()
 export const idOf = async (name) => met[named(name)] ?? (await import('./spotify-ids.json')).default[named(name)] ?? ''
-
-/** Ids that came with a search. A name in the list keeps the id it has there. */
 export async function meet(people) {
-  for (const [name, id] of Object.entries(people)) if (!(await idOf(name))) met[named(name)] = id
+  for (const [name, id] of Object.entries(people)) if (id && !(await idOf(name))) met[named(name)] = id
   localStorage.setItem('spotify-ids', JSON.stringify(met))
 }
 
-const asked = new Map()
-export const seen = new Map() // answers by artist, so a page returned to has them at once
-/** Resolves with null for artists who cannot be found there. */
-export function onSpotify(name, tracks) {
-  const key = named(name)
-  if (!asked.has(key)) asked.set(key, ask(key, name, tracks).catch(() => (asked.delete(key), null)))
-  return asked.get(key)
+/** The id in an address there, of an artist unless `kind` says otherwise. */
+export const idIn = (url, kind = 'artist') => url?.match(new RegExp(`open\\.spotify\\.com/${kind}/(\\w{22})`))?.[1] ?? ''
+
+/** The first of the artists a song names. Some names have a comma or an "&" of their own. */
+export async function leadOf(artist) {
+  const parts = artist.split(/(, | & | feat\.? )/)
+  for (let n = parts.length; n > 1; n -= 2) {
+    const name = parts.slice(0, n).join('')
+    if (await idOf(name)) return name
+  }
+  return parts[0]
 }
 
-const around = new Map() // by the artist's id in the catalogue
-export const listsOf = (id) => around.get(id) ?? []
-/** Playlists around an artist: their radio, then what Spotify's page about them shows, or else what its search finds. */
-export async function featuring({ id, name, art }, tracks) {
-  if (around.has(id)) return around.get(id)
-  const known = (await idOf(name)) || (await onSpotify(name, tracks))?.id || null
-  let all = await invoke('featuring', { id, name, art, known })
-  if (await isBlank(art, 500)) all[0].art = (await photoOf(name, art)) || (await coverOf(name))
-  if (all.length < 2) all = [...all, ...await invoke('playlists', { query: name }).catch(() => [])]
-  if (all.length > 1) around.set(id, all)
+const asked = new Map()
+/** The id of an artist by name: known already, named by the search there, or found through one of their songs. */
+export function whoIs(name, tracks = []) {
+  const key = named(name)
+  if (!asked.has(key)) asked.set(key, find(name, tracks).catch(() => '').then((id) => { id ? meet({ [name]: id }) : asked.delete(key); return id }))
+  return asked.get(key)
+}
+async function find(name, tracks) {
+  const known = await idOf(name)
+  if (known) return known
+  const people = (await invoke('official_cards', { query: name })).filter((c) => c.kind === 'artist')
+  const letters = (t) => named(t).replace(/[^\p{L}\p{N}]/gu, '') // ".Feast" is also written "Feast"
+  const same = people.find((c) => named(c.title) === named(name)) ?? people.find((c) => letters(c.title) && letters(c.title) === letters(name))
+  return same?.id ?? (tracks.length ? await invoke('spotify_who', { name, tracks }) : '')
+}
+
+const bare = (t) => named(t).replace(/\s*[([].*$/, '')
+/** The address of an album known by its title and artist. */
+async function albumAt(title, by) {
+  if (!title || !by) return ''
+  const lead = named(await leadOf(by))
+  const cards = await invoke('official_cards', { query: `${bare(title)} ${lead}` }).catch(() => [])
+  const albums = cards.filter((c) => c.kind === 'album'), theirs = albums.filter((c) => named(c.by).includes(lead))
+  const same = (c) => named(c.title) === named(title)
+  // One of several artists together goes by other names than the song.
+  const hit = theirs.find(same) ?? theirs.find((c) => bare(c.title) === bare(title)) ?? (albums.filter(same).length === 1 ? albums.find(same) : null)
+  return hit ? `https://open.spotify.com/album/${hit.id}` : ''
+}
+
+const LOAD = {
+  async artist({ url, id, by, seed }) {
+    let old
+    const known = Number.isInteger(id)
+    const name = by ? await leadOf(by) : seed?.title ?? (known ? (old = await page('artist', { id })).name : '')
+    const there = idIn(url) || await whoIs(name)
+    if (there) try { return await page('spotify_page', { id: there }) } catch {}
+    if (!known) id = (await invoke('search', { query: name })).artists?.find((a) => named(a.title) === named(name))?.id
+    if (!id) throw `${name || 'This artist'} could not be found.`
+    old ??= await page('artist', { id })
+    const late = there || !old.tracks.length ? '' : await whoIs(name, old.tracks)
+    return late ? page('spotify_page', { id: late }).catch(() => old) : old
+  },
+  async album({ url, id, seed }) {
+    if (idIn(url, 'album')) try { return await page('open_link', { url }) } catch (e) { if (!Number.isInteger(id)) throw e }
+    let old
+    if (Number.isInteger(id) && !seed?.by && seed?.kind !== 'album') old = await page('album', { id })
+    const at = await albumAt(old?.title ?? seed?.title, old?.subtitle ?? seed?.by ?? seed?.subtitle)
+    if (at) try { return await page('open_link', { url: at }) } catch {}
+    if (id && !String(id).includes('|')) return old ?? page('album', { id })
+    if (url) return page('open_link', { url })
+    throw `${seed?.title ?? 'This album'} could not be found.`
+  },
+  async mix({ url, id, seed }) {
+    const known = idIn(url) || await whoIs(seed?.title?.replace(/ radio$/, '') ?? '')
+    return page('mix', { id: id ?? null, known: known || null })
+  },
+  playlist: ({ id }) => page('playlist', { id }),
+  link: ({ url }) => page('open_link', { url }),
+}
+
+const had = new Map() // pages opened before, so going back to one shows it whole at once
+const keyOf = ({ name, url, id, by }) => [name, url, id, by].join('|')
+export const opened = (view) => had.get(keyOf(view))
+/** Whether there is anything to load for this page. */
+export const loads = (view) => view.name in LOAD
+/** What the page of an artist, album, radio, playlist or link shows. `view` says which, as for `go`. */
+export async function load(view) {
+  const seen = opened(view)
+  if (seen && (seen.url || !['artist', 'album'].includes(view.name))) return seen // a stand-in is asked for again
+  const got = await LOAD[view.name](view)
+  if (had.size > 60) had.delete(had.keys().next().value)
+  had.set(keyOf(view), got)
+  return got
+}
+/** Where a card leads, for `go` and `load`. */
+export const viewOf = (c) => ({ name: c.kind, ...(c.url ? { url: c.url } : { id: c.id }), seed: c })
+
+const around = new Map() // by the artist's address
+export const listsOf = (url) => around.get(url) ?? []
+/** Playlists around an artist: their radio, then those on their page, or else what a search finds. */
+export async function featuring({ url, name }) {
+  if (around.has(url)) return around.get(url)
+  const a = await load({ name: 'artist', url })
+  let art = a.art
+  if (!art || (await isBlank(art, 500))) art = (await photoOf(name, art)) || (await coverOf(name))
+  let lists = a.lists?.length ? await invoke('spotify_lists', { found: a.lists }).catch(() => []) : []
+  if (!lists.length) lists = await invoke('playlists', { query: name }).catch(() => [])
+  const all = [{ kind: 'mix', url, title: `${name} radio`, subtitle: 'Radio', art }, ...lists]
+  if (lists.length) around.set(url, all)
   return all
 }
-async function ask(key, name, tracks) {
-  const got = await invoke('spotify_artist', { name, known: (await idOf(name)) || null, tracks })
-  if (got) {
-    for (const [other, id] of got.kin) met[named(other)] ??= id
-    met[key] = got.id
-    localStorage.setItem('spotify-ids', JSON.stringify(met))
+
+const whole = new Map() // by id
+/** All an artist has beyond their page: more songs, and every release. `tell` hears of each part as it comes. */
+export async function beyond(a, tell) {
+  const id = idIn(a.url)
+  if (!id) return
+  const got = whole.get(id) ?? {}
+  whole.set(id, got)
+  if (!got.tracks) {
+    const rows = (await invoke('official', { query: a.name, later: true }).catch(() => [])).filter((r) => r.by.some((x) => x[1] === id))
+    if (rows.length) {
+      const { tracks } = await invoke('settle', { query: a.name, rows, tracks: a.tracks })
+      const now = new Map(tracks.map((t) => [t.id, t]))
+      const mine = a.tracks.map((t) => (t.album ? t : now.get(t.id) ?? t)), ids = new Set(mine.map((t) => t.id))
+      got.tracks = [...mine, ...tracks.filter((t) => !ids.has(t.id))]
+    }
+    const plain = (got.tracks ?? a.tracks).filter((t) => !t.art && t.id.startsWith('sp:'))
+    if (plain.length) {
+      const cards = await invoke('spotify_cards', { found: plain.map((t) => ({ kind: 'track', id: t.id.slice(3), title: t.title })) }).catch(() => [])
+      const art = new Map(cards.map((c) => [`sp:${c.url.slice(-22)}`, c.art]))
+      if (cards.length) got.tracks = (got.tracks ?? a.tracks).map((t) => (t.art ? t : { ...t, art: art.get(t.id) ?? '' }))
+    }
   }
-  seen.set(key, got)
-  return got
+  if (got.tracks) tell({ tracks: got.tracks })
+  if (!got.albums) {
+    const there = new Set(a.albums.map((c) => idIn(c.url, 'album')))
+    const all = await invoke('official_releases', { id }).catch(() => [])
+    const more = all.filter((c) => !there.has(c.id)).map((c) => ({ ...c, by: a.name }))
+    if (all.length) got.albums = [...a.albums, ...more.length ? await invoke('spotify_cards', { found: more }) : []]
+  }
+  if (got.albums) tell({ albums: got.albums })
 }

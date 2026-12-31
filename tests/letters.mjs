@@ -15,9 +15,9 @@ const card = (kind,id,title,more={})=>({kind,id,title,subtitle:'Sheila On 7',art
 const artist = card('artist',7,'Sheila On 7',{subtitle:'Artist'}), album = card('album',5,'07 Des'), own = {id:'a',title:'Drive 7',tracks,created:1,updated:1}
 const answer = {
   home:{world:tracks,picked:tracks,indonesia:tracks,releases:[album],like:[artist],artists:[artist],albums:[album],playlists:[card('playlist',4,'Hits 2027')]},
-  library:{rev:1,library:{history:tracks,liked:tracks,playlists:[own],recent:[artist,album]}}, save:{rev:2}, lookup:null, words_ready:false, words_saved:null, portrait:'', spotify_artist:null, release:null, full_covers:[],
+  library:{rev:1,library:{history:tracks,liked:tracks,playlists:[own],recent:[artist,album]}}, save:{rev:2}, lookup:null, words_ready:false, words_saved:null, portrait:'', release:null, full_covers:[],
   lyrics:[{source:'x',synced:true,lines:[{t:0,text:'Seberapa pantas 7'},{t:90,text:'Kau untukku'}]}], search:{artists:[artist],tracks,albums:[album],playlists:[]}, settle:{tracks,people:{}},
-  artist:{id:7,name:'Sheila On 7',art:'/icon.png',fans:350,tracks,albums:[album],related:[artist]}, about:{audience:'2.7M',plays:[],videos:[],bio:'A band.'},
+  spotify_page:{url:'https://open.spotify.com/artist/6q87vizIEdEN4NvlR6mjfT',name:'Sheila On 7',art:'/icon.png',followers:350,listeners:2700000,story:'',tracks,plays:{},albums:[album],related:[artist],appears:[],lists:[]}, about:{audience:'2.7M',plays:[],videos:[],bio:'A band.'},
   album:{kind:'Album',title:'07 Des',subtitle:'Sheila On 7',detail:'2002',art:'/icon.png',artistId:7,tracks},
 }
 const failed = []

@@ -2,7 +2,8 @@ import UIKit
 import WebKit
 
 /// Spotify shows its search to everyone, but only as a page that draws itself. That page is opened beside the
-/// app, where nobody sees it, and read there. Its pictures are left out, and it goes when it is not needed any more.
+/// app, where nobody sees it, and read there. Its pictures are left out, but for the smallest covers, which say which
+/// cover a song has, and it goes when it is not needed any more.
 /// To the rules below only open.spotify.com itself is no third party, so the hosts its lists come from are named.
 @MainActor
 final class Finder: NSObject, WKNavigationDelegate {
@@ -16,26 +17,27 @@ final class Finder: NSObject, WKNavigationDelegate {
      {"trigger":{"url-filter":"^https://[^/]*\\.spotify\\.com/"},"action":{"type":"ignore-previous-rules"}},
      {"trigger":{"url-filter":"^https://[^/]*spotifycdn\\.com/"},"action":{"type":"ignore-previous-rules"}},
      {"trigger":{"url-filter":"^https://[^/]*scdn\\.co/"},"action":{"type":"ignore-previous-rules"}},
-     {"trigger":{"url-filter":".*","resource-type":["image","media","font"]},"action":{"type":"block"}}]
+     {"trigger":{"url-filter":".*","resource-type":["image","media","font"]},"action":{"type":"block"}},
+     {"trigger":{"url-filter":"/image/ab67616d00004851"},"action":{"type":"ignore-previous-rules"}}]
     """#
 
     /// What the search finds, or nothing when Spotify does not answer in time. One search follows the other; one that
     /// `yields` stops as soon as another waits. Nothing gives way to one that can be done `later`.
-    func find(_ query: String,songs: Bool,yields: Bool,later: Bool = false,beside view: UIView) async -> [JSON] {
+    func find(_ query: String,kind: String,yields: Bool,later: Bool = false,beside view: UIView) async -> [JSON] {
         let before = last
         if !later { waiting += 1 }
         let search = Task { () -> [JSON] in
             _ = await before?.value
             if !later { waiting -= 1 }
-            return await read(query,songs,yields,view)
+            return yields && waiting > 0 ? [] : await read(query,kind,yields,view)
         }
         last = search
         return await search.value
     }
-    private func read(_ query: String,_ songs: Bool,_ yields: Bool,_ view: UIView) async -> [JSON] {
-        guard let script = (try? await engine("aftertone",["cmd":"finder","query":query,"songs":songs]))?.value as? String,
+    private func read(_ query: String,_ kind: String,_ yields: Bool,_ view: UIView) async -> [JSON] {
+        guard let script = (try? await engine("aftertone",["cmd":"finder","query":query,"kind":kind]))?.value as? String,
               let words = query.addingPercentEncoding(withAllowedCharacters:.alphanumerics),
-              let url = URL(string:"https://open.spotify.com/search/" + words + (songs ? "/tracks" : "/playlists")) else { return [] }
+              let url = URL(string:"https://open.spotify.com/" + (kind == "releases" ? "artist/" + words : "search/" + words + (["all":"","songs":"/tracks"][kind] ?? "/" + kind))) else { return [] }
         turn += 1
         let mine = turn
         defer {
@@ -86,7 +88,10 @@ final class Finder: NSObject, WKNavigationDelegate {
         page = nil
     }
     func webView(_ webView: WKWebView,decidePolicyFor action: WKNavigationAction,decisionHandler: @escaping (WKNavigationActionPolicy)->Void) {
-        decisionHandler(action.request.url?.host == "open.spotify.com" ? .allow : .cancel)
+        // Plain "allow" first offers the address to other apps: an installed Spotify could open, and at times iOS never
+        // answers. This is WebKit's "allow without trying app links", which has no name in Swift.
+        let here = WKNavigationActionPolicy(rawValue:WKNavigationActionPolicy.allow.rawValue + 2) ?? .allow
+        decisionHandler(action.request.url?.host == "open.spotify.com" ? here : .cancel)
     }
     func webView(_ webView: WKWebView,didCommit navigation: WKNavigation!) { came = true }
     func webView(_ webView: WKWebView,didFailProvisionalNavigation navigation: WKNavigation!,withError error: Error) { close() }

@@ -66,7 +66,8 @@ final class Watch: NSObject, WKNavigationDelegate {
     var said: [String] = [], done = false
     let began = Date()
     func note(_ s: String,_ last: Bool = false) { said.append("\(s) \(Int(Date().timeIntervalSince(began) * 1000))"); if last { done = true } }
-    func webView(_ webView: WKWebView,decidePolicyFor action: WKNavigationAction,decisionHandler: @escaping (WKNavigationActionPolicy)->Void) { note("asked"); decisionHandler(.allow) }
+    var apps = true
+    func webView(_ webView: WKWebView,decidePolicyFor action: WKNavigationAction,decisionHandler: @escaping (WKNavigationActionPolicy)->Void) { note("asked"); decisionHandler(apps ? .allow : WKNavigationActionPolicy(rawValue:WKNavigationActionPolicy.allow.rawValue + 2)!) }
     func webView(_ webView: WKWebView,didStartProvisionalNavigation navigation: WKNavigation!) { note("began") }
     func webView(_ webView: WKWebView,didCommit navigation: WKNavigation!) { note("came",true) }
     func webView(_ webView: WKWebView,didFailProvisionalNavigation navigation: WKNavigation!,withError error: Error) { note("failed \((error as NSError).code)",true) }
@@ -75,8 +76,9 @@ final class Watch: NSObject, WKNavigationDelegate {
 extension Finder {
     func tries(beside view: UIView) async -> String {
         var all: [String] = []
-        for kind in ["plain","kept","agent","desktop","rules","trusting","in sight","apple","all of it"] {
-            let config = WKWebViewConfiguration(), watch = Watch()
+        for name in ["plain","kept","all of it","plain, no apps","kept, no apps","all of it, no apps"] {
+            let config = WKWebViewConfiguration(), watch = Watch(), kind = String(name.split(separator:",")[0])
+            watch.apps = !name.hasSuffix("no apps")
             if kind != "kept" { config.websiteDataStore = .nonPersistent() }
             if kind == "desktop" || kind == "all of it" { config.defaultWebpagePreferences.preferredContentMode = .desktop }
             if kind == "trusting" { config.preferences.isFraudulentWebsiteWarningEnabled = false }
@@ -87,7 +89,7 @@ extension Finder {
             view.insertSubview(page,at:0)
             page.load(URLRequest(url:URL(string:kind == "apple" ? "https://www.apple.com/robots.txt" : "https://open.spotify.com/search/" + (kind == "kept" ? "" : "tulus/tracks"))!))
             while !watch.done && Date().timeIntervalSince(watch.began) < 7 { try? await Task.sleep(nanoseconds:50_000_000) }
-            all.append("\(kind): " + watch.said.joined(separator:", ") + (watch.done ? "" : ", then nothing, loading \(page.isLoading) \(Int(page.estimatedProgress * 100))%"))
+            all.append("\(name): " + watch.said.joined(separator:", ") + (watch.done ? "" : ", then nothing, loading \(page.isLoading) \(Int(page.estimatedProgress * 100))%"))
             page.navigationDelegate = nil; page.stopLoading(); page.removeFromSuperview()
         }
         return all.joined(separator:"\n        ")
