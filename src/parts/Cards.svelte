@@ -4,11 +4,12 @@
   import Art from './Art.svelte'
   import { playList } from '../lib/player.svelte.js'
   import { toast } from '../lib/library.svelte.js'
-  import { sized } from '../lib/format.js'
+  import { once, sized } from '../lib/format.js'
   import { afterglow } from '../lib/afterglow.js'
   import { dragRow } from '../lib/drag.js'
   import { nav, go } from '../lib/nav.svelte.js'
-  let { title, items, wrap = false, tall = false, opened = null } = $props()
+  let { title, items: given, wrap = false, tall = false, opened = null } = $props()
+  const items = $derived(once(given))
   const short = (n) => Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n)
 
   // A row is drawn as far as it was scrolled, and a window's width beyond. Sixty covers at once were more than an

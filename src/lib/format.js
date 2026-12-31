@@ -26,6 +26,12 @@ export const sized = (url, px) => url?.endsWith(ONLY) ? url :
 
 export const isLink = (s) => /^(https?:\/\/|spotify:|(www\.|open\.|music\.|m\.)?[a-z0-9-]+\.(com|be|link|net|org)\/)\S+$/i.test(s.trim())
 
+/** Cards without repeats: two of one address would break the row that shows them. The first stays. */
+export const once = (cards) => {
+  const seen = new Set()
+  return (cards ?? []).filter((c) => { const key = c.url ?? c.kind + c.id; return !seen.has(key) && seen.add(key) })
+}
+
 // A list may hold a song twice. Each copy gets a name of its own that stays with it when others come and go.
 export const named = (tracks) => {
   const seen = new Map()

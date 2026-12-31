@@ -17,6 +17,7 @@
   import { giveWay, fold, melt, calm } from '../lib/motion.js'
   import { nav, go } from '../lib/nav.svelte.js'
   import { dragRow } from '../lib/drag.js'
+  import { once } from '../lib/format.js'
   import { featuring, idOf, listsOf, load, meet, viewOf } from '../lib/spotify.js'
   import { findRelease } from '../lib/releases.js'
   import { playList } from '../lib/player.svelte.js'
@@ -116,10 +117,10 @@
     yield { ...found, tracks: theirs.length < 20 ? tracks : theirs, whole: true }
   }
   /** Artists of the quick answer lead to their official page where that is known already. */
-  const atHome = async (r) => ({ ...r, artists: await Promise.all((r.artists ?? []).map(async (c) => {
+  const atHome = async (r) => ({ ...r, artists: once(await Promise.all((r.artists ?? []).map(async (c) => {
     const id = await idOf(c.title)
     return id ? { ...c, url: `https://open.spotify.com/artist/${id}` } : c
-  })) })
+  }))) }) // others of the same name would lead to the same page
   /** Songs the official search did not name are looked up one by one, as long as the answer is on show. */
   async function putRight(answer, on) {
     for (const t of answer.tracks) {

@@ -1,7 +1,7 @@
 name: The whole app, touched
-on: { push: { branches: [opus-final] } }
+on: { push: { branches: [opus-last] } }
 permissions: { contents: write }
-concurrency: { group: final, cancel-in-progress: true }
+concurrency: { group: last, cancel-in-progress: true }
 jobs:
   whole:
     runs-on: macos-latest
@@ -48,5 +48,5 @@ jobs:
           xcrun simctl spawn $ID log show --last 12m --predicate '(process == "Aftertone" && messageType >= error) || eventMessage CONTAINS "com.aftertone.iphone"' --style compact 2>/dev/null | tail -400 > found/log.txt || true
           gzip -9 -c found/web.txt | head -c 8000000 > found/web.gz; rm -f found/web.txt
           for f in xcode test; do tail -c 60000 found/$f.txt > x && mv x found/$f.txt || true; done
-          git checkout -q --orphan final-log; git rm -rfq --cached .; git add -f found
-          git -c user.name=Aftertone -c user.email=aftertone@localhost commit -qm log; git push -fq origin final-log
+          git checkout -q --orphan last-log; git rm -rfq --cached .; git add -f found
+          git -c user.name=Aftertone -c user.email=aftertone@localhost commit -qm log; git push -fq origin last-log

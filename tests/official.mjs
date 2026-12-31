@@ -38,9 +38,10 @@ try {
     const reply = async (cmd,args)=>{
       asked.push([cmd,args])
       if (cmd==='official') { await new Promise(r=>setTimeout(r,slow)); return [{id:'1'}] }
+      if (cmd==='search' && args.query==='dewa 19 live') return {...answer.search,artists:[artist,{...artist,id:77},{...artist,id:78,title:'Dewa'},{...artist,id:79}]}
       if (cmd==='search' && args.query==='pupus') return {...answer.search,artists:[{...artist,id:5,title:'Pupus'}]}
       if (cmd==='spotify_cards' && !args.found.length) return []
-      if (cmd==='official_cards') return args.query==='pupus' ? [] : /cintailah/i.test(args.query) ? [{kind:'album',id:ID.love,title:'Cintailah Cinta',by:'Dewa'}] : [{}]
+      if (cmd==='official_cards') return /pupus|live/.test(args.query) ? [] : /cintailah/i.test(args.query) ? [{kind:'album',id:ID.love,title:'Cintailah Cinta',by:'Dewa'}] : [{}]
       if (cmd==='official_songs') return /panjang/.test(args.query) ? long.map(({id})=>({id})) : []
       if (cmd==='settle' && args.rows.length>1) return {tracks:[...long,...quick],people:{}}
       if (cmd==='spotify_page') throw new Error('no answer')
@@ -100,8 +101,13 @@ try {
     await page.locator('#search').fill('panjang'); await shown.locator('li',{hasText:'Panjang 24'}).waitFor(); await page.waitForTimeout(600)
     check(!(await titles()).some(t=>/Pupus|Milikmu/.test(t)) && (await titles()).length===25,on+'a long list is official down to its end: '+(await titles()).length)
 
+    // Several artists of one name lead to one page, so one of them is enough. Two would break the row.
+    await page.locator('#search').fill('dewa 19 live'); await shown.locator('.star').waitFor(); await page.waitForTimeout(900)
+    const alike = await shown.locator('section',{hasText:'Artists'}).last().locator('article strong').allInnerTexts()
+    check(alike.join()==='Dewa' && !errors.length,on+'artists of the same name are shown once: '+alike.join())
+
     // Someone unknown who has the name of the song asked for does not stand on top of it.
-    await page.locator('#search').fill('pupus'); await shown.locator('li',{hasText:'Pupus'}).first().waitFor(); await page.waitForTimeout(700)
+    await page.locator('#search').fill('pupus'); await shown.locator('.star').waitFor({state:'detached',timeout:4000}).catch(()=>{}); await page.waitForTimeout(700)
     check(await shown.locator('.star').count()===0,on+'an artist who only shares the song\'s name is not on top')
 
     // A song was started before the official order came: nothing moves under the pointer.
