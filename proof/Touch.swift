@@ -3,6 +3,7 @@ import XCTest
 
 final class Touch: XCTestCase {
     let dir = "/tmp/ask", app = XCUIApplication()
+    let screen = XCUIApplication(bundleIdentifier:"com.apple.springboard") // asked for places on the screen, since the app itself takes long to describe
     let began = Date()
     func say(_ s: String) {
         let file = FileHandle(forWritingAtPath:dir + "/out.txt")!
@@ -33,7 +34,7 @@ final class Touch: XCTestCase {
         }
         return nil
     }
-    func at(_ x: Double,_ y: Double) -> XCUICoordinate { app.coordinate(withNormalizedOffset:.zero).withOffset(CGVector(dx:x,dy:y)) }
+    func at(_ x: Double,_ y: Double) -> XCUICoordinate { screen.coordinate(withNormalizedOffset:.zero).withOffset(CGVector(dx:x,dy:y)) }
     func drag(_ x: Double,_ y: Double,_ dx: Double,_ dy: Double,_ speed: XCUIGestureVelocity = 250) {
         at(x,y).press(forDuration:0.02,thenDragTo:at(x + dx,y + dy),withVelocity:speed,thenHoldForDuration:0.05)
     }
@@ -49,7 +50,7 @@ final class Touch: XCTestCase {
     }
 
     func testApp() throws {
-        hurry()
+        hurry(); continueAfterFailure = true
         app.launchEnvironment["ASK"] = dir
         app.launch()
         let started = until("document.querySelector('.deck canvas')",60)

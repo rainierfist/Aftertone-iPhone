@@ -12,14 +12,14 @@ extension Screen {
     func variants() async -> String {
         let watch = "window.log=[];addEventListener('error',e=>log.push('error '+(e.message||e.target?.src||e.target?.href)),true);addEventListener('unhandledrejection',e=>log.push('rejected '+e.reason));const f=fetch;window.fetch=(...a)=>f(...a).then(r=>{if(!r.ok)log.push(r.status+' '+r.url.slice(0,90));return r},e=>{log.push(e+' '+String(a[0]?.url??a[0]).slice(0,90));throw e})"
         let url = URL(string:"https://open.spotify.com/search/tulus/playlists")!
-        func one(_ name: String,_ rules: Bool,_ x: CGFloat,_ agent: Bool) async -> String {
+        func one(_ name: String,_ rules: Bool,_ desktop: Bool,_ agent: Bool) async -> String {
             let config = WKWebViewConfiguration()
             config.websiteDataStore = .nonPersistent()
-            config.defaultWebpagePreferences.preferredContentMode = .desktop
-            if agent { config.applicationNameForUserAgent = "Version/17.6 Safari/605.1.15" }
-            if rules, let list = try? await WKContentRuleListStore.default().compileContentRuleList(forIdentifier:"finder" + (name.hasPrefix("before") ? "2" : "3"),encodedContentRuleList:name.hasPrefix("before") ? Finder.rules.replacingOccurrences(of:"[^/]*\\\\.spotify\\\\.com",with:"nowhere") : Finder.rules) { config.userContentController.add(list) }
+            if desktop { config.defaultWebpagePreferences.preferredContentMode = .desktop }
+            if rules, let list = try? await WKContentRuleListStore.default().compileContentRuleList(forIdentifier:"finder3",encodedContentRuleList:Finder.rules) { config.userContentController.add(list) }
             config.userContentController.addUserScript(WKUserScript(source:watch,injectionTime:.atDocumentStart,forMainFrameOnly:true))
-            let page = WKWebView(frame:CGRect(x:x,y:0,width:1100,height:900),configuration:config)
+            let page = WKWebView(frame:CGRect(x:-1200,y:0,width:1100,height:900),configuration:config)
+            if agent { page.customUserAgent = Finder.desktop }
             view.insertSubview(page,at:0); page.load(URLRequest(url:url))
             let start = Date(); var after = "never"
             while Date().timeIntervalSince(start) < 25 {
@@ -30,10 +30,10 @@ extension Screen {
             page.removeFromSuperview()
             return "\n        [\(name)] lists: \(after) | \(state ?? "no answer")"
         }
-        async let a = one("as in the app",true,-1200,true)
-        async let b = one("nothing blocked",false,-1200,true)
-        async let c = one("on the screen",true,0,true)
-        async let d = one("before: only the page itself",true,-1200,true)
+        async let a = one("as in the app",true,true,true)
+        async let b = one("nothing blocked",false,true,true)
+        async let c = one("only the name",true,false,true)
+        async let d = one("only the desktop mode",true,true,false)
         return await a + b + c + d
     }
     /// Runs what the test writes to ask.js in the page. `LOCK name` instead saves what the lock screen gets.

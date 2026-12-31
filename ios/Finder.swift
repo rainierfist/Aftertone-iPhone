@@ -9,6 +9,7 @@ final class Finder: NSObject, WKNavigationDelegate {
     private var page: WKWebView?
     private var last: Task<[JSON],Never>?
     private var turn = 0, waiting = 0
+    static let desktop = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Safari/605.1.15"
     private static let rules = #"""
     [{"trigger":{"url-filter":".*","load-type":["third-party"]},"action":{"type":"block"}},
      {"trigger":{"url-filter":"^https://[^/]*\\.spotify\\.com/"},"action":{"type":"ignore-previous-rules"}},
@@ -52,13 +53,14 @@ final class Finder: NSObject, WKNavigationDelegate {
     }
     private func open(_ url: URL,_ view: UIView) async -> WKWebView {
         let config = WKWebViewConfiguration()
-        config.defaultWebpagePreferences.preferredContentMode = .desktop // the page for phones has no such search
-        config.applicationNameForUserAgent = "Version/17.6 Safari/605.1.15"
+        config.defaultWebpagePreferences.preferredContentMode = .desktop
         config.mediaTypesRequiringUserActionForPlayback = .all
         if let rules = try? await WKContentRuleListStore.default().compileContentRuleList(forIdentifier:"finder",encodedContentRuleList:Finder.rules) {
             config.userContentController.add(rules)
         }
         let page = WKWebView(frame:CGRect(x:-1200,y:0,width:1100,height:900),configuration:config)
+        // As Safari does for "Request Desktop Website". The page for phones has no such search.
+        page.customUserAgent = Finder.desktop
         page.navigationDelegate = self
         page.isUserInteractionEnabled = false
         page.accessibilityElementsHidden = true
