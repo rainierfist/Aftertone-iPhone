@@ -1,0 +1,16 @@
+iOS 26.5
+ok      played on to 2 s: 125 Hz, wanted 125, 7 pieces
+ok      played on to 12 s: 250 Hz, wanted 250, 8 pieces
+ok      played on to 22 s: 500 Hz, wanted 500, 9 pieces
+ok      played on to 32 s: 1000 Hz, wanted 1000, 10 pieces
+ok      played on to 42 s: 2000 Hz, wanted 2000, 11 pieces
+ok      played on to 52 s: 4000 Hz, wanted 4000, 11 pieces
+ok      played on to 62 s: 8000 Hz, wanted 8000, 11 pieces
+ok      played on to 72 s: 16000 Hz, wanted 16000, 11 pieces
+ok      played on to 82 s: 64 Hz, wanted 64, 11 pieces
+ok      the next song follows
+ok      after 45 s of silence it goes on, after 0.05595099925994873 s, with 125 Hz
+ok      and skips far: at 73 s sounds 16000 Hz, wanted 16000, after 0.70 s
+ok      and back: at 5 s sounds 125 Hz, wanted 125, after 0.54 s
+ALL PASSED
+DONE

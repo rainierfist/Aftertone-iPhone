@@ -1,0 +1,36 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-31 14:01:32.384 E  Proof[4550:4d94] [com.apple.extensionkit:default] Failed to resolve host network app id to config: bundleID: com.apple.WebKit.Networking instance ID: Optional([_EXExtensionInstanceIdentifier: C144CF31-6A36-4DA9-963D-45B0F8EF4F29])
+2026-12-31 14:01:33.125 E  Proof[4550:4d52] [com.apple.WebKit:ResourceLoadStatistics] Failed to request storage access quirks from WebPrivacy.
+2026-12-31 14:01:33.125 E  Proof[4550:4d52] [com.apple.WebKit:ResourceLoadStatistics] Failed to request query parameters from WebPrivacy.
+2026-12-31 14:01:33.125 E  Proof[4550:4d52] [com.apple.WebKit:ResourceLoadStatistics] Failed to request storage access user agent string quirks from WebPrivacy.
+2026-12-31 14:01:33.125 E  Proof[4550:4d52] [com.apple.WebKit:ResourceLoadStatistics] Failed to request known fingerprinting scripts from WebPrivacy: Error Domain=WebPrivacyErrorDomain Code=1001 "List data not found" UserInfo={NSLocalizedDescription=List data not found}
+2026-12-31 14:01:33.435 E  Proof[4550:4d52] [com.apple.WebKit:ResourceLoadStatistics] Failed to request restricted opener domains from WebPrivacy
+2026-12-31 14:01:33.435 E  Proof[4550:4dce] [com.apple.WebKit:ResourceLoadStatistics] WebContent[4554] Unable to filter tracking query parameters (missing data)
+2026-12-31 14:01:33.439 E  Proof[4550:4dce] [com.apple.WebKit:ResourceLoadStatistics] WebContent[4554] Unable to hide query parameters from script (missing data)
+2026-12-31 14:01:33.442 E  Proof[4550:4d52] [com.apple.WebKit:ResourceLoadStatistics] Failed to request allowed query parameters from WebPrivacy.
+2026-12-31 14:01:33.639 E  Proof[4550:4d52] [com.apple.CFBundle:plugin] AddInstanceForFactory: No factory registered for id <CFUUID 0x13196e540> F8BB1C28-BAE8-11D6-9C31-00039315CD46
+2026-12-31 14:01:34.058 E  Proof[4550:4e5a] [com.apple.coreaudio:AQ]        LoudnessManager.mm:1755  ReadPListFile: unable to open stream for LoudnessManager plist
+2026-12-31 14:01:34.058 E  Proof[4550:4e5a] [com.apple.coreaudio:AQ]        LoudnessManager.mm:1261  GetHardwarePlatformKey: cannot get acoustic ID
+2026-12-31 14:01:34.058 E  Proof[4550:4e5a] [com.apple.coreaudio:AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 14:01:34.058 E  Proof[4550:4e5a] [com.apple.coreaudio:AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 14:01:34.062 E  Proof[4550:4e5a] [com.apple.coreaudio:AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 14:01:34.062 E  Proof[4550:4e5a] [com.apple.coreaudio:AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 14:01:34.067 E  Proof[4550:4e5a] [com.apple.coremedia:player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-31 14:01:34.072 E  Proof[4550:4e5a] [com.apple.coremedia:player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-31 14:01:34.183 E  Proof[4550:4e55] [com.apple.coremedia:player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-31 14:03:09.244 E  Proof[4550:84dc] [com.apple.coremedia:player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-31 14:03:09.276 E  Proof[4550:84e0] [com.apple.coremedia:player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-31 14:03:09.312 E  Proof[4550:84e0] [com.apple.coremedia:player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-31 14:03:09.324 E  Proof[4550:84db] [com.apple.coreaudio:AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 14:03:09.324 E  Proof[4550:84db] [com.apple.coreaudio:AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 14:03:09.328 E  Proof[4550:84db] [com.apple.coreaudio:AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 14:03:09.328 E  Proof[4550:84db] [com.apple.coreaudio:AQ]        LoudnessManager.mm:1215  IsHardwareSupported: no plist loaded, returning false
+2026-12-31 14:03:09.330 E  Proof[4550:84db] [com.apple.coremedia:player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-31 14:03:09.332 E  Proof[4550:84db] [com.apple.coremedia:player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-31 14:03:09.436 E  Proof[4550:84dc] [com.apple.coremedia:player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-31 14:03:09.808 E  Proof[4550:84dc] [com.apple.coremedia:player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-31 14:03:54.886 E  Proof[4550:a2b4] [com.apple.coremedia:player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-31 14:03:55.986 E  Proof[4550:a2ef] [com.apple.coremedia:player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-31 14:03:56.061 E  Proof[4550:a2f0] [com.apple.coremedia:player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-31 14:03:57.482 E  Proof[4550:a2f0] [com.apple.coremedia:player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
+2026-12-31 14:03:57.576 E  Proof[4550:a2ef] [com.apple.coremedia:player] <<<< FigFilePlayer >>>> signalled err=-12864 at <>:10127
