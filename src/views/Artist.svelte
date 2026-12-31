@@ -95,7 +95,7 @@
         <div class="head"><h2>Popular</h2>{#if songs.length > 5}<button class="pill" onclick={(e) => { tapLight(e); whole = !whole }} aria-expanded={whole}><Swap text={whole ? 'Show less' : 'Show all'} /></button>{/if}</div>
         <Tracks tracks={whole ? songs : songs.slice(0, 5)} context={a.name} album={false} ranked {note} />
       </section>{/if}
-      {#if albums.length}<Releases items={albums} />{/if}
+      {#if albums.length}<Releases items={albums} artist={a.name} />{/if}
       {#if lists.length}<div transition:fold><Cards title="Featuring {a.name}" items={lists} /></div>{/if}
       {#if about?.videos?.length}<div transition:fold><Videos title="Music videos" items={about.videos} /></div>{/if}
       {#if story}<section transition:fold>

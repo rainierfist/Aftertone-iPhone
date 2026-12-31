@@ -80,7 +80,7 @@
         <article class={{ melt: tall }}>
           <button class="open" onclick={(e) => { opened?.(c); go(c.kind, { ...(c.url ? { url: c.url } : { id: c.id }), seed: c }, e.currentTarget.querySelector('span')) }}>
             {#if tall}<i class="pool" style:background-image={`url("${sized(c.art, nav.phone ? 24 : 250)}")`}></i>{/if}
-            <Art url={c.art} size="100%" round={c.kind === 'artist'} artist={c.kind === 'artist' ? c.title : ''} lean={!tall} />
+            <Art url={c.art} size="100%" round={c.kind === 'artist'} artist={c.kind === 'artist' ? c.title : ''} record={c.kind === 'album' ? { artist: c.subtitle, album: c.title } : null} lean={!tall} />
             <strong class="clip">{c.title}</strong>
             <span class="clip dim">{c.subtitle}</span>
             {#if c.saves}<small class="clip dim">{short(c.saves)} saves</small>{/if}

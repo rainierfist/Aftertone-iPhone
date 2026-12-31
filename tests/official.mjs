@@ -1,0 +1,130 @@
+// A search shows the songs as they were officially released, artists one by one, and never says where anything comes
+// from. The equalizer's button closes what it opened. `webkit` as the third argument is Safari's engine.
+import {createRequire} from 'node:module'
+import {preview} from 'vite'
+import assert from 'node:assert/strict'
+const pw = createRequire(import.meta.url)(process.argv[2] || 'playwright-core')
+const engine = process.argv[3] || 'chromium'
+const port = 43181 + (engine==='webkit')
+const server = await preview({preview:{host:'127.0.0.1',port,strictPort:true}})
+const browser = await (engine==='webkit' ? pw.webkit.launch() : pw.chromium.launch({channel:'msedge',headless:true}))
+const song = (id,title,album,more={})=>({id,title,artist:'Dewa 19',album,albumId:null,artistId:12799,duration:333,art:'/icon.png',...more})
+const quick = [song('dz:1','Aku Milikmu','Aku Milikmu',{albumId:5}),song('dz:2','Pupus','Cintailah Cinta',{albumId:6})]
+const right = [song('dz:2','Pupus','Cintailah Cinta',{albumId:6}),song('dz:1','Aku Milikmu','Format Masa Depan',{albumUrl:'https://open.spotify.com/album/4eEU7HKuOnfbovQM9mISBy'})]
+const artist = {kind:'artist',id:12799,title:'Dewa 19',subtitle:'Artist',art:'/icon.png'}
+const pair = {kind:'artist',id:99,title:'Travis Scott & Kodak Black',subtitle:'Artist',art:'https://cdn-images.dzcdn.net/images/artist//500x500-000000-80-0-0.jpg'}
+const answer = {
+  home:{world:[],picked:[],indonesia:quick,releases:[],like:[],artists:[],albums:[],playlists:[]},
+  library:{rev:1,library:{history:quick,playlists:[],recent:[pair,artist]}}, save:{rev:2}, lookup:null, words_ready:false, words_saved:null, portrait:'', spotify_artist:null,
+  lyrics:[0,1].map((n)=>({source:['Better Lyrics','LRCLIB'][n],synced:true,lines:[{t:0,text:'Aku milikmu'}]})),
+  search:{artists:[artist],tracks:quick,albums:[],playlists:[]}, settle:{tracks:right,people:{'Dewa 19':'2ZzHQVTBSqrqnlTWCMXgfv'}},
+  artist:{id:12799,name:'Dewa 19',art:'/icon.png',fans:350,tracks:quick,albums:[],related:[]}, about:{audience:'',plays:[],videos:[]},
+  featuring:[{kind:'mix',id:7,title:'Dewa 19 radio',subtitle:'Radio',art:'/icon.png'}], playlists:[{kind:'playlist',id:4,title:'Another list',subtitle:'someone',art:'/icon.png'}],
+  resolve:{key:'none',duration:333,source:'YouTube Music',codec:'Opus',kbps:134}, open_link:{kind:'Album',title:'Format Masa Depan',subtitle:'Dewa 19',detail:'1994',art:'/icon.png',tracks:[right[1]]},
+}
+const failed = []
+const check = (ok,what)=>{ if (!ok) failed.push(what); console.log(ok?'  ok ':'  FAILED ',what) }
+try {
+  await Promise.all(['phone','window'].map(async (layout)=>{
+    const phone = layout==='phone', on = `${layout}: `
+    const page = await browser.newPage({viewport:phone?{width:390,height:844}:{width:1360,height:860},hasTouch:phone,isMobile:phone})
+    page.setDefaultTimeout(12000)
+    const errors = [], asked = []
+    let slow = 900
+    page.on('pageerror',e=>errors.push(e.stack))
+    const reply = async (cmd,args)=>{
+      asked.push([cmd,args])
+      if (cmd==='official') { await new Promise(r=>setTimeout(r,slow)); return [{id:'1'}] }
+      return cmd in answer ? answer[cmd] : []
+    }
+    await page.exposeFunction('reply',reply)
+    if (phone) await page.addInitScript(()=>{ window.webkit={messageHandlers:{aftertone:{postMessage:async raw=>{
+      const {cmd,args}=JSON.parse(raw)
+      if(cmd==='expiry')return Date.now()+3e8
+      if(cmd==='start'){ const id=args.queue[args.index].id; setTimeout(()=>window.aftertoneState({id,index:args.index,generation:args.generation,serial:args.generation,playing:true,time:1,rate:1,duration:333,videoId:'abc',sound:{codec:'Opus',kbps:134}}),50); return true }
+      return reply(cmd==='aftertone'?args.cmd:cmd,args)
+    }}}} })
+    else await page.addInitScript(()=>{
+      window.isTauri=true
+      window.__TAURI_INTERNALS__={metadata:{currentWindow:{label:'main'},currentWebview:{label:'main'}},transformCallback:()=>1,invoke:async(cmd,{cmd:c,args}={})=>cmd==='api'?reply(c,args):null}
+    })
+    // Everything that can be read on the page now: its words, and what buttons say of themselves.
+    const NAMES = /deezer|youtube|sound ?cloud|better lyrics|lrclib|yt-dlp/i
+    const clean = async (where)=>{
+      const said = await page.evaluate(()=>[document.body.innerText,...[...document.querySelectorAll('[aria-label],[title],[placeholder]')].flatMap(e=>['aria-label','title','placeholder'].map(k=>e.getAttribute(k) ?? ''))].join('\n'))
+      check(!NAMES.test(said),`${on}no source is named ${where}${NAMES.test(said)?': '+said.match(new RegExp('.*('+NAMES.source+').*','i'))[0]:''}`)
+    }
+    const shown = page.locator('.pageView:not([hidden]):not(.left)')
+    const press = (name)=>shown.getByRole('button',{name,exact:true}).first().click()
+    const titles = ()=>shown.locator('ol .title').allInnerTexts()
+    await page.goto(`http://127.0.0.1:${port}/`)
+    await page.locator('.deck canvas').first().waitFor(); await page.waitForTimeout(1200)
+    await clean('at home')
+
+    await page.locator('#search').click(); await page.waitForTimeout(700)
+    const recent = await shown.innerText()
+    check(recent.includes('Dewa 19') && !recent.includes('Kodak'),on+'two names listed as one artist are not among the recent searches')
+    await page.locator('#search').fill('aku milikmu')
+    await shown.locator('ol .title').nth(1).waitFor()
+    check((await titles()).join()==='Aku Milikmu,Pupus',on+'the songs are there at once')
+    await page.waitForFunction(()=>document.querySelector('.pageView:not([hidden]):not(.left) ol .title')?.innerText==='Pupus')
+    check((await titles()).join()==='Pupus,Aku Milikmu',on+'then in the official order, each once')
+    if (!phone) check(await shown.locator('ol').innerText().then(t=>t.includes('Format Masa Depan')),on+'with the official album')
+    const pills = async ()=>(await shown.locator('.tabs .pill').allInnerTexts()).map(t=>t.trim()).join()
+    check(await pills()==='All,Songs,Artists,Albums,Playlists,Videos,Dig deeper',on+'the choices: '+await pills())
+    await press('Dig deeper'); await page.waitForTimeout(600)
+    check(await pills()==='All,Songs,Artists,Albums,Playlists,Videos,Dig deeper,'+(phone?'Live and covers,Downloads':'Live and covers,Remixes and rarities,Your files'),on+'and further down: '+await pills())
+    const last = await shown.locator('.tabs .pill').last().boundingBox()
+    check(last.x>=0 && last.x+last.width<=(phone?390:1360),on+'the last of them is in sight')
+    await clean('in a search')
+    await press('Live and covers'); await page.waitForTimeout(400)
+    check(asked.some(([c,a])=>c==='search_source' && a.source==='youtube') || asked.some(([c])=>c==='searchYouTube'),on+'one of them searches there')
+    await press('Dig deeper'); await page.waitForTimeout(500)
+    check(await shown.locator('.tabs .on').innerText()==='All' && (await pills()).endsWith('Dig deeper'),on+'folded away, the search is everything again')
+    await press('Playlists'); await shown.locator('.note:not([inert])',{hasText:'some others'}).waitFor(); await clean('when the official playlists do not come')
+    await press('All'); await page.waitForTimeout(500)
+
+    // A song was started before the official order came: nothing moves under the pointer.
+    slow = 2500
+    await page.locator('#search').fill('aku milik'); await page.waitForTimeout(700)
+    await shown.locator('ol button.main').first().click(); await page.waitForTimeout(2600)
+    check((await titles()).join()==='Aku Milikmu,Pupus',on+'a list someone has begun to play from stays as it is')
+    await clean('while a song plays')
+
+    // Its album opens where it was released.
+    await page.locator('#search').fill('aku milikmu'); await page.waitForTimeout(500)
+    await shown.locator('li',{hasText:'Aku Milikmu'}).locator('.dots').click()
+    await page.getByRole('menuitem',{name:'Go to album'}).click()
+    await shown.locator('header h1, header .name',{hasText:/format/i}).first().waitFor()
+    check(asked.some(([c,a])=>c==='open_link' && a.url.endsWith('4eEU7HKuOnfbovQM9mISBy')),on+'the album opens as it was released')
+    await clean('on an album')
+
+    await shown.getByRole('button',{name:'Dewa 19'}).first().click().catch(()=>{})
+    await page.locator('#search').fill('dewa 19'); await shown.locator('.star .who').click()
+    await shown.locator('dl').waitFor(); await page.waitForTimeout(1600)
+    check(!/fans\b(?! also)/i.test(await shown.innerText()),on+'an artist nobody has numbers for shows none: '+(await shown.locator('dl').innerText()).replace(/\s+/g,' '))
+    await clean('on an artist')
+
+    if (!phone) {
+      const sound = page.getByRole('button',{name:'Equalizer and quality'}), here = ()=>shown.innerText()
+      await sound.click(); await page.waitForTimeout(700)
+      check(/plays in|on this pc/i.test(await here()),on+'the equalizer opens'); await clean('beside the equalizer')
+      await sound.click(); await page.waitForTimeout(700)
+      check(await shown.locator('dl').count()===1,on+'and a second press goes back to the page before')
+      await sound.click(); await page.waitForTimeout(500); await sound.click(); await sound.click(); await page.waitForTimeout(800)
+      check(/plays in|on this pc/i.test(await here()),on+'however fast it is pressed')
+      await page.getByRole('button',{name:'More',exact:true}).click(); await page.waitForTimeout(400); await clean('in a song\'s menu')
+      if (engine==='webkit') return void await page.close() // it cannot play what stands in for songs here
+      await page.getByRole('menuitem',{name:/Choose another version/}).click(); await page.locator('dialog h3').first().waitFor(); await clean('among a song\'s versions')
+      await page.keyboard.press('Escape'); await page.waitForTimeout(300)
+      await page.getByRole('button',{name:'Lyrics',exact:true}).first().click(); await page.waitForTimeout(700); await clean('under the lyrics')
+    }
+    await page.getByRole('button',{name:'Library',exact:true}).first().click(); await page.waitForTimeout(600)
+    await press('Import playlists'); await page.waitForTimeout(400); await clean('in the library')
+    check(!errors.length,on+'no errors on the page'); if (errors.length) console.log(errors[0].slice(0,600))
+    await page.close()
+  }))
+} finally { await browser.close(); await server.close?.(); server.httpServer?.close() }
+assert.deepEqual(failed,[])
+console.log(`${engine}: official releases and quiet sources passed`)
+process.exit(0)

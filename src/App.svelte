@@ -25,7 +25,7 @@
   import { phonePress } from './lib/afterglow.js'
   import { desktop, invoke } from './lib/api.svelte.js'
   import { library, load, toast, toasts } from './lib/library.svelte.js'
-  import { player, audio, toggle, next, previous, seek, tick, setVolume, current, resume, place } from './lib/player.svelte.js'
+  import { player, audio, toggle, next, previous, seek, tick, setVolume, current, resume, place, tidyUp } from './lib/player.svelte.js'
   import { iphone, native } from './lib/iphone.js'
   import { loudness, tune } from './lib/sound.svelte.js'
   // The page's scrollbar lies over the picture. The browser's own would keep a strip of the window for itself.
@@ -107,6 +107,7 @@
     audio.volume = loudness(library.volume)
     if (iphone) tune()
     ready = true
+    setTimeout(tidyUp, 15000)
     if (desktop && library.phone) invoke('phone_start').catch((e) => toast(`Your iPhone can't connect right now. ${e}`))
   })
 

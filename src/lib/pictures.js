@@ -1,6 +1,7 @@
 import { invoke } from './api.svelte.js'
 import { sized, ONLY } from './format.js'
 import { turning } from './motion.js'
+import { markOf, settled, keepCover } from './covers.svelte.js'
 
 // Hand-picked photos for artists whose official ones are a close-up, a collage or blank. The first is the default.
 const PICKED = { 'the weeknd': 3, 'frank ocean': 3, 'tyler, the creator': 3, 'kanye west': 3, niki: 3 }
@@ -47,6 +48,34 @@ async function look(url) {
   }
   const all = (N - 1) ** 2
   return flat / all > 0.75 && light / all > 0.6
+}
+
+// A frame: the whole edge in one colour, and about as wide on every side until the picture begins.
+function framed(img) {
+  const N = 100
+  const page = new OffscreenCanvas(N, N).getContext('2d')
+  page.drawImage(img, 0, 0, N, N)
+  const p = page.getImageData(0, 0, N, N).data
+  const off = (x, y) => { const i = (y * N + x) * 4, edge = (N + 1) * 4; return Math.max(...[0, 1, 2].map((c) => Math.abs(p[i + c] - p[edge + c]))) }
+  const sides = [(d, k) => off(k, d), (d, k) => off(d, k), (d, k) => off(k, N - 1 - d), (d, k) => off(N - 1 - d, k)]
+  const share = (side, d, much) => { let n = 0; for (let k = 0; k < N; k++) n += side(d, k) > much; return n / N }
+  if (sides.some((side) => share(side, 1, 24) > 0.03)) return false
+  const wide = sides.map((side) => { let d = 1; while (d < 20 && share(side, d, 40) < 0.3) d++; return d })
+  return Math.min(...wide) > 1 && Math.max(...wide) < 20 && Math.max(...wide) - Math.min(...wide) < 6
+}
+
+/** Puts the official cover in the place of `url`, on show in `img`, when that one has a frame which the album does not. */
+const looked = new Set()
+export async function unframe(img, url, { artist, album, title = '' }) {
+  const mark = markOf(url)
+  if (!mark || !artist || !album || settled(mark) || looked.has(mark)) return
+  looked.add(mark)
+  try {
+    if (!framed(await load(img.src))) return
+    const others = await invoke('full_covers', { artist, album, title })
+    for (const other of others) if (!framed(await load(sized(other, 250)))) return keepCover(mark, other)
+    if (others.length) keepCover(mark, '')
+  } catch { looked.delete(mark) }
 }
 
 // Services blow small photos up. How many pixels across one really shows is told by what is lost when a piece from

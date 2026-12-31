@@ -2,13 +2,13 @@
   // An album as an object: its cover with the disc slipping out behind. The disc turns while playing.
   import Art from './Art.svelte'
   import { sized } from '../lib/format.js'
-  let { url = '', track = null, size = 56, spin = false, out = false } = $props()
+  let { url = '', track = null, record = null, size = 56, spin = false, out = false } = $props()
   const art = $derived(track?.art || url)
 </script>
 
 <span class={['case', { spin, out }]} style:--d={typeof size === 'number' ? `${size}px` : size}>
   <i style:background-image={art ? `url("${sized(art, 250)}")` : 'none'}></i>
-  <Art {track} {url} size="var(--d)" />
+  <Art {track} {url} {record} size="var(--d)" />
 </span>
 
 <style>

@@ -98,7 +98,8 @@
     return { ...found, tracks, official: true }
   }
 
-  $effect(() => {
+  // Before the page is drawn, or it would say for a moment that nothing was found.
+  $effect.pre(() => {
     const id = ++run
     const query = q
     const place = from
@@ -115,8 +116,9 @@
       if (id === run && !started && !nav.menu) result = better
     }, () => {})
     if (place !== 'files' && known.has(key)) {
-      result = known.get(key)
-      return void (place === 'all' && !result.official && settle(result))
+      const had = known.get(key)
+      result = had
+      return void (place === 'all' && !had.official && settle(had))
     }
     // What is already known shows at once; otherwise the last answer stays until the new one arrives.
     const near = place === 'all' ? untrack(() => seen().filter(fits)) : []
@@ -147,7 +149,7 @@
     {#each Object.entries(sources) as [id, name]}
       <button class={['pill', { on: source === id }]} onclick={(e) => { tapLight(e); choose(id) }}>{name}</button>
     {/each}
-    <button class={['pill dig', { deep }]} onclick={dig} aria-expanded={deep}><i><Icon name="disc" size={17} /></i>Dig deeper</button>
+    <button class={['pill dig', { deep }]} onclick={dig} aria-expanded={deep}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2v12M6.6 2v12" /><path d="M10.8 2.4 14 13.6" /></svg>Dig deeper</button>
     {#if deep}
       {#each Object.entries(DEEP) as [id, name], i}
         <button class={['pill', { on: source === id }]} onclick={(e) => { tapLight(e); choose(id) }} in:melt={{ ms: 320, delay: 70 * i, grow: 0.7 }} out:melt={{ ms: 160, grow: 0.8 }}>{name}</button>
@@ -197,9 +199,11 @@
 <style>
   .tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
   .tabs .pill { position: relative; }
-  .dig { display: inline-flex; align-items: center; gap: 8px; }
-  .dig i { display: grid; transition: rotate 0.6s cubic-bezier(.3,1.3,.5,1); }
-  .dig.deep i { rotate: 180deg; }
+  /* Records in a crate. The one that leans is stood up while the crate is open. */
+  .dig { display: inline-flex; align-items: center; gap: 6px; padding-left: 13px; }
+  .dig svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .dig path:last-child { transform-box: fill-box; transform-origin: 100% 100%; transition: transform 0.45s cubic-bezier(.3,1.8,.5,1); }
+  .dig.deep path:last-child { transform: translateX(-1.6px) rotate(16deg); }
   @media (max-width: 760px) { .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 12px; padding: 0 16px; } }
   h2 { margin: 44px 0 12px; }
   .star { --face: 104px; position: relative; display: flex; align-items: center; gap: 14px; width: fit-content; min-width: min(420px, 100%); max-width: 100%; margin: 0 0 14px -10px; padding: 10px 18px 10px 10px; border-radius: 62px; transition: background 0.2s; }
@@ -207,6 +211,7 @@
   .who { display: flex; align-items: center; gap: 18px; flex: 1; min-width: 0; }
   .who > span:last-child { display: grid; gap: 6px; min-width: 0; }
   .star strong { font: 800 34px/1.05 var(--display); letter-spacing: -0.045em; text-transform: uppercase; color: var(--ink); }
+  .star strong { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } /* a long name takes two lines */
   .star small { font-size: 14px; font-weight: 600; }
   @media (max-width: 760px) {
     .star { --face: 76px; min-width: 0; width: calc(100% + 20px); max-width: none; margin-right: -10px; padding: 8px 14px 8px 10px; border-radius: 46px; }

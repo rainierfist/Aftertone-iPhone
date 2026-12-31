@@ -233,8 +233,9 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
             if found.isEmpty { return found }
             return try await engine("aftertone",["cmd":"spotify_lists","found":found]).value
         case "official":
-            if music.saves { return [] as [JSON] } // the page would cost more than the songs' names are worth there
-            return await finder.find(a["query"] as? String ?? "",songs:true,yields:true,beside:view)
+            let later = a["later"] as? Bool ?? false
+            if music.saves || (later && music.costly) { return [] as [JSON] } // the page would cost more than the songs' names are worth there
+            return await finder.find(a["query"] as? String ?? "",songs:true,yields:true,later:later,beside:view)
         case "faces":
             let photo = Data(base64Encoded:a["data"] as? String ?? "") ?? Data()
             let found = try await Task.detached(priority:.utility) { try faces(in:photo) }.value

@@ -2,6 +2,9 @@ import { iphone, native } from './iphone.js'
 import { invoke, desktop, aac, STREAM } from './api.svelte.js'
 import { library, patchTrack, remember, save, toast } from './library.svelte.js'
 import { wear } from './color.js'
+import { sized } from './format.js'
+import { official } from './covers.svelte.js'
+import { findRelease, putRight, releaseOf, stays } from './releases.js'
 import { beatAt, detectBeats, BEAT_STEP } from './beats.js'
 import { level, loudness, plug, sounding } from './sound.svelte.js'
 import { nav, go, places, restore } from './nav.svelte.js'
@@ -157,6 +160,7 @@ export async function start(index, { fresh = false, at = 0 } = {}) {
   const id = ++run
   player.index = index
   const track = current()
+  if (player.context !== track.album) Object.assign(track, releaseOf(track))
   Object.assign(player, { loading: true, playing: true, time: at, duration: track.duration, media: null, peaks: null, lyrics: null })
   beat = null
   line = [] // the chosen song has the road to itself
@@ -177,6 +181,7 @@ export async function start(index, { fresh = false, at = 0 } = {}) {
     if (id !== run) return
     player.media = media
     adopt(track, media)
+    rehome(track)
     audio.src = streamUrl(media.key)
     audio.currentTime = at
     if (player.playing) { sounding(); await audio.play() }
@@ -209,6 +214,25 @@ function adopt(track, media) {
   wear(track)
   if (!iphone) announce(track)
 }
+
+// Every song is shown on the album it was officially released on, wherever it was found. From an album's own page it
+// stays on that one.
+async function rehome(track) {
+  if (track.album && player.context === track.album) return stays($state.snapshot(track))
+  const fields = await findRelease($state.snapshot(track))
+  if (fields?.album && track.album !== fields.album) correct(track, fields)
+}
+function correct(track, fields) {
+  patchTrack(track.id, fields)
+  const queued = player.queue.filter((t) => t.id === track.id)
+  for (const t of queued) Object.assign(t, fields)
+  if (iphone && queued.length) syncQueue()
+  if (current()?.id !== track.id) return
+  wear(current())
+  if (!iphone) announce(current())
+}
+/** The songs the listener keeps, once each. */
+export const tidyUp = () => putRight([...library.history, ...library.liked, ...library.playlists.flatMap((p) => p.tracks)].map((t) => $state.snapshot(t)), correct)
 
 const details = (track) => invoke('lookup', { track: $state.snapshot(track) }).catch(() => null)
 
@@ -332,8 +356,9 @@ export const renew = () => { if (player.media) prepareNext(run) }
 async function prepareNext(id) {
   if (player.index + 1 >= player.queue.length && player.repeat === 'off' && library.autoplay) await extend(id)
   if (id !== run) return
-  if (iphone) return syncQueue()
   const upcoming = player.queue[player.index + 1]
+  if (upcoming) rehome(upcoming)
+  if (iphone) return syncQueue()
   if (upcoming) resolve(upcoming).catch(() => {}).then(() => id === run && warm(player.queue.slice(player.index + 2, player.index + 3)))
 }
 
@@ -474,10 +499,10 @@ audio.addEventListener('error', () => {
 })
 
 function announce(t) {
-  navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album, artwork: t.art ? [{ src: t.art }] : [] })
+  navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album, artwork: t.art ? [{ src: sized(t.art, 640) }] : [] })
 }
 function queueState() {
-  return {queue:player.queue,index:player.index,repeat:player.repeat,generation:run}
+  return {queue:player.queue.map((t) => ({ ...t, art: official(t.art) })),index:player.index,repeat:player.repeat,generation:run}
 }
 function syncQueue() {
   if (iphone) return native('queue',queueState()).catch(toast)
@@ -526,6 +551,7 @@ if (iphone) window.aftertoneState = s => {
   player.lyrics = null
   player.media = {key:t.id, videoId:s.videoId || (t.id.startsWith('yt:') ? t.id.slice(3) : null),duration:t.duration,source:s.videoId ? '' : 'Your files',...s.sound}
   remember(t)
+  rehome(t)
   if (!t.album || !t.artistId) details(t).then((catalog) => adopt(t, { duration: t.duration, catalog }))
   findLyrics(run,t,player.media)
   prepareNext(run)

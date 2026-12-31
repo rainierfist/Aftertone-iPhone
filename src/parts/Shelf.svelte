@@ -62,7 +62,7 @@
       <div class={['slot', { mid: i === centre }]} role="listitem">
         <button onclick={(e) => open(e, i)} aria-label="{c.title} by {c.subtitle}" tabindex={i === centre ? 0 : -1}
           onkeydown={(e) => { const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (by) { e.stopPropagation(); show(centre + by) } }}>
-          <Art url={c.art} size="100%" />
+          <Art url={c.art} size="100%" record={c.kind === 'album' ? { artist: c.subtitle, album: c.title } : null} />
         </button>
       </div>
     {/each}

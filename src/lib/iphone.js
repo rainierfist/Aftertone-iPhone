@@ -33,7 +33,7 @@ export async function mobile(cmd, args) {
   if (cmd === 'search_source' && ['youtube', 'videos'].includes(args.source)) {
     return songs(await native('searchYouTube', {query:args.query}))
   }
-  if (['artist','featuring','mix','appears','about','spotify_artist','suggest','portrait','cover_by','more_photos','open_link','spotify_art','lookup','settle'].includes(cmd)) return catalogue()
+  if (['artist','featuring','mix','appears','about','spotify_artist','suggest','portrait','cover_by','more_photos','open_link','spotify_art','lookup','settle','release','full_covers'].includes(cmd)) return catalogue()
   if (cmd === 'official') return native(cmd,args)
   if (['album','playlist'].includes(cmd) && /^\d+$/.test(args.id)) return native('aftertone',{cmd,id:Number(args.id)})
   if (cmd === 'playlists') { // Spotify first

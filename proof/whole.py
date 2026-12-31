@@ -26,6 +26,7 @@ extension Screen {
                         try? image?.pngData()?.write(to:URL(fileURLWithPath:dir + "/" + text.dropFirst(5) + ".png"))
                         said = ["title":info[MPMediaItemPropertyTitle] ?? "","rate":info[MPNowPlayingInfoPropertyPlaybackRate] ?? 0,"art":image.map { "\($0.size.width)x\($0.size.height)" } ?? "none"]
                     } else if text == "FINDER" { said = await finder.state()
+                    } else if text == "TRY" { said = await finder.tries(beside:view)
                     } else if text == "NET" {
                         // How hosts answer over the connections the app kept, and over new ones.
                         var all: [String] = []
@@ -59,6 +60,41 @@ p='ios/Finder.swift'; s=open(p,encoding='utf-8').read()
 a="        view.insertSubview(page,at:0)\n"; assert s.count(a)==1
 s=s.replace(a,r"""        config.userContentController.addUserScript(WKUserScript(source:"window.log=[];addEventListener('error',e=>log.push('error '+(e.message||e.target?.src||e.target?.href)),true);addEventListener('unhandledrejection',e=>log.push('rejected '+e.reason));const f=fetch;window.fetch=(...a)=>f(...a).then(r=>{const h=r.url.split('?')[0].slice(8,80);log.push(r.status+' '+h);return r},e=>{log.push(e+' '+String(a[0]?.url??a[0]).slice(8,80));throw e})",injectionTime:.atDocumentStart,forMainFrameOnly:true))
 """+a)
+s+=r"""
+/// Opens the site in different ways and tells how far each gets.
+final class Watch: NSObject, WKNavigationDelegate {
+    var said: [String] = [], done = false
+    let began = Date()
+    func note(_ s: String,_ last: Bool = false) { said.append("\(s) \(Int(Date().timeIntervalSince(began) * 1000))"); if last { done = true } }
+    func webView(_ webView: WKWebView,decidePolicyFor action: WKNavigationAction,decisionHandler: @escaping (WKNavigationActionPolicy)->Void) { note("asked"); decisionHandler(.allow) }
+    func webView(_ webView: WKWebView,didStartProvisionalNavigation navigation: WKNavigation!) { note("began") }
+    func webView(_ webView: WKWebView,didCommit navigation: WKNavigation!) { note("came",true) }
+    func webView(_ webView: WKWebView,didFailProvisionalNavigation navigation: WKNavigation!,withError error: Error) { note("failed \((error as NSError).code)",true) }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { note("ended",true) }
+}
+extension Finder {
+    func tries(beside view: UIView) async -> String {
+        var all: [String] = []
+        for kind in ["plain","kept","agent","desktop","rules","trusting","in sight","apple","all of it"] {
+            let config = WKWebViewConfiguration(), watch = Watch()
+            if kind != "kept" { config.websiteDataStore = .nonPersistent() }
+            if kind == "desktop" || kind == "all of it" { config.defaultWebpagePreferences.preferredContentMode = .desktop }
+            if kind == "trusting" { config.preferences.isFraudulentWebsiteWarningEnabled = false }
+            if kind == "rules" || kind == "all of it", let rules = try? await WKContentRuleListStore.default().compileContentRuleList(forIdentifier:"finder",encodedContentRuleList:Finder.rules) { config.userContentController.add(rules) }
+            let page = WKWebView(frame:CGRect(x:kind == "in sight" ? 0 : -1200,y:0,width:1100,height:900),configuration:config)
+            if kind == "agent" || kind == "all of it" { page.customUserAgent = Finder.desktop }
+            page.navigationDelegate = watch
+            view.insertSubview(page,at:0)
+            page.load(URLRequest(url:URL(string:kind == "apple" ? "https://www.apple.com/robots.txt" : "https://open.spotify.com/search/" + (kind == "kept" ? "" : "tulus/tracks"))!))
+            while !watch.done && Date().timeIntervalSince(watch.began) < 7 { try? await Task.sleep(nanoseconds:50_000_000) }
+            all.append("\(kind): " + watch.said.joined(separator:", ") + (watch.done ? "" : ", then nothing, loading \(page.isLoading) \(Int(page.estimatedProgress * 100))%"))
+            page.navigationDelegate = nil; page.stopLoading(); page.removeFromSuperview()
+        }
+        return all.joined(separator:"\n        ")
+    }
+}
+"""
+s=s.replace("private static let rules","static let rules")
 a="    private func close() {\n"; assert s.count(a)==1
 s=s.replace(a,r"""    /// What the page looks like when it finds nothing.
     func state() async -> String {

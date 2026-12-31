@@ -20,13 +20,13 @@ final class Finder: NSObject, WKNavigationDelegate {
     """#
 
     /// What the search finds, or nothing when Spotify does not answer in time. One search follows the other; one that
-    /// `yields` stops as soon as another waits.
-    func find(_ query: String,songs: Bool,yields: Bool,beside view: UIView) async -> [JSON] {
+    /// `yields` stops as soon as another waits. Nothing gives way to one that can be done `later`.
+    func find(_ query: String,songs: Bool,yields: Bool,later: Bool = false,beside view: UIView) async -> [JSON] {
         let before = last
-        waiting += 1
+        if !later { waiting += 1 }
         let search = Task { () -> [JSON] in
             _ = await before?.value
-            waiting -= 1
+            if !later { waiting -= 1 }
             return await read(query,songs,yields,view)
         }
         last = search

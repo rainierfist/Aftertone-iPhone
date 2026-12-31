@@ -175,7 +175,7 @@ final class Music: NSObject {
     private var meterTick = 0
     private var tone = Equalizer.Setting()
     private var sound: JSON? // what the song playing is made of
-    private var cover: (song: String,art: MPMediaItemArtwork?)? // for the lock screen
+    private var cover: (song: String,from: String,art: MPMediaItemArtwork?)? // for the lock screen
     let ahead = Ahead { track,saver in
         let (video,url,_,opus) = try await openSource(track,saver:saver)
         if let opus { return (video,url,opus.seconds,opus) }
@@ -300,6 +300,7 @@ final class Music: NSObject {
     }
     func guess(_ tracks:[JSON]) { if !loading { ahead.guess(tracks) } }
     func forget(_ track:JSON) { ahead.forget(track) }
+    var costly: Bool { ahead.costly }
     var saves: Bool { ahead.saver } // "Data saver" is chosen for the network in use
     /// The next song is found while this one plays, with its first seconds, so it follows at once.
     private func lookAhead() {
@@ -419,16 +420,17 @@ final class Music: NSObject {
         publish(reason)
     }
     /// The cover of the song playing is fetched once. One that does not come is asked for again a little later.
-    private func fetchCover(_ id: String,_ track: JSON) {
-        cover = (id,nil)
+    /// While a better one is on its way the first stays.
+    private func fetchCover(_ id: String,_ from: String,_ track: JSON) {
+        cover = (id,from,cover?.song == id ? cover?.art : nil)
         Task {
             for wait: UInt64 in [0,3,10,30] {
                 try? await Task.sleep(nanoseconds:wait * 1_000_000_000)
-                guard cover?.song == id else { return }
+                guard cover?.song == id, cover?.from == from else { return }
                 let image = await picture(track,ahead.saver ? 400 : 800,again:wait > 0)
-                guard cover?.song == id else { return }
+                guard cover?.song == id, cover?.from == from else { return }
                 if let image {
-                    cover = (id,artwork(image))
+                    cover = (id,from,artwork(image))
                     MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPMediaItemPropertyArtwork] = cover?.art
                     return
                 }
@@ -437,11 +439,12 @@ final class Music: NSObject {
     }
     private func publish(_ error:String? = nil) {
         guard queue.indices.contains(index) else { return }
-        let track = queue[index], id = track["id"] as? String ?? ""
-        if cover?.song != id { fetchCover(id,track) }
+        let track = queue[index], id = track["id"] as? String ?? "", from = track["art"] as? String ?? ""
+        if cover?.song != id || cover?.from != from { fetchCover(id,from,track) }
         var info: [String:Any] = [
             MPMediaItemPropertyTitle:track["title"] as? String ?? "",
             MPMediaItemPropertyArtist:track["artist"] as? String ?? "",
+            MPMediaItemPropertyAlbumTitle:track["album"] as? String ?? "",
             MPMediaItemPropertyPlaybackDuration:duration,
             MPNowPlayingInfoPropertyElapsedPlaybackTime:seconds,
             MPNowPlayingInfoPropertyPlaybackRate:player.rate

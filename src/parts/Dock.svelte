@@ -77,4 +77,9 @@
   .tools { display: flex; align-items: center; gap: 2px; }
   input { appearance: none; width: 84px; height: 4px; border-radius: 9px; background: linear-gradient(90deg, var(--text) var(--v), var(--line) var(--v)); cursor: pointer; margin-left: 4px; }
   input::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--text); }
+  @media (max-width: 1100px) {
+    footer { grid-template-columns: minmax(250px, 340px) auto minmax(90px, 1fr) auto; gap: 16px; }
+    .song [data-menu] { display: none; } /* it is on every row, and in the full player */
+    input { width: 60px; }
+  }
 </style>

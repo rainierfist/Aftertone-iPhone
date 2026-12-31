@@ -6,7 +6,7 @@
   import { tapLight } from '../lib/afterglow.js'
   import { nav, go } from '../lib/nav.svelte.js'
   import { melt, shift } from '../lib/motion.js'
-  let { items } = $props()
+  let { items, artist } = $props()
   const FORMS = { all: 'All', album: 'Albums', single: 'Singles', ep: 'EPs', compile: 'Compilations' }
   const ONE = { album: 'Album', single: 'Single', ep: 'EP', compile: 'Compilation' }
   let form = $state('all')
@@ -27,7 +27,7 @@
     {#each shown as c (c.id)}
       <li animate:shift in:melt={{ delay: 60 }} out:melt={{ ms: 140 }}>
         <button onclick={(e) => { tapLight(e); go('album', { id: c.id, seed: c }, e.currentTarget.querySelector('span')) }}>
-          <Art url={c.art} size="84px" />
+          <Art url={c.art} size="84px" record={{ artist, album: c.title }} />
           <span>
             {#if c === latest}<em>Latest release</em>{/if}
             <strong>{c.title}</strong>

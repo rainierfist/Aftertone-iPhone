@@ -178,8 +178,7 @@ pub async fn spotify_artist(ctx: &Ctx, name: &str, known: Option<&str>, tracks: 
     if !theirs(&a) {
         a = Value::Null;
         let ask: Vec<Value> = tracks.iter().take(3).map(|t| json!({ "artist_name": name, "release_name": "", "track_name": crate::matching::clean_title(&t.title) })).collect();
-        let found: Value = ctx.http.post("https://labs.api.listenbrainz.org/spotify-id-from-metadata/json").json(&ask)
-            .timeout(std::time::Duration::from_secs(15)).send().await.map_err(|e| e.to_string())?.json().await.map_err(|e| e.to_string())?;
+        let found = spotify_ids(ctx, &ask).await?;
         for song in found.as_array().into_iter().flatten().filter_map(|x| x["spotify_track_ids"][0].as_str()) {
             let t = shown(ctx, "track", song).await;
             let who = rows(&t["firstArtist"]).chain(rows(&t["otherArtists"])).find(|x| s(&x["profile"]["name"]).to_lowercase() == name.trim().to_lowercase());
@@ -230,6 +229,35 @@ pub async fn spotify_artist(ctx: &Ctx, name: &str, known: Option<&str>, tracks: 
     }))
 }
 
+async fn spotify_ids(ctx: &Ctx, ask: &[Value]) -> R<Value> {
+    ctx.http.post("https://labs.api.listenbrainz.org/spotify-id-from-metadata/json").json(ask)
+        .timeout(std::time::Duration::from_secs(15)).send().await.map_err(|e| e.to_string())?.json().await.map_err(|e| e.to_string())
+}
+
+/// How Spotify and Apple show the cover of an album, best first. `title` is one of its songs, if known.
+pub async fn full_covers(ctx: &Ctx, artist: &str, album: &str, title: &str) -> R<Vec<String>> {
+    let bare = |t: &str| t.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect::<String>();
+    let same = |t: &str, u: &str| { let (a, b) = (bare(t), bare(u)); !a.is_empty() && !b.is_empty() && (a.starts_with(&b) || b.starts_with(&a)) };
+    let lead = artist.split([',', '&']).next().unwrap_or(artist).trim();
+    let mut out = vec![];
+    if !title.is_empty() {
+        let found = spotify_ids(ctx, &[json!({ "artist_name": lead, "release_name": album, "track_name": crate::matching::clean_title(title) })]).await.unwrap_or_default();
+        for id in found[0]["spotify_track_ids"].as_array().into_iter().flatten().filter_map(Value::as_str).take(3) {
+            let on = &shown(ctx, "track", id).await["albumOfTrack"];
+            if same(&s(&on["name"]), album) { out.push(cover(&on["coverArt"]["sources"])); break }
+        }
+    }
+    for country in ["us", "id"] {
+        let v: Value = ctx.http.get("https://itunes.apple.com/search").query(&[("entity", "album"), ("limit", "10"), ("country", country), ("term", &format!("{lead} {album}"))])
+            .send().await.map_err(|e| e.to_string())?.json().await.map_err(|e| e.to_string())?;
+        let fits = |a: &&Value| same(&s(&a["collectionName"]), album) && same(&s(&a["artistName"]), lead);
+        out.extend(v["results"].as_array().into_iter().flatten().filter(fits).take(2).map(|a| s(&a["artworkUrl100"]).replace("100x100bb", "1000x1000bb")));
+        if !out.is_empty() { break }
+    }
+    out.retain(|u| !u.is_empty());
+    Ok(out)
+}
+
 /// A playlist that Spotify's search or a page there names.
 #[derive(serde::Deserialize)]
 pub struct Found { id: String, title: String }
@@ -238,6 +266,8 @@ pub struct Found { id: String, title: String }
 /// while the page is still busy: it is asked again until they are there. What an earlier search left on the page does
 /// not count. Spotify's server leaves out entries at random, at times nearly all of them. When few came and the same is
 /// asked once more, the search is made anew, told apart by blanks at its end, and all that came is put together.
+/// A search that was cut short may still arrive once the next has begun. Songs come under the words they were searched
+/// by. Playlists do not, so after such a one the first must bear one of the new words, or stay for a moment.
 pub fn finder(query: &str, songs: bool) -> String {
     format!("((q, songs) => {{
         const kind = songs ? 'tracks' : 'playlists', enough = songs ? 13 : 24, now = performance.now()
@@ -256,9 +286,19 @@ pub fn finder(query: &str, songs: bool) -> String {
             return {{ by, album: album?.textContent ?? '', album_id: album ? at(album).slice(7, 29) : '', length: [...row.querySelectorAll('div')].findLast(x => /^\\d+(:\\d\\d)+$/.test(x.textContent))?.textContent ?? '',
                 explicit: !!row.querySelector('[aria-label=\"Explicit\"], [title=\"Explicit\"]') }}
         }}
-        if (window.asked !== kind + q) {{ Object.assign(window, {{ asked: kind + q, pool: new Map() }}); go(0) }}
+        const words = q.toLowerCase().split(/\\s+/), bare = t => t.toLowerCase().replace(/[^\\p{{L}}\\p{{N}}]+/gu, ''), label = a => a.closest('[role=\"grid\"]')?.getAttribute('aria-label')
+        if (window.asked !== kind + q) {{ Object.assign(window, {{ cut: window.asked && !given ? window.words : null, words, asked: kind + q, pool: new Map() }}); go(0) }}
         else if (given && pool.size < enough && turn < 4) go(turn + 1)
-        const fresh = links.filter(a => a.old !== at(a)), had = pool.size
+        const mine = a => songs ? !label(a) || bare(label(a))[/^en/.test(document.documentElement.lang) ? 'endsWith' : 'includes'](bare(q))
+            : words.some(w => !cut.includes(w) && a.textContent.toLowerCase().includes(w))
+        let fresh = links.filter(a => a.old !== at(a))
+        if (songs) fresh = fresh.filter(mine)
+        else if (cut && fresh.length) {{
+            if (window.head !== at(fresh[0])) Object.assign(window, {{ head: at(fresh[0]), came: now }})
+            if (fresh.some(mine) || now - came > 1200) window.cut = null
+            else fresh = []
+        }}
+        const had = pool.size
         for (const a of fresh) pool.set(at(a).split('/')[2].slice(0, 22), {{ title: a.textContent, ...songs && song(a) }})
         if (pool.size > had) window.since = now
         const waited = now - since > (fresh.length ? 300 : 4000)
@@ -273,15 +313,15 @@ pub fn finder(query: &str, songs: bool) -> String {
 #[serde(default)]
 pub struct Row { id: String, title: String, by: Vec<(String, String)>, album: String, album_id: String, length: String, explicit: bool }
 
-/// `t` as Spotify has it released. The catalogue's own entry of the same album stays; else the album, its page and its
-/// cover are Spotify's.
+/// `t` as Spotify has it released, with its cover when there is one. The catalogue's own entry of the same album stays;
+/// else the album and its page are Spotify's.
 fn released(t: &mut Track, album: &str, id: &str, art: String) {
     let bare = |t: &str| crate::matching::clean_title(t).to_lowercase();
+    if !art.is_empty() { t.art = art }
     if album.is_empty() || (t.album_id.is_some() && bare(&t.album) == bare(album)) { return }
     t.album = album.into();
     t.album_id = None;
     t.album_url = Some(format!("https://open.spotify.com/album/{id}"));
-    if !art.is_empty() { t.art = art }
 }
 
 /// The songs of a search as they are officially released: in Spotify's order, with its album, cover and artists, each
@@ -311,6 +351,18 @@ pub async fn spotify_songs(ctx: &Ctx, query: &str, rows: Vec<Row>, tracks: Vec<T
     let mut seen = std::collections::HashSet::new();
     let songs = songs.into_iter().chain(rest).filter(|t| seen.insert(t.id.clone())).collect();
     json!({ "tracks": crate::matching::copies_last(songs, query), "people": people })
+}
+/// One song as it is officially released, by what Spotify's search found for it. None when that has another recording.
+pub async fn spotify_release(ctx: &Ctx, track: &Track, rows: Vec<Row>) -> Option<Track> {
+    let same = |r: &&Row| {
+        let want = wanted(r);
+        r.id.len() == 22 && crate::matching::score(&want, &track.title, &track.artist, track.duration) > 0.8 && (track.duration == 0.0 || (track.duration - want.duration).abs() <= 4.0)
+    };
+    let r = rows.iter().find(same)?;
+    let mut now = track.clone();
+    released(&mut now, &r.album, &r.album_id, String::new());
+    if now.album != track.album || now.art.is_empty() { now.art = spotify_art(ctx, &r.id).await.ok().filter(|a| !a.is_empty()).unwrap_or(now.art) }
+    Some(now)
 }
 fn wanted(r: &Row) -> Track {
     let length = r.length.split(':').filter_map(|n| n.parse::<f64>().ok()).fold(0.0, |all, n| all * 60.0 + n);

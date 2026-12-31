@@ -89,7 +89,7 @@
 </ol>
 
 <style>
-  ol { list-style: none; padding: 0; margin: 0 -10px; }
+  ol { list-style: none; padding: 0; margin: 0 -10px; container-type: inline-size; }
   li { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) auto 48px 34px; gap: 14px; align-items: center; height: 54px; padding: 0 10px; border-radius: 10px; position: relative; content-visibility: auto; contain-intrinsic-size: auto 54px; }
   .album li { grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 3fr) auto 48px 34px; }
   li:hover, li:has(:focus-visible) { background: var(--raise); }
@@ -114,7 +114,8 @@
   li:hover .quick .icon, .quick .icon:focus-visible { opacity: 1; }
   @media (hover: none) { .quick .icon.icon { opacity: 1; } }
   abbr { display: inline-grid; place-items: center; width: 15px; height: 15px; margin-right: 7px; flex: none; border-radius: 3px; background: var(--line); font-size: 10px; font-weight: 700; text-decoration: none; }
-  @media (max-width: 760px) {
+  /* On a phone, and in a window where the lyrics leave the list little room. */
+  @container (max-width: 740px) {
     ol li, .album li { grid-template-columns: minmax(0, 1fr) auto 34px; gap: 0 4px; height: 60px; padding-right: 4px; }
     .main { grid-row: 1 / 3; }
     .n, .time, .artist ~ .clip { display: none; }
