@@ -17,7 +17,7 @@ extension Screen {
             config.websiteDataStore = .nonPersistent()
             config.defaultWebpagePreferences.preferredContentMode = .desktop
             if agent { config.applicationNameForUserAgent = "Version/17.6 Safari/605.1.15" }
-            if rules, let list = try? await WKContentRuleListStore.default().compileContentRuleList(forIdentifier:"finder",encodedContentRuleList:Finder.rules) { config.userContentController.add(list) }
+            if rules, let list = try? await WKContentRuleListStore.default().compileContentRuleList(forIdentifier:"finder" + (name.hasPrefix("before") ? "2" : "3"),encodedContentRuleList:name.hasPrefix("before") ? Finder.rules.replacingOccurrences(of:"[^/]*\\\\.spotify\\\\.com",with:"nowhere") : Finder.rules) { config.userContentController.add(list) }
             config.userContentController.addUserScript(WKUserScript(source:watch,injectionTime:.atDocumentStart,forMainFrameOnly:true))
             let page = WKWebView(frame:CGRect(x:x,y:0,width:1100,height:900),configuration:config)
             view.insertSubview(page,at:0); page.load(URLRequest(url:url))
@@ -33,7 +33,7 @@ extension Screen {
         async let a = one("as in the app",true,-1200,true)
         async let b = one("nothing blocked",false,-1200,true)
         async let c = one("on the screen",true,0,true)
-        async let d = one("its own name",false,0,false)
+        async let d = one("before: only the page itself",true,-1200,true)
         return await a + b + c + d
     }
     /// Runs what the test writes to ask.js in the page. `LOCK name` instead saves what the lock screen gets.

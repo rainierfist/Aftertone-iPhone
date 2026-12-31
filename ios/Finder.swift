@@ -3,6 +3,7 @@ import WebKit
 
 /// Spotify shows its playlist search to everyone, but only as a page that draws itself. That page is opened beside the
 /// app, where nobody sees it, and read there. Its pictures are left out, and it goes when it is not needed any more.
+/// To the rules below only open.spotify.com itself is no third party, so the hosts its lists come from are named.
 @MainActor
 final class Finder: NSObject, WKNavigationDelegate {
     private var page: WKWebView?
@@ -10,6 +11,7 @@ final class Finder: NSObject, WKNavigationDelegate {
     private var turn = 0, waiting = 0
     private static let rules = #"""
     [{"trigger":{"url-filter":".*","load-type":["third-party"]},"action":{"type":"block"}},
+     {"trigger":{"url-filter":"^https://[^/]*\\.spotify\\.com/"},"action":{"type":"ignore-previous-rules"}},
      {"trigger":{"url-filter":"^https://[^/]*spotifycdn\\.com/"},"action":{"type":"ignore-previous-rules"}},
      {"trigger":{"url-filter":"^https://[^/]*scdn\\.co/"},"action":{"type":"ignore-previous-rules"}},
      {"trigger":{"url-filter":".*","resource-type":["image","media","font"]},"action":{"type":"block"}}]
