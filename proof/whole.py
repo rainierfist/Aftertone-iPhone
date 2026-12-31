@@ -8,38 +8,12 @@ a="        music.attach(web)\n"; assert s.count(a)==1
 s=s.replace(a,a+"        listen()\n")
 s=s.replace("final class Screen: UIViewController,",r"""import MediaPlayer
 extension Screen {
-    /// Spotify's search page made in several ways: which of them draws its lists here?
-    func variants() async -> String {
-        let watch = "window.log=[];addEventListener('error',e=>log.push('error '+(e.message||e.target?.src||e.target?.href)),true);addEventListener('unhandledrejection',e=>log.push('rejected '+e.reason));const f=fetch;window.fetch=(...a)=>f(...a).then(r=>{if(!r.ok)log.push(r.status+' '+r.url.slice(0,90));return r},e=>{log.push(e+' '+String(a[0]?.url??a[0]).slice(0,90));throw e})"
-        let url = URL(string:"https://open.spotify.com/search/tulus/playlists")!
-        func one(_ name: String,_ rules: Bool,_ desktop: Bool,_ agent: Bool) async -> String {
-            let config = WKWebViewConfiguration()
-            config.websiteDataStore = .nonPersistent()
-            if desktop { config.defaultWebpagePreferences.preferredContentMode = .desktop }
-            if rules, let list = try? await WKContentRuleListStore.default().compileContentRuleList(forIdentifier:"finder3",encodedContentRuleList:Finder.rules) { config.userContentController.add(list) }
-            config.userContentController.addUserScript(WKUserScript(source:watch,injectionTime:.atDocumentStart,forMainFrameOnly:true))
-            let page = WKWebView(frame:CGRect(x:-1200,y:0,width:1100,height:900),configuration:config)
-            if agent { page.customUserAgent = Finder.desktop }
-            view.insertSubview(page,at:0); page.load(URLRequest(url:url))
-            let start = Date(); var after = "never"
-            while Date().timeIntervalSince(start) < 25 {
-                if let n = try? await page.evaluateJavaScript("document.querySelectorAll('a[href^=\"/playlist/\"]').length") as? Int, n > 0 { after = String(format:"%.1f s, %d",Date().timeIntervalSince(start),n); break }
-                try? await Task.sleep(nanoseconds:100_000_000)
-            }
-            let state = try? await page.evaluateJavaScript("[location.href,document.title,document.visibilityState,navigator.userAgent,document.scripts.length,document.body?.innerText.slice(0,200).replace(/\\s+/g,' '),log.slice(0,8).join(' ; ')].join(' | ')") as? String
-            page.removeFromSuperview()
-            return "\n        [\(name)] lists: \(after) | \(state ?? "no answer")"
-        }
-        async let a = one("as in the app",true,true,true)
-        async let b = one("nothing blocked",false,true,true)
-        async let c = one("only the name",true,false,true)
-        async let d = one("only the desktop mode",true,true,false)
-        return await a + b + c + d
-    }
     /// Runs what the test writes to ask.js in the page. `LOCK name` instead saves what the lock screen gets.
     func listen() {
         guard let dir = ProcessInfo.processInfo.environment["ASK"] else { return }
         let ask = dir + "/ask.js"
+        // A sign of life every half second, so that whole.yml sees when the app hangs.
+        Timer.scheduledTimer(withTimeInterval:0.5,repeats:true) { _ in try? Data("\(ProcessInfo.processInfo.processIdentifier)".utf8).write(to:URL(fileURLWithPath:dir + "/alive")) }
         Task { @MainActor in
             while true {
                 if let text = try? String(contentsOfFile:ask,encoding:.utf8) {
@@ -51,7 +25,6 @@ extension Screen {
                         let image = await Task.detached { art?.image(at:CGSize(width:600,height:600)) }.value
                         try? image?.pngData()?.write(to:URL(fileURLWithPath:dir + "/" + text.dropFirst(5) + ".png"))
                         said = ["title":info[MPMediaItemPropertyTitle] ?? "","rate":info[MPNowPlayingInfoPropertyPlaybackRate] ?? 0,"art":image.map { "\($0.size.width)x\($0.size.height)" } ?? "none"]
-                    } else if text == "FIND" { said = await variants()
                     } else {
                         do { said = try await web.callAsyncJavaScript(text,arguments:[:],in:nil,contentWorld:.page) ?? NSNull() } catch { said = "ERROR \(error)" }
                     }
@@ -66,7 +39,6 @@ extension Screen {
 
 final class Screen: UIViewController,""",1)
 open(p,'w',encoding='utf-8').write(s)
-p='ios/Finder.swift'; s=open(p,encoding='utf-8').read(); assert 'private static let rules' in s; open(p,'w',encoding='utf-8').write(s.replace('private static let rules','static let rules'))
 p='ios/project.yml'; s=open(p,encoding='utf-8').read()
 s=s.replace("target/ios/iosArm64","target/ios/iosSimulatorArm64").replace("        UIUserInterfaceStyle: Dark\n","        UIUserInterfaceStyle: Dark\n        NSAppTransportSecurity: {NSAllowsArbitraryLoads: true}\n")
 s=s.rstrip("\n")+"""

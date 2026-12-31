@@ -82,30 +82,8 @@ final class Touch: XCTestCase {
         }
         ask("document.querySelector('main').scrollTo(0,0); return 1")
 
-        // 2. Playlists straight from the app's own search.
-        say("        Spotify's page: " + (ask("FIND",60) as? String ?? "nothing"))
-        for query in ["tulus","juicy luicy","rainy day"] {
-            let got = ask("""
-            const t = performance.now(), out = []
-            for (let i = 0; i < 3; i++) {
-              const lists = await webkit.messageHandlers.aftertone.postMessage(JSON.stringify({cmd:'playlists',args:{query:'\(query)',yields:true}}))
-              const rank = lists.map((c)=>(c.official ? 1e12 : 0) + (c.saves ?? 0))
-              out.push(`${lists.length} at ${Math.round(performance.now()-t)} ms, ${lists.filter((c)=>c.official).length} official, ordered ${rank.every((v,i)=>!i || v <= rank[i-1])}, without a cover ${lists.filter((c)=>!c.art).length}: ${lists.slice(0,3).map((c)=>c.title+' '+(c.saves ?? '')).join(' / ')}`)
-              if (lists.length >= 20) break
-            }
-            return out.join('\\n        ')
-            """,80) as? String ?? "nothing"
-            expect(!got.hasPrefix("0 at") && got.contains("ordered true") && !got.contains("ordered false") && got.contains("cover 0"),query + ": " + got)
-        }
-        ask("go('Search'); return 1"); sleep(1)
-        ask("type('tulus'); return 1")
-        _ = until("document.querySelector('.pageView:not([hidden]):not(.left) .star')",20)
-        ask("[...document.querySelectorAll('.pill')].find((b)=>b.innerText.trim()==='Playlists').click(); return 1")
-        let there = until("document.querySelectorAll('.pageView:not([hidden]):not(.left) .wrap article').length > 9",25); sleep(3)
-        expect(there != nil,"the list is on the page after \(there ?? -1) s"); shot("playlists")
-
-        // 3. The lock screen, song by song.
-        ask("[...document.querySelectorAll('.pill')].find((b)=>b.innerText.trim()==='All').click(); return 1"); sleep(2); ask("type('travis scott sirens'); return 1")
+        // 2. The lock screen, song by song.
+        ask("go('Search'); return 1"); sleep(2); ask("type('travis scott sirens'); return 1")
         _ = until("[...document.querySelectorAll('.pageView:not([hidden]):not(.left) li button.main')].some((e)=>/sirens/i.test(e.innerText))",20); sleep(1)
         ask("[...document.querySelectorAll('.pageView:not([hidden]):not(.left) li button.main')].find((e)=>/sirens/i.test(e.innerText)).click(); return 1")
         for i in 1...3 {
@@ -116,7 +94,7 @@ final class Touch: XCTestCase {
         ask("[...document.querySelectorAll('.pageView:not([hidden]):not(.left) li button.main')].find((e)=>/sirens/i.test(e.innerText)).click(); return 1"); sleep(3)
         ask("go('Open player'); return 1"); sleep(3); shot("player")
 
-        // 4. The slider: how far the colour is from the finger, at every picture drawn.
+        // 3. The slider: how far the colour is from the finger, at every picture drawn.
         let wave = ask("const b = document.querySelector('section.phone .wave').getBoundingClientRect(); return [b.left,b.top,b.width,b.height]") as? [Double] ?? []
         say("        slider \(wave)")
         if wave.count == 4 {
@@ -140,7 +118,7 @@ final class Touch: XCTestCase {
             expect(n("pictures") > 20 && n("worst") < 14 && n("back") < 8,"the slider: \(said)")
         }
 
-        // 5. The lyrics.
+        // 4. The lyrics.
         ask("go('Lyrics'); return 1")
         _ = until("document.querySelector('section.phone .lyrics .scroll button')",25); sleep(1); shot("lyrics")
         let sheet = "const s = document.querySelector('section.phone .lyrics .scroll'); "
@@ -157,6 +135,27 @@ final class Touch: XCTestCase {
             expect(abs(after - before) > 60,"pulled up they still scroll: \(Int(after - before)) px")
             shot("lyrics2")
         }
+        // 5. Playlists straight from the app's own search.
+        for query in ["tulus","juicy luicy","rainy day"] {
+            let got = ask("""
+            const t = performance.now(), out = []
+            for (let i = 0; i < 3; i++) {
+              const lists = await webkit.messageHandlers.aftertone.postMessage(JSON.stringify({cmd:'playlists',args:{query:'\(query)',yields:true}}))
+              const rank = lists.map((c)=>(c.official ? 1e12 : 0) + (c.saves ?? 0))
+              out.push(`${lists.length} at ${Math.round(performance.now()-t)} ms, ${lists.filter((c)=>c.official).length} official, ordered ${rank.every((v,i)=>!i || v <= rank[i-1])}, without a cover ${lists.filter((c)=>!c.art).length}: ${lists.slice(0,3).map((c)=>c.title+' '+(c.saves ?? '')).join(' / ')}`)
+              if (lists.length >= 20) break
+            }
+            return out.join('\\n        ')
+            """,80) as? String ?? "nothing"
+            expect(!got.hasPrefix("0 at") && got.contains("ordered true") && !got.contains("ordered false") && got.contains("cover 0"),query + ": " + got)
+        }
+        ask("go('Close player'); return 1"); sleep(1); ask("go('Search'); return 1"); sleep(1)
+        ask("type('tulus'); return 1")
+        _ = until("document.querySelector('.pageView:not([hidden]):not(.left) .star')",20)
+        ask("[...document.querySelectorAll('.pill')].find((b)=>b.innerText.trim()==='Playlists').click(); return 1")
+        let there = until("document.querySelectorAll('.pageView:not([hidden]):not(.left) .wrap article').length > 9",25); sleep(3)
+        expect(there != nil,"the list is on the page after \(there ?? -1) s"); shot("playlists")
+
         say("errors on the page: \(ask("return JSON.stringify(err)") ?? "")")
         say("DONE")
     }
