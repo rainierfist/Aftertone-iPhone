@@ -128,7 +128,7 @@
   @media (max-width: 760px) { .melt { background: #000; } .pool { filter: none; opacity: 0.5; } }
   .melt .open > :global(span:first-of-type) { position: absolute; z-index: -1; inset: 0 0 auto; border-radius: 0; background: none; mask: linear-gradient(#000 58%, transparent 96%); transition: scale 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
   .melt:hover .open > :global(span:first-of-type) { scale: 1.06; }
-  .melt strong { font: 800 21px/0.94 var(--display); letter-spacing: -0.04em; text-transform: uppercase; white-space: normal; text-overflow: clip; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; margin: 0 46px 6px 0; }
+  .melt strong { font: 800 21px/0.94 var(--display); letter-spacing: -0.04em; text-transform: uppercase; white-space: normal; text-overflow: clip; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; margin: 0 44px 6px 0; padding: 0.18em 0.07em 0 0; }
   .melt .open > .dim { color: rgb(255 255 255 / 0.82); font-size: 13px; }
   .melt .play { top: auto; bottom: 14px; right: 14px; margin: 0; }
   article:not(.melt) .open strong { margin-top: 10px; font-weight: 600; }

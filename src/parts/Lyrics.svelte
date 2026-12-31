@@ -136,7 +136,7 @@
   .scroll .past { opacity: 0.38; }
   /* A word stays whole unless it is wider than the page: "(Look-look-look-look-look-look)". */
   .scroll span, .scroll i { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
-  .scroll i { font-style: normal; padding: 0.12em 0; margin: -0.12em 0; }
+  .scroll i { font-style: normal; padding: 0.24em 0.06em 0.14em 0; margin: -0.24em -0.06em -0.14em 0; max-width: calc(100% + 0.06em); }
   .scroll .on { opacity: 1; }
   .scroll .on i { --at: calc(var(--f, 0) * 130% - 15%); color: transparent; background: linear-gradient(90deg, var(--ink) calc(var(--at) - 15%), oklch(from var(--dim) l c h / 0.6) calc(var(--at) + 15%)); background-clip: text; translate: 0 calc(var(--f, 0) * -0.045em); }
   .big .scroll button { font-size: clamp(32px, 3.9vw, 66px); line-height: 0.96; padding: 10px 0; }

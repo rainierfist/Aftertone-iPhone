@@ -166,7 +166,7 @@
   .name { display: grid; flex: 1; min-width: 0; justify-items: start; }
   .name > * { max-width: 100%; }
   .small { flex: none; }
-  .title strong { font: 800 25px/1 var(--display); letter-spacing: -0.045em; text-transform: uppercase; color: var(--ink); padding-bottom: 3px; }
+  .title strong { font: 800 25px/1 var(--display); letter-spacing: -0.045em; text-transform: uppercase; color: var(--ink); padding: 0.14em 0.07em 3px 0; margin-top: -0.14em; }
   .title .icon { width: 44px; height: 44px; }
   .times { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; font-variant-numeric: tabular-nums; margin-top: 4px; }
   .controls { display: flex; align-items: center; justify-content: space-between; margin: 10px -6px 14px; }

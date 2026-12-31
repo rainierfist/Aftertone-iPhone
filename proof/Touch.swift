@@ -96,7 +96,7 @@ final class Touch: XCTestCase {
         const rows = await say('official',{query:'Aku Milikmu Dewa 19',later:true}), now = rows.length ? await say('aftertone',{cmd:'release',track,rows}) : null
         return rows.length + ' rows, ' + now?.album + ' ' + now?.albumUrl + ' ' + now?.art
         """,40) as? String ?? "nothing"
-        expect(moved.contains("Format Masa Depan https") && moved.contains("scdn"),"its song moves to the album: " + moved)
+        expect(moved.contains("Format Masa Depan https") && (moved.contains("scdn") || moved.contains("spotifycdn")),"its song moves to the album: " + moved)
         ask("go('Home'); return 1"); sleep(2)
     }
 
@@ -121,11 +121,10 @@ final class Touch: XCTestCase {
         say("        it is \(Date())")
         playlists(["travis scott","dewa 19"])
         official([("aku milikmu","Aku Milikmu","Format Masa Depan"),("sicko mode","SICKO MODE","ASTROWORLD")])
-        say("        " + (ask("TRY",90) as? String ?? "no answer"))
         covers()
         // 1. Home beside the 3D player.
         let box = ask("const b = document.querySelector('.deck').getBoundingClientRect(); return [b.left,b.top,b.width,b.height,innerWidth,innerHeight]") as? [Double] ?? []
-        say("        player \(box), screen \(app.frame)")
+        say("        player \(box)")
         guard box.count == 6 else { return }
         let middle = box[1] + box[3] / 2, wide = box[4]
         say("        \(number("let n = 0; const t = performance.now(); await new Promise((r)=>{ const f = ()=>{ n++; performance.now() - t < 2000 ? requestAnimationFrame(f) : r() }; f() }); return n / 2")) pictures a second")

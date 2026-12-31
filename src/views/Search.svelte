@@ -211,7 +211,8 @@
   .who { display: flex; align-items: center; gap: 18px; flex: 1; min-width: 0; }
   .who > span:last-child { display: grid; gap: 6px; min-width: 0; }
   .star strong { font: 800 34px/1.05 var(--display); letter-spacing: -0.045em; text-transform: uppercase; color: var(--ink); }
-  .star strong { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } /* a long name takes two lines */
+  /* A long name takes two lines. The room at the top and the right is for accents and the last letter, which stand out of so tight a line. */
+  .star strong { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; padding: 0.14em 0.07em 0 0; margin-top: -0.14em; }
   .star small { font-size: 14px; font-weight: 600; }
   @media (max-width: 760px) {
     .star { --face: 76px; min-width: 0; width: calc(100% + 20px); max-width: none; margin-right: -10px; padding: 8px 14px 8px 10px; border-radius: 46px; }

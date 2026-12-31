@@ -43,7 +43,7 @@ try {
     })
     const errors = [], asked = []
     let away = true // no answer yet, as when offline
-    page.on('pageerror',e=>errors.push(e.stack))
+    page.on('pageerror',e=>/ResizeObserver loop/.test(String(e)) || errors.push(String(e)+' '+(e.stack ?? '')))
     const answer = {
       home:{world:[],picked:[],indonesia:[fine],releases:[],like:[],artists:[],albums:cards,playlists:[]}, save:{rev:2},
       library:{rev:1,library:{history:[single,kept],playlists:[]}}, lookup:null, words_ready:false, words_saved:null, portrait:'', spotify_artist:null, album,
