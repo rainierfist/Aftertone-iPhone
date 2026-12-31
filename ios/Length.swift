@@ -28,6 +28,9 @@ func headerLength(_ data: Data) -> Double? {
     guard find("mvex") != nil, let at = find("mvhd"), at < bytes.count else { return nil }
     let long = bytes[at] == 1 // version 1 writes times in 8 bytes
     guard let scale = number(at + (long ? 20 : 12),4), let length = number(at + (long ? 24 : 16),long ? 8 : 4),
-          scale > 0, length > 0 else { return nil }
-    return length / scale
+          scale > 0 else { return nil }
+    if length > 0 { return length / scale }
+    // A song of ours (phone-core/src/opus.rs) says it here instead; a little less, so that the end is always reached.
+    guard let end = find("mehd"), end < bytes.count, let whole = number(end + 4,bytes[end] == 1 ? 8 : 4), whole > 0 else { return nil }
+    return whole / scale - 0.06
 }

@@ -8,6 +8,7 @@ struct Ctx {http:reqwest::Client}
 #[path="../../src-tauri/src/links.rs"] mod links;
 #[path="../../src-tauri/src/lyrics.rs"] mod lyrics;
 #[path="../../src-tauri/src/matching.rs"] mod matching;
+mod opus;
 fn out<T:serde::Serialize>(v:T)->R<Value>{serde_json::to_value(v).map_err(|e|e.to_string())}
 pub async fn call(a:&Value)->R<Value>{
     static CTX:OnceLock<Ctx>=OnceLock::new();
@@ -42,6 +43,8 @@ pub async fn call(a:&Value)->R<Value>{
         "spotify_art"=>out(links::spotify_art(ctx,a["id"].as_str().unwrap_or("")).await?),
         "lyrics"=>out(lyrics::find(ctx,&track()?,a["videoId"].as_str().map(String::from),None).await),
         "verified"=>out(matching::verified_sources(&track()?)),
+        "opus_head"=>opus::head_call(a),
+        "opus_part"=>opus::part_call(a),
         "match"|"matches"=>{
             let t=track()?;
             let candidates=serde_json::from_value::<Vec<model::Track>>(a["candidates"].clone()).unwrap_or_default();

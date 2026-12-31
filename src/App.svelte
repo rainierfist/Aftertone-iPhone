@@ -27,7 +27,7 @@
   import { library, load, toast, toasts } from './lib/library.svelte.js'
   import { player, audio, toggle, next, previous, seek, setVolume, current, resume, place } from './lib/player.svelte.js'
   import { iphone, native } from './lib/iphone.js'
-  import { tune } from './lib/sound.svelte.js'
+  import { loudness, tune } from './lib/sound.svelte.js'
   // The page's scrollbar lies over the picture. The browser's own would keep a strip of the window for itself.
   let list, thumb, haze, held = null
   const beyond = () => list.scrollHeight - list.clientHeight
@@ -104,7 +104,7 @@
 
   const loaded = load().catch((e) => toast(`Your library could not be read: ${e}`))
   Promise.all([loaded, iphone && resume().catch(() => {})]).then(() => {
-    audio.volume = library.volume ** 2
+    audio.volume = loudness(library.volume)
     if (iphone) tune()
     ready = true
     if (desktop && library.phone) invoke('phone_start').catch((e) => toast(`Your iPhone can't connect right now. ${e}`))

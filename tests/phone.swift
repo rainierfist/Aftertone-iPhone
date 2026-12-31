@@ -3,6 +3,7 @@
 import AppKit
 
 typealias JSON = [String:Any]
+final class Opus {} // what stands in for ios/Opus.swift here
 
 @MainActor final class Log {
     var asked: [String] = []
@@ -20,7 +21,7 @@ typealias JSON = [String:Any]
             let times = await log.add(id)
             try await Task.sleep(nanoseconds:60_000_000)
             if id == "bad" && times == 1 { throw URLError(.badServerResponse) }
-            return (id,URL(string:"https://example.com/\(id)/\(times)")!,100)
+            return (id,URL(string:"https://example.com/\(id)/\(times)")!,100,nil)
         }
         ahead.find(song("a"))
         let first = try await ahead.find(song("a")).value

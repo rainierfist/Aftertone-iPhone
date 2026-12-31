@@ -5,7 +5,7 @@ import Network
 /// for its sound, which costs little data.
 @MainActor
 final class Ahead {
-    typealias Place = (video: String, url: URL, length: Double?)
+    typealias Place = (video: String, url: URL, length: Double?, opus: Opus?)
     private var known: [String:(task: Task<Place,Error>, at: Date)] = [:]
     private var guesses: [Date] = []
     private let network = NWPathMonitor()

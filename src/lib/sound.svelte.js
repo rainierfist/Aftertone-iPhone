@@ -47,6 +47,11 @@ function response(bands, hertz, rate = 48000) {
     return sum + 10 * Math.log10(power(1 + alpha * a, turn, 1 - alpha * a) / power(1 + alpha / a, turn, 1 - alpha / a))
   }, 0)
 }
+/** Loud songs come out of a compressed stream up to about 2 dB, seldom 3, above what a speaker is given at most, and
+    what is above is cut off, which crackles. So every song is played this much quieter, in dB. */
+const ROOM = 2
+/** What a player is set to for the volume chosen; squared, which is closer to how loudness is heard. */
+export const loudness = (volume) => volume ** 2 * 10 ** (-ROOM / 20)
 /** By how much the whole song steps back, in dB: half of what its loudest band gains. Full room would push the voice
     away; the few peaks left over are caught by the limiter. */
 export function quiet(bands) {
@@ -86,7 +91,7 @@ export function tune() {
   if (iphone) {
     // A pulled band changes with every frame; the phone hears of the latest only.
     cancelAnimationFrame(asked)
-    asked = requestAnimationFrame(() => native('sound', { gains, quiet: quiet(gains), watch: watchers > 0, quality: $state.snapshot(library.quality) }).catch(() => {}))
+    asked = requestAnimationFrame(() => native('sound', { gains, quiet: quiet(gains) - ROOM, watch: watchers > 0, quality: $state.snapshot(library.quality) }).catch(() => {}))
   } else if (element && (context || library.eq.on || alone)) {
     if (!context) wire()
     context.resume()

@@ -39,7 +39,7 @@ func savedVideo(_ track: JSON) throws -> String? {
 }
 
 /// Where a song is to be had: the video it is from, or none for the listener's own file, its address and its size.
-func playableSource(_ track: JSON, saver: Bool = false) async throws -> (String,URL,Int) {
+func playableSource(_ track: JSON, saver: Bool, plain: Bool) async throws -> (String,URL,Int) {
     guard let key = track["id"] as? String, let title = track["title"] as? String,
           let artist = track["artist"] as? String else { throw Problem.message("Missing song details") }
     if key.hasPrefix("file:") {
@@ -54,7 +54,7 @@ func playableSource(_ track: JSON, saver: Bool = false) async throws -> (String,
     func check(_ id:String) async -> (String,URL,Int)? {
         guard !Task.isCancelled, tried.count < 4, tried.insert(id).inserted else { return nil }
         do {
-            let (url,size) = try await source(id,saver:saver)
+            let (url,size) = try await source(id,saver:saver,plain:plain)
             // AVPlayer opens the selected stream once. Probing every candidate
             // as an AVURLAsset can download media before playback even starts.
             return Task.isCancelled ? nil : (id,url,size)
@@ -97,19 +97,29 @@ func youtubeID(_ track: JSON) throws -> String {
     else { throw Problem.message("Invalid song") }
     return String(id.dropFirst(3))
 }
-func source(_ id: String, saver: Bool) async throws -> (URL,Int) {
+/// The same with the song ready to be played or kept: as Opus, or as AAC where that cannot be had.
+func openSource(_ track: JSON, saver: Bool) async throws -> (String,URL,Int,Opus?) {
+    let (id,url,size) = try await playableSource(track,saver:saver,plain:Opus.refused)
+    guard Opus.isOpus(url) else { return (id,url,size,nil) }
+    if let opus = try? await Opus(url) { return (id,url,size,opus) }
+    try Task.checkCancellation()
+    let (other,aac,length) = try await playableSource(track,saver:saver,plain:true)
+    return (other,aac,length,nil)
+}
+func source(_ id: String, saver: Bool, plain: Bool) async throws -> (URL,Int) {
     let file = root.appendingPathComponent(id+".m4a")
     if files.fileExists(atPath:file.path) { return (file,0) }
-    // AAC at 128 kbps is the most YouTube has that iOS plays; at 48 it needs little more than a third of the data.
-    if saver, let small = try? await stream(id,atMost:64) { return small }
-    return try await stream(id,atMost:0)
+    // The saver's stream needs about half the data of the best one.
+    if saver, let small = try? await stream(id,atMost:80,plain) { return small }
+    return try await stream(id,atMost:0,plain)
 }
-private func stream(_ id: String, atMost kbps: Int) async throws -> (URL,Int) {
-    let raw = try await engine("resolveInnertubeAudio", ["videoId":id,"prefs":["prefer":"aac","maxKbps":kbps]])
+/// Opus keeps the treble that AAC of the same size leaves out: measured, 20 kHz against 16.
+private func stream(_ id: String, atMost kbps: Int,_ plain: Bool) async throws -> (URL,Int) {
+    let raw = try await engine("resolveInnertubeAudio", ["videoId":id,"prefs":["prefer":plain ? "aac" : "opus","maxKbps":kbps]])
     guard let data = raw.value as? JSON, let string = data["url"] as? String,
           let url = URL(string:string), url.scheme == "https",
-          (data["mimeType"] as? String)?.contains("mp4") == true
-    else { throw Problem.message("No AAC audio for this song") }
+          (data["mimeType"] as? String)?.contains("mp4") == true || !plain && Opus.isOpus(url)
+    else { throw Problem.message("No audio for this song") }
     return (url,data["contentLength"] as? Int ?? 0)
 }
 
@@ -296,23 +306,30 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
                 try? files.removeItem(at:root.appendingPathComponent(id+".song"))
                 return true
             }
-            let (id,url,size) = try await playableSource(track,saver:music.ahead.quality["download"] == "saver")
+            let (id,url,size,opus) = try await openSource(track,saver:music.ahead.quality["download"] == "saver")
             if id.isEmpty { throw Problem.message("Your own file of this song is already on this iPhone") }
             let file = root.appendingPathComponent(id+".m4a")
             let meta = root.appendingPathComponent(id+".song")
             guard downloads.insert(id).inserted else { throw Problem.message("Already downloading") }
             defer { downloads.remove(id) }
             if !url.isFileURL {
-                let (temp,response) = try await URLSession.shared.download(from:url)
-                guard let http = response as? HTTPURLResponse, http.statusCode == 200,
-                      let bytes = try temp.resourceValues(forKeys:[.fileSizeKey]).fileSize,
-                      bytes > 0, size == 0 || bytes == size
-                else { throw Problem.message("Incomplete download") }
                 let staging = root.appendingPathComponent(id+".partial.m4a")
                 try? files.removeItem(at:staging)
-                try files.moveItem(at:temp,to:staging)
                 defer { try? files.removeItem(at:staging) }
-                guard try await AVURLAsset(url:staging).load(.isPlayable) else { throw Problem.message("Invalid audio") }
+                if let opus {
+                    try await opus.whole().write(to:staging)
+                } else {
+                    let (temp,response) = try await URLSession.shared.download(from:url)
+                    guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+                          let bytes = try temp.resourceValues(forKeys:[.fileSizeKey]).fileSize,
+                          bytes > 0, size == 0 || bytes == size
+                    else { throw Problem.message("Incomplete download") }
+                    try files.moveItem(at:temp,to:staging)
+                }
+                guard try await AVURLAsset(url:staging).load(.isPlayable) else {
+                    if opus != nil { Opus.refused = true } // the next try takes AAC
+                    throw Problem.message("Invalid audio")
+                }
                 try files.moveItem(at:staging,to:file)
                 var saved = file
                 var values = URLResourceValues()

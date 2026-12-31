@@ -11,6 +11,7 @@ targets:
       - Music.swift
       - Length.swift
       - Ahead.swift
+      - Opus.swift
       - Equalizer.swift
       - Own.swift
       - Faces.swift

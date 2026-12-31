@@ -3,7 +3,7 @@ import { invoke, desktop, aac, STREAM } from './api.svelte.js'
 import { library, patchTrack, remember, save, toast } from './library.svelte.js'
 import { wear } from './color.js'
 import { beatAt, detectBeats, BEAT_STEP } from './beats.js'
-import { level, plug, sounding } from './sound.svelte.js'
+import { level, loudness, plug, sounding } from './sound.svelte.js'
 import { nav, go, places, restore } from './nav.svelte.js'
 
 export const player = $state({
@@ -120,7 +120,7 @@ if (desktop) setTimeout(stock, 8000)
 
 export function setVolume(v) {
   library.volume = Math.min(1, Math.max(0, v))
-  audio.volume = library.volume ** 2 // closer to how loudness is heard
+  audio.volume = loudness(library.volume)
   save('volume')
 }
 

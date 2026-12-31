@@ -12,7 +12,7 @@
   import Swap from './Swap.svelte'
   const places = iphone ? [['wifi', 'On Wi-Fi', 'wifi'], ['cellular', 'On mobile data', 'cell'], ['download', 'Downloads', 'save']] : [['pc', 'On this PC', 'disc']]
   const says = iphone
-    ? { lossless: 'Your own lossless files first, then the best stream.', high: 'AAC at 128 kbps, about 1 MB a minute.', saver: 'AAC at 48 kbps, about 0.4 MB a minute.' }
+    ? { lossless: 'Your own lossless files first, then the best stream.', high: 'The best stream there is, mostly Opus at up to 160 kbps.', saver: 'Opus at about 70 kbps, half the data.' }
     : { lossless: 'Your own lossless files first, then the best stream.', high: 'The best stream there is, mostly Opus at up to 160 kbps.', saver: 'Opus at about 70 kbps, half the data.' }
   const sound = $derived(player.media?.codec ? player.media : null)
   const track = $derived(current())

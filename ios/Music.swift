@@ -156,9 +156,11 @@ final class Music: NSObject {
     private var tone = Equalizer.Setting()
     private var sound: JSON? // what the song playing is made of
     let ahead = Ahead { track,saver in
-        let (video,url,_) = try await playableSource(track,saver:saver)
-        return (video,url,await songLength(url))
+        let (video,url,_,opus) = try await openSource(track,saver:saver)
+        if let opus { return (video,url,opus.seconds,opus) }
+        return (video,url,await songLength(url),nil)
     }
+    private var opus: Opus? // the song playing, when it comes in pieces
 
     private var seconds: Double {
         let t = player.currentTime().seconds
@@ -198,6 +200,7 @@ final class Music: NSObject {
         NotificationCenter.default.addObserver(self,selector:#selector(refresh),name:UIApplication.didBecomeActiveNotification,object:nil)
     }
     private func tick() {
+        opus?.heard = seconds
         let hits = meter?.take() ?? []
         if !hits.isEmpty, UIApplication.shared.applicationState == .active {
             web?.callAsyncJavaScript("window.aftertoneBeat?.(serial, hits)",
@@ -244,6 +247,7 @@ final class Music: NSObject {
     }
     private func seek(_ t:Double) {
         let target = effectiveEnd.map { min(t, $0 - 0.2) } ?? t // so the end is always played into
+        opus?.heard = target
         player.seek(to:CMTime(seconds:max(0,target),preferredTimescale:600))
     }
     private func next(_ auto:Bool) {
@@ -275,11 +279,11 @@ final class Music: NSObject {
     }
     func guess(_ tracks:[JSON]) { if !loading { ahead.guess(tracks) } }
     func forget(_ track:JSON) { ahead.forget(track) }
-    /// The next song is found while this one plays, so it follows at once.
+    /// The next song is found while this one plays, with its first seconds, so it follows at once.
     private func lookAhead() {
-        guard !loading, mode != "one" else { return }
-        if index+1 < queue.count { ahead.find(queue[index+1]) }
-        else if mode == "all" { ahead.find(queue[0]) }
+        guard !loading, mode != "one", let next = index+1 < queue.count ? queue[index+1] : mode == "all" ? queue.first : nil else { return }
+        let search = ahead.find(next)
+        Task { (try? await search.value)?.opus?.warm() }
     }
     private func open(_ i:Int, again:Bool = false) {
         guard queue.indices.contains(i) else { return }
@@ -313,7 +317,11 @@ final class Music: NSObject {
                 let place = try await withTaskCancellationHandler { try await search.value } onCancel: { search.cancel() }
                 guard token == serial else { return }
                 videoID = place.video
-                let item = AVPlayerItem(url:place.url)
+                if opus !== place.opus { opus?.close() }
+                opus = place.opus
+                opus?.heard = 0
+                opus?.warm()
+                let item = opus?.item() ?? AVPlayerItem(url:place.url)
                 if let length = place.length { stopAt(length,item,token) }
                 let beat = BeatMeter(tone)
                 meter = beat
@@ -330,7 +338,10 @@ final class Music: NSObject {
                     Task { @MainActor in
                         guard let self, self.serial == token else { return }
                         if item.status == .failed {
-                            if again { self.fail("Audio unavailable. Try another song."); return }
+                            // Every byte arrived and it still failed: Opus itself is refused, so on with AAC.
+                            let unplayable = self.opus.map { !$0.lost } ?? false
+                            if unplayable { Opus.refused = true; self.ahead.forgetAll() }
+                            else if again { self.fail("Audio unavailable. Try another song."); return }
                             self.ahead.forget(track) // an address found earlier can have gone stale, as after leaving Wi-Fi
                             self.open(i,again:true)
                         }

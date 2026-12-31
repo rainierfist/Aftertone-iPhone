@@ -51,6 +51,8 @@ try {
     },[lossless,lossy])
     else {
       await page.addInitScript(()=>{
+        const play = HTMLMediaElement.prototype.play
+        HTMLMediaElement.prototype.play = function () { window.playing = this; return play.call(this) }
         window.isTauri=true
         window.__TAURI_INTERNALS__={metadata:{currentWindow:{label:'main'},currentWebview:{label:'main'}},transformCallback:()=>1,invoke:async(cmd,{cmd:c,args}={})=>cmd==='api'?reply(c,args):null}
       })
@@ -184,11 +186,19 @@ try {
       return Math.max(0,...all)
     },bands)
     if (phone) assert.equal(last('sound').watch,true)
+    // Loud songs reach 2 dB above the limit; there is room for them, on the phone with every bell at rest too.
+    if (phone) { await pick('Off'); assert.deepEqual([last('sound').quiet,...new Set(last('sound').gains)],[-2,0]) }
+    else {
+      const volume = page.getByRole('slider',{name:'Volume'}), was = await volume.inputValue()
+      await volume.fill('1')
+      assert(Math.abs(20*Math.log10(await page.evaluate(()=>playing.volume))+2)<.01,'at full volume the song is 2 dB below what it was')
+      await volume.fill(was)
+    }
     await pick('Signature')
     assert.deepEqual(lib.eq.bands,signature)
     assert.deepEqual(await values(),signature.map((v)=>Math.sign(v)*Math.round(Math.abs(v))))
     if (phone) assert.deepEqual(last('sound').gains,signature)
-    if (phone && engine==='chromium') { const {gains,quiet} = last('sound'), loudest = await most(gains); console.log(engine,'loudest',loudest.toFixed(2),'made quieter by',quiet); assert(-quiet>=loudest/2-.1 && -quiet<loudest/2+.3) }
+    if (phone && engine==='chromium') { const {gains} = last('sound'), quiet = last('sound').quiet+2, loudest = await most(gains); console.log(engine,'loudest',loudest.toFixed(2),'made quieter by',quiet); assert(-quiet>=loudest/2-.1 && -quiet<loudest/2+.3) }
     // A name held down lets its part be heard alone, for as long as it is held; one right after the other too.
     const grab = async (name) => { await page.mouse.move(...await middle(page.getByRole('button',{name:'Hold to hear only: '+name}))); await page.mouse.down(); await page.waitForTimeout(400) }
     await grab('Bass')
