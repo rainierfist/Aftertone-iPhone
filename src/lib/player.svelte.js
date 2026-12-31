@@ -2,6 +2,9 @@ import { iphone, native } from './iphone.js'
 import { invoke, desktop, aac, STREAM } from './api.svelte.js'
 import { library, patchTrack, remember, save, toast } from './library.svelte.js'
 import { wear } from './color.js'
+import { sized } from './format.js'
+import { official } from './covers.svelte.js'
+import { findRelease, putRight, releaseOf, stays } from './releases.js'
 import { beatAt, detectBeats, BEAT_STEP } from './beats.js'
 import { level, loudness, plug, sounding } from './sound.svelte.js'
 import { nav, go, places, restore } from './nav.svelte.js'
@@ -157,6 +160,7 @@ export async function start(index, { fresh = false, at = 0 } = {}) {
   const id = ++run
   player.index = index
   const track = current()
+  if (player.context !== track.album) Object.assign(track, releaseOf(track))
   Object.assign(player, { loading: true, playing: true, time: at, duration: track.duration, media: null, peaks: null, lyrics: null })
   beat = null
   line = [] // the chosen song has the road to itself
@@ -177,6 +181,7 @@ export async function start(index, { fresh = false, at = 0 } = {}) {
     if (id !== run) return
     player.media = media
     adopt(track, media)
+    rehome(track)
     audio.src = streamUrl(media.key)
     audio.currentTime = at
     if (player.playing) { sounding(); await audio.play() }
@@ -190,7 +195,7 @@ export async function start(index, { fresh = false, at = 0 } = {}) {
     if (id !== run || e?.name === 'AbortError') return
     if (!fresh && e?.name) return start(index, { fresh: true, at }) // the address may have expired
     player.loading = player.playing = false
-    toast(`${track.title} can't be played. ${typeof e === 'string' ? e : 'The source refused it.'}`)
+    toast(`${track.title} can't be played. ${typeof e === 'string' ? e : 'No recording could be opened.'}`)
     findLyrics(id, track, {})
     if (++failures < 3 && index + 1 < player.queue.length) setTimeout(() => id === run && next(), 1500)
   }
@@ -210,14 +215,38 @@ function adopt(track, media) {
   if (!iphone) announce(track)
 }
 
+// Every song is shown on the album it was officially released on, wherever it was found. From an album's own page it
+// stays on that one.
+async function rehome(track) {
+  if (track.album && player.context === track.album) return stays($state.snapshot(track))
+  const fields = await findRelease($state.snapshot(track))
+  if (fields?.album && track.album !== fields.album) correct(track, fields)
+}
+function correct(track, fields) {
+  patchTrack(track.id, fields)
+  const queued = player.queue.filter((t) => t.id === track.id)
+  for (const t of queued) Object.assign(t, fields)
+  if (iphone && queued.length) syncQueue()
+  if (current()?.id !== track.id) return
+  wear(current())
+  if (!iphone) announce(current())
+}
+/** The songs the listener keeps, once each. */
+export const tidyUp = () => putRight([...library.history, ...library.liked, ...library.playlists.flatMap((p) => p.tracks)].map((t) => $state.snapshot(t)), correct)
+
 const details = (track) => invoke('lookup', { track: $state.snapshot(track) }).catch(() => null)
 
 /** What a song says about its artist's or album's page, to draw it with until the page itself is there. */
 export const seedOf = (kind, track) => kind === 'album' ? { kind, title: track.album, art: track.art }
   : /[,&]| feat/.test(track.artist) ? null : { kind, title: track.artist, art: '' }
 
+/** Where a song's album has its page: in the catalogue, or as officially released. For `go`. */
+export const albumOf = (t) => t.albumId ? ['album', { id: t.albumId, seed: seedOf('album', t) }]
+  : t.albumUrl ? ['link', { url: t.albumUrl, seed: seedOf('album', t) }] : null
+
 /** Opens the page of a song's artist or album. Songs from bare links and files are looked up first. */
 export async function visit(kind, track) {
+  if (kind === 'album' && albumOf(track)) return go(...albumOf(track))
   let id = track[`${kind}Id`]
   if (!id) {
     const from = nav.view
@@ -327,8 +356,9 @@ export const renew = () => { if (player.media) prepareNext(run) }
 async function prepareNext(id) {
   if (player.index + 1 >= player.queue.length && player.repeat === 'off' && library.autoplay) await extend(id)
   if (id !== run) return
-  if (iphone) return syncQueue()
   const upcoming = player.queue[player.index + 1]
+  if (upcoming) rehome(upcoming)
+  if (iphone) return syncQueue()
   if (upcoming) resolve(upcoming).catch(() => {}).then(() => id === run && warm(player.queue.slice(player.index + 2, player.index + 3)))
 }
 
@@ -380,10 +410,22 @@ export function previous() {
   else start(player.index - 1)
 }
 
+let held = false // the listener moves the song by hand, so its own clock does not count
+let wanted = null // where a skip on the iPhone leads; what the player says until it is there does not count either
+/** Shows another moment of the song while a finger is on it. `seek` goes there, `release` forgets it. */
+export function hold(t) { held = true; player.time = t }
+export function release() { held = false; tick() }
+export const playhead = () => (held ? player.time : audio.currentTime)
+export const tick = () => { if (!held && !player.loading) player.time = audio.currentTime }
+
 export function seek(t) {
+  held = false
   if (!player.media) return
-  if (iphone) return native('seek', {time:t}).catch(toast)
-  audio.currentTime = player.time = Math.min(Math.max(0, t), player.duration || 0)
+  player.time = t = Math.min(Math.max(0, t), player.duration || 0)
+  if (!iphone) return void (audio.currentTime = t)
+  wanted = { t, until: performance.now() + 8000 }
+  nativeClock = { time: t, rate: 0, received: performance.now() }
+  return native('seek', {time:t}).catch(toast)
 }
 
 export function toggleShuffle() {
@@ -439,7 +481,7 @@ export function useVersion(page) {
 // Safari counts YouTube's files twice (see ios/Length.swift), so there the length the source states ends the song.
 const doubled = () => player.media?.duration > 0 && audio.duration > player.media.duration * 1.8
 audio.addEventListener('timeupdate', () => {
-  player.time = audio.currentTime
+  tick()
   if (!doubled() || audio.currentTime < player.media.duration) return
   audio.pause()
   audio.currentTime = 0
@@ -457,10 +499,10 @@ audio.addEventListener('error', () => {
 })
 
 function announce(t) {
-  navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album, artwork: t.art ? [{ src: t.art }] : [] })
+  navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album, artwork: t.art ? [{ src: sized(t.art, 640) }] : [] })
 }
 function queueState() {
-  return {queue:player.queue,index:player.index,repeat:player.repeat,generation:run}
+  return {queue:player.queue.map((t) => ({ ...t, art: official(t.art) })),index:player.index,repeat:player.repeat,generation:run}
 }
 function syncQueue() {
   if (iphone) return native('queue',queueState()).catch(toast)
@@ -489,16 +531,17 @@ if (iphone) window.aftertoneBeat = (serial, hits) => {
 }
 if (iphone) window.aftertoneState = s => {
   if (s.generation !== run || player.queue[s.index]?.id !== s.id) return
-  nativeClock = { time: s.time, rate: s.playing && !s.loading && !s.error ? Number(s.rate) || 0 : 0, received: performance.now() }
+  if (wanted && (s.serial !== lastStart || Math.abs(s.time - wanted.t) < 1.5 || performance.now() > wanted.until)) wanted = null
+  if (!wanted) nativeClock = { time: s.time, rate: s.playing && !s.loading && !s.error ? Number(s.rate) || 0 : 0, received: performance.now() }
   player.index = s.index
   player.playing = s.playing
   player.loading = s.loading
-  player.time = s.time
+  if (!held && !wanted) player.time = s.time
   player.duration = s.duration || current().duration
   if (s.error) { toast(s.error); return }
   if (s.serial === lastStart) {
     // What it is made of is known a moment after it was found.
-    if (s.sound && player.media) Object.assign(player.media, s.sound, { source: s.videoId ? 'YouTube Music' : 'Your files' })
+    if (s.sound && player.media) Object.assign(player.media, s.sound, { source: s.videoId ? '' : 'Your files' })
     return
   }
   lastStart = s.serial
@@ -506,8 +549,9 @@ if (iphone) window.aftertoneState = s => {
   const t = current()
   wear(t)
   player.lyrics = null
-  player.media = {key:t.id, videoId:s.videoId || (t.id.startsWith('yt:') ? t.id.slice(3) : null),duration:t.duration,source:'YouTube Music',...s.sound}
+  player.media = {key:t.id, videoId:s.videoId || (t.id.startsWith('yt:') ? t.id.slice(3) : null),duration:t.duration,source:s.videoId ? '' : 'Your files',...s.sound}
   remember(t)
+  rehome(t)
   if (!t.album || !t.artistId) details(t).then((catalog) => adopt(t, { duration: t.duration, catalog }))
   findLyrics(run,t,player.media)
   prepareNext(run)

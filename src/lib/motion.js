@@ -14,11 +14,14 @@ export function melt(node, { ms = 220, delay = 0, grow = 1 } = {}) {
   return { duration: calm.matches ? 0 : ms, delay: calm.matches ? 0 : delay, easing: cubicOut,
     css: (t, u) => `opacity: ${t * full};${grow === 1 ? '' : ` scale: ${1 - u * (1 - grow)};`}` }
 }
-/** Fades out above what takes its place, which can settle at once. */
+/** Fades out above what takes its place, which can settle at once. Called back before it is gone, it stands in the
+    page again and can be pressed. */
 export function giveWay(node, { ms = 180, delay = 0 } = {}) {
-  const { offsetTop: top, offsetLeft: left, offsetWidth: width } = node
-  Object.assign(node.style, { position: 'absolute', top: `${top}px`, left: `${left}px`, width: `${width}px`, margin: 0, pointerEvents: 'none' })
-  return melt(node, { ms, delay })
+  const { offsetTop: top, offsetLeft: left, offsetWidth: width, style } = node
+  const gone = { position: 'absolute', top: `${top}px`, left: `${left}px`, width: `${width}px`, margin: 0, pointerEvents: 'none' }
+  const was = Object.fromEntries(Object.keys(gone).map((k) => [k, style[k]]))
+  Object.assign(style, gone)
+  return { ...melt(node, { ms, delay }), tick: () => Object.assign(style, node.inert ? gone : was) }
 }
 /** Opens up room for itself, or gives it back. */
 export function fold(node, { ms = 300 } = {}) {

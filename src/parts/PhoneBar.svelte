@@ -6,17 +6,12 @@
   import { afterglow, tabWave } from '../lib/afterglow.js'
   import { glass } from '../lib/glass.js'
   import { fold } from '../lib/motion.js'
-  import { player, current, toggle, next, seek } from '../lib/player.svelte.js'
+  import { player, current, toggle, next } from '../lib/player.svelte.js'
+  import { scrub } from '../lib/scrub.js'
   import { nav, go, showStage, drawn } from '../lib/nav.svelte.js'
   let bar = $state()
   $effect(() => { if (player.media) afterglow(bar) })
   const track = $derived(current())
-  let preview = $state(null)
-  const position = $derived(preview ?? player.time)
-  function commit(value) {
-    seek(Number(value))
-    preview = null
-  }
   const tabs = [['home', 'Home', 'home'], ['search', 'Search', 'search'], ['library', 'Library', 'list']]
   // The light starts first; the page, which is heavier, follows two frames later.
   function press(e, view) {
@@ -28,18 +23,15 @@
 
 <footer class={['glass', { pending: player.loading }]} bind:this={bar} {@attach glass}>
   {#if track}
-    <div class="mini" transition:fold style:--done={player.duration ? position / player.duration : 0}>
+    <div class="mini" transition:fold style:--done={player.duration ? player.time / player.duration : 0}>
       <button class="open" onclick={() => showStage(true)} aria-label="Open player">
         <Case {track} size={44} spin={player.playing && !player.loading} out />
         <span><strong><Swap text={track.title} /></strong><small class="dim"><Swap text={player.loading ? 'Finding song…' : track.artist} /><Badge /></small></span>
       </button>
       <button class="icon" onclick={toggle} aria-label={player.playing ? 'Pause' : 'Play'}><Icon name={player.playing ? 'pause' : 'play'} size={26} /></button>
       <button class="icon" onclick={() => next()} aria-label="Next"><Icon name="next" size={24} /></button>
-      <input type="range" min="0" max={player.duration || 1} step="0.1" value={position}
-        disabled={!player.media || !player.duration} aria-label="Seek in song"
-        oninput={e => preview = e.currentTarget.valueAsNumber}
-        onchange={e => commit(e.currentTarget.value)}
-        onpointercancel={() => preview = null} onblur={() => preview = null} />
+      <input type="range" min="0" max={player.duration || 1} step="1" value={player.time}
+        disabled={!player.media || !player.duration} aria-label="Seek in song" {@attach scrub} />
     </div>
   {/if}
   <nav>

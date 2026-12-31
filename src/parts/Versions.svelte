@@ -2,13 +2,13 @@
   import { invoke } from '../lib/api.svelte.js'
   import Icon from './Icon.svelte'
   import Art from './Art.svelte'
-  import { current, player, useVersion } from '../lib/player.svelte.js'
+  import { current, useVersion } from '../lib/player.svelte.js'
   import { clock } from '../lib/format.js'
   import { calm } from '../lib/motion.js'
   let { close } = $props()
   const track = current()
   const query = `${track.artist} ${track.title}`
-  const sources = { ytmusic: 'YouTube Music', youtube: 'YouTube', soundcloud: 'SoundCloud' }
+  const sources = { ytmusic: 'Studio', youtube: 'Live, covers and videos', soundcloud: 'Remixes and rarities' }
   const page = (t) => (t.id.startsWith('yt:') ? `https://www.youtube.com/watch?v=${t.id.slice(3)}` : t.id.slice(4))
   const searches = Object.entries(sources).map(([id, name]) => ({ name, found: invoke('search_source', { source: id, query }) }))
   let dialog = $state()
@@ -18,7 +18,7 @@
 
 <dialog bind:this={dialog} out:leave oncancel={(e) => { e.preventDefault(); close() }} onclick={(e) => e.target === dialog && close()}>
   <header>
-    <div><h2>Choose a version</h2><p class="dim">{track.title} is playing from {player.media?.source ?? 'nowhere yet'}.</p></div>
+    <div><h2>Choose a version</h2><p class="dim">Pick the recording of {track.title} you want to hear.</p></div>
     <button class="icon" onclick={() => close()} aria-label="Close"><Icon name="close" /></button>
   </header>
   {#if track.pin}<button class="pill" onclick={() => { useVersion(null); close() }}>Go back to the automatic match</button>{/if}

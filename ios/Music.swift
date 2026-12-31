@@ -134,6 +134,26 @@ private final class BeatMeter {
     }
 }
 
+/// A song's cover, from the listener's own photos or from its address, which names the size. A connection that hangs is
+/// given up soon, and `again` does not go through it once more.
+private func picture(_ track: JSON,_ px: Int,again: Bool) async -> UIImage? {
+    var url = track["art"] as? String ?? ""
+    if url.isEmpty, let id = track["id"] as? String, id.hasPrefix("sp:") {
+        url = (try? await engine("aftertone",["cmd":"spotify_art","id":String(id.dropFirst(3))]))?.value as? String ?? ""
+    }
+    if let file = pictureFile(url) { return UIImage(contentsOfFile:file.path) }
+    for (size,wanted) in [("/\\d+x\\d+(-|bb)","/\(px)x\(px)$1"),("=w\\d+-h\\d+","=w\(px)-h\(px)")] {
+        url = url.replacingOccurrences(of:size,with:wanted,options:.regularExpression)
+    }
+    let session = again ? URLSession(configuration:.ephemeral) : .shared
+    defer { if again { session.finishTasksAndInvalidate() } }
+    guard let place = URL(string:url), place.scheme == "https",
+          let (data,_) = try? await session.data(for:URLRequest(url:place,timeoutInterval:8)) else { return nil }
+    return UIImage(data:data)
+}
+/// Out here because the lock screen asks for the picture on a thread of its own.
+private func artwork(_ image: UIImage) -> MPMediaItemArtwork { MPMediaItemArtwork(boundsSize:image.size) { _ in image } }
+
 @MainActor
 final class Music: NSObject {
     private let player = AVPlayer()
@@ -155,6 +175,7 @@ final class Music: NSObject {
     private var meterTick = 0
     private var tone = Equalizer.Setting()
     private var sound: JSON? // what the song playing is made of
+    private var cover: (song: String,from: String,art: MPMediaItemArtwork?)? // for the lock screen
     let ahead = Ahead { track,saver in
         let (video,url,_,opus) = try await openSource(track,saver:saver)
         if let opus { return (video,url,opus.seconds,opus) }
@@ -279,6 +300,8 @@ final class Music: NSObject {
     }
     func guess(_ tracks:[JSON]) { if !loading { ahead.guess(tracks) } }
     func forget(_ track:JSON) { ahead.forget(track) }
+    var costly: Bool { ahead.costly }
+    var saves: Bool { ahead.saver } // "Data saver" is chosen for the network in use
     /// The next song is found while this one plays, with its first seconds, so it follows at once.
     private func lookAhead() {
         guard !loading, mode != "one", let next = index+1 < queue.count ? queue[index+1] : mode == "all" ? queue.first : nil else { return }
@@ -396,21 +419,42 @@ final class Music: NSObject {
         player.replaceCurrentItem(with:nil)
         publish(reason)
     }
+    /// The cover of the song playing is fetched once. One that does not come is asked for again a little later.
+    /// While a better one is on its way the first stays.
+    private func fetchCover(_ id: String,_ from: String,_ track: JSON) {
+        cover = (id,from,cover?.song == id ? cover?.art : nil)
+        Task {
+            for wait: UInt64 in [0,3,10,30] {
+                try? await Task.sleep(nanoseconds:wait * 1_000_000_000)
+                guard cover?.song == id, cover?.from == from else { return }
+                let image = await picture(track,ahead.saver ? 400 : 800,again:wait > 0)
+                guard cover?.song == id, cover?.from == from else { return }
+                if let image {
+                    cover = (id,from,artwork(image))
+                    MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPMediaItemPropertyArtwork] = cover?.art
+                    return
+                }
+            }
+        }
+    }
     private func publish(_ error:String? = nil) {
         guard queue.indices.contains(index) else { return }
-        let track = queue[index]
-        let info: [String:Any] = [
+        let track = queue[index], id = track["id"] as? String ?? "", from = track["art"] as? String ?? ""
+        if cover?.song != id || cover?.from != from { fetchCover(id,from,track) }
+        var info: [String:Any] = [
             MPMediaItemPropertyTitle:track["title"] as? String ?? "",
             MPMediaItemPropertyArtist:track["artist"] as? String ?? "",
+            MPMediaItemPropertyAlbumTitle:track["album"] as? String ?? "",
             MPMediaItemPropertyPlaybackDuration:duration,
             MPNowPlayingInfoPropertyElapsedPlaybackTime:seconds,
             MPNowPlayingInfoPropertyPlaybackRate:player.rate
         ]
+        info[MPMediaItemPropertyArtwork] = cover?.art
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
         if UIApplication.shared.applicationState == .background && error == nil { return }
         let rate = player.timeControlStatus == .playing ? player.rate : 0
         var state:JSON = ["time":seconds,"rate":rate,"duration":duration,"playing":wantsPlay,"loading":loading,
-                         "index":index,"generation":generation,"serial":serial,"id":track["id"] as? String ?? ""]
+                         "index":index,"generation":generation,"serial":serial,"id":id]
         state["error"] = error
         state["videoId"] = videoID
         state["sound"] = sound

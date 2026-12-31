@@ -11,7 +11,8 @@ final class Ahead {
     private let network = NWPathMonitor()
     private let locate: (JSON,Bool) async throws -> Place
     var quality: [String:String] = [:] // by network, as chosen in the app: "lossless", "high" or "saver"
-    private var saver: Bool { quality[network.currentPath.isExpensive ? "cellular" : "wifi"] == "saver" }
+    var costly: Bool { network.currentPath.isExpensive } // mobile data
+    var saver: Bool { quality[costly ? "cellular" : "wifi"] == "saver" }
     private func name(_ track: JSON,_ saver: Bool) -> String { (track["id"] as? String ?? "") + (saver ? "|saver" : "") }
 
     init(_ locate: @escaping (JSON,Bool) async throws -> Place) {

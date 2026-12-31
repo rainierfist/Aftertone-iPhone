@@ -76,7 +76,7 @@
     {#if data.tracks.length || !view.seed}<Backdrop own={mine?.back} tracks={data.tracks} artist={data.artistId ? { id: data.artistId, name: data.subtitle } : null} figure={{ liked: 1, history: 2, files: 0 }[view.name] ?? 1} look={{ key: `page ${data.title} ${mine?.cover ?? ''}`, art, hue: { liked: 352, history: 205, files: 95 }[view.name] }} spot={{ x: 0.76, y: 0.32 }} />{/if}
     <header in:melt>
       <div class="cover">
-        <Case url={art} size="var(--art, 250px)" out spin={player.playing && player.context === data.title} />
+        <Case url={art} record={data.kind === 'Album' && data.tracks[0] ? { artist: data.tracks[0].artist, album: data.title, title: data.tracks[0].title } : null} size="var(--art, 250px)" out spin={player.playing && player.context === data.title} />
         {#if mine}<button class="change" onclick={() => picture(mine, 'cover')} aria-label="Change the cover"><i><Icon name="camera" size={20} /></i></button>{/if}
       </div>
       <div>

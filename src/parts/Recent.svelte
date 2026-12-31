@@ -8,23 +8,24 @@
   import { playList, prepare } from '../lib/player.svelte.js'
   import { library, recents, keepRecent, dropRecent, isLiked, toggleLike, keepList, toast } from '../lib/library.svelte.js'
   import { melt, shift } from '../lib/motion.js'
-  const KIND = { artist: 'Artist', album: 'Album', playlist: 'Playlist', mix: 'Radio' }
-  const key = (r) => r.kind + (r.track?.id ?? r.id)
-  const about = (r) => r.track ? ['Song', r.track.artist] : [KIND[r.kind], r.kind === 'album' ? r.subtitle : '']
-  const kept = (r) => library.playlists.some((p) => p.from === `${r.kind}/${r.id}`)
+  const KIND = { artist: 'Artist', album: 'Album', playlist: 'Playlist', link: 'Playlist', mix: 'Radio' }
+  const key = (r) => r.kind + (r.track?.id ?? r.url ?? r.id)
+  const about = (r) => r.track ? ['Song', r.track.artist] : [KIND[r.kind], ['album', 'link'].includes(r.kind) ? r.subtitle : '']
+  const from = (r) => r.url ?? `${r.kind}/${r.id}`
+  const kept = (r) => library.playlists.some((p) => p.from === from(r))
 
   function open(e, r) {
     tapLight(e, e.currentTarget.parentElement)
     keepRecent(r)
     if (r.track) playList([r.track], 0, 'Recent searches')
-    else go(r.kind, { id: r.id, seed: r.kind === 'artist' && !r.art ? undefined : { ...r } })
+    else go(r.kind, { ...(r.url ? { url: r.url } : { id: r.id }), seed: r.kind === 'artist' && !r.art ? undefined : { ...r } })
   }
   async function keep(e, r) {
     const row = e.currentTarget.parentElement
     if (r.track) { if (!isLiked(r.track)) tapLight(e, row); return toggleLike(r.track) }
     tapLight(e, row)
     try {
-      keepList(await invoke(r.kind, { id: r.id }), `${r.kind}/${r.id}`)
+      keepList(await (r.url ? invoke('open_link', { url: r.url }) : invoke(r.kind, { id: r.id })), from(r))
       toast(`${r.title} saved to your playlists`)
     } catch (e) { toast(`${r.title} could not be saved. ${e}`) }
   }

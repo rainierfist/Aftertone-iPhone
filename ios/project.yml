@@ -15,6 +15,7 @@ targets:
       - Equalizer.swift
       - Own.swift
       - Faces.swift
+      - Finder.swift
       - Assets.xcassets
       - path: ../dist
         type: folder

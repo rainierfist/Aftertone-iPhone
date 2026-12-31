@@ -39,7 +39,7 @@
       <input type="file" accept=".csv,text/csv" multiple hidden bind:this={picker} onchange={files} />
     </div>
   </form>
-  <p class="dim">Links work for public playlists on Spotify, Apple Music, Deezer, YouTube, YouTube Music and SoundCloud. The name, cover, owner and description come along. For private lists, or Spotify lists over 100 songs, choose a CSV file exported from your account.</p>
+  <p class="dim">Links work for public playlists on Spotify, Apple Music and most other music apps. The name, cover, owner and description come along. For private lists, or Spotify lists over 100 songs, choose a CSV file exported from your account.</p>
   <ul aria-live="polite">
     {#each jobs as j}
       <li in:fold>

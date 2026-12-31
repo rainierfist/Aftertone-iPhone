@@ -14,7 +14,7 @@
   import Swap from './Swap.svelte'
   const m = nav.menu // every menu is a new one, see App
   const sound = $derived(m.track.id === current()?.id ? player.media : null)
-  const quality = (s) => [s.source, [s.lossless ? 'Lossless' : '', s.codec, s.kbps ? `${s.kbps} kbps` : ''].filter(Boolean).join(' ')].join(', ')
+  const quality = (s) => [s.lossless ? 'Lossless' : '', s.codec, s.kbps ? `${s.kbps} kbps` : ''].filter(Boolean).join(' ')
   let el = $state()
   let choosing = $state(!!m.lists)
   let done = false

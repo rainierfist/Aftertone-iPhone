@@ -1,6 +1,6 @@
 <script>
   import { untrack } from 'svelte'
-  import { player, audio, current, seek } from '../lib/player.svelte.js'
+  import { player, playhead, current, seek } from '../lib/player.svelte.js'
   import { library, save } from '../lib/library.svelte.js'
   import { timeWords } from '../lib/words.js'
   import { iphone } from '../lib/iphone.js'
@@ -60,7 +60,7 @@
   function sing(node) {
     let frame
     const paint = () => {
-      const now = audio.currentTime + offset
+      const now = playhead() + offset
       for (const line of node.querySelectorAll('.on')) {
         const pieces = sung[line.dataset.i]?.words.flat() ?? []
         line.querySelectorAll('i').forEach((el, k) => {
@@ -114,7 +114,7 @@
   </div>
   {#if lyrics && !lyrics.instrumental}
     <footer class="dim">
-      <button class="link" disabled={player.lyrics.length < 2} onclick={choose} title="Wrong words? Try the next match">{lyrics.source}{player.lyrics.length > 1 ? `, ${pick + 1} of ${player.lyrics.length}` : ''}{lyrics.synced && !timed ? ', words estimated' : ''}</button>
+      <button class="link" disabled={player.lyrics.length < 2} onclick={choose} title="Wrong words? Try the next match">{player.lyrics.length > 1 ? `Version ${pick + 1} of ${player.lyrics.length}` : 'One version'}{lyrics.synced && !timed ? ', words estimated' : ''}</button>
       {#if lyrics.synced}
         <span>
           <button onclick={() => nudge(-0.1)} aria-label="Lyrics later">−</button>
@@ -128,14 +128,15 @@
 
 <style>
   .lyrics { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-  .scroll { position: relative; flex: 1; overflow-y: auto; padding: 8px 20px 45%; scrollbar-width: none; mask: linear-gradient(transparent, #000 24px, #000 82%, transparent); }
+  .scroll { position: relative; flex: 1; overflow: hidden auto; touch-action: pan-y; padding: 8px 20px 45%; scrollbar-width: none; mask: linear-gradient(transparent, #000 24px, #000 82%, transparent); }
   .scroll button, .scroll p { display: block; width: 100%; padding: 6px 0; font: 800 21px/1.04 var(--display); letter-spacing: -0.035em; word-spacing: 0.04em; text-transform: uppercase; color: var(--dim); opacity: 0.62; transition: opacity 0.35s, color 0.35s, transform 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.1); transform-origin: left; text-wrap: balance; }
-  .scroll p { color: var(--text); opacity: 0.9; user-select: text; padding: 3px 0; }
+  .scroll p { overflow-wrap: anywhere; color: var(--text); opacity: 0.9; user-select: text; padding: 3px 0; }
   .scroll .msg { font: inherit; letter-spacing: 0; text-transform: none; color: var(--dim); opacity: 1; padding: 20px 0; }
   .scroll button:hover { opacity: 1; }
   .scroll .past { opacity: 0.38; }
-  .scroll span { display: inline-block; white-space: nowrap; }
-  .scroll i { display: inline-block; font-style: normal; padding: 0.12em 0; margin: -0.12em 0; }
+  /* A word stays whole unless it is wider than the page: "(Look-look-look-look-look-look)". */
+  .scroll span, .scroll i { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+  .scroll i { font-style: normal; padding: 0.24em 0.06em 0.14em 0; margin: -0.24em -0.06em -0.14em 0; max-width: calc(100% + 0.06em); }
   .scroll .on { opacity: 1; }
   .scroll .on i { --at: calc(var(--f, 0) * 130% - 15%); color: transparent; background: linear-gradient(90deg, var(--ink) calc(var(--at) - 15%), oklch(from var(--dim) l c h / 0.6) calc(var(--at) + 15%)); background-clip: text; translate: 0 calc(var(--f, 0) * -0.045em); }
   .big .scroll button { font-size: clamp(32px, 3.9vw, 66px); line-height: 0.96; padding: 10px 0; }

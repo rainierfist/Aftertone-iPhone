@@ -39,7 +39,7 @@
 </div>
 
 <style>
-  .queue { height: 100%; overflow-y: auto; padding: 8px 12px 24px; }
+  .queue { height: 100%; overflow: hidden auto; touch-action: pan-y; padding: 8px 12px 24px; }
   p { padding: 8px; }
   .row { position: relative; display: flex; align-items: center; border-radius: 8px; padding: 6px 4px 6px 8px; }
   .row:hover { background: var(--raise); }

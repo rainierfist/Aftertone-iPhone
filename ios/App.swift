@@ -139,6 +139,7 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
     var web: WKWebView!
     let music = Music()
     let chooser = Chooser()
+    let finder = Finder()
     var downloads = Set<String>()
     var library: JSON = [:]
     var revision = 1
@@ -227,12 +228,14 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
             return true
         case "aftertone","searchYtMusic","searchYouTube","getYtmHome","getYtmAlbum","getYtmPlaylist":
             return try await engine(cmd,a).value
-        case "spotify_search":
-            guard let query = a["query"] as? String,
-                  let encoded = query.addingPercentEncoding(withAllowedCharacters:.alphanumerics),
-                  let url = URL(string:"https://open.spotify.com/search/" + encoded + "/playlists"),
-                  await UIApplication.shared.open(url) else { throw Problem.message("Could not open Spotify") }
-            return true
+        case "playlists":
+            let found = await finder.find(a["query"] as? String ?? "",songs:false,yields:a["yields"] as? Bool ?? false,beside:view)
+            if found.isEmpty { return found }
+            return try await engine("aftertone",["cmd":"spotify_lists","found":found]).value
+        case "official":
+            let later = a["later"] as? Bool ?? false
+            if music.saves || (later && music.costly) { return [] as [JSON] } // the page would cost more than the songs' names are worth there
+            return await finder.find(a["query"] as? String ?? "",songs:true,yields:true,later:later,beside:view)
         case "faces":
             let photo = Data(base64Encoded:a["data"] as? String ?? "") ?? Data()
             let found = try await Task.detached(priority:.utility) { try faces(in:photo) }.value

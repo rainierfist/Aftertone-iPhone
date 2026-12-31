@@ -8,6 +8,7 @@
   import { afterglow } from '../lib/afterglow.js'
   import { nav, go } from '../lib/nav.svelte.js'
   let { title, items, wrap = false, tall = false, opened = null } = $props()
+  const short = (n) => Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n)
 
   // A row is drawn as far as it was scrolled, and a window's width beyond. Sixty covers at once were more than an
   // iPhone could hold, and it ended the page.
@@ -79,9 +80,10 @@
         <article class={{ melt: tall }}>
           <button class="open" onclick={(e) => { opened?.(c); go(c.kind, { ...(c.url ? { url: c.url } : { id: c.id }), seed: c }, e.currentTarget.querySelector('span')) }}>
             {#if tall}<i class="pool" style:background-image={`url("${sized(c.art, nav.phone ? 24 : 250)}")`}></i>{/if}
-            <Art url={c.art} size="100%" round={c.kind === 'artist'} artist={c.kind === 'artist' ? c.title : ''} lean={!tall} />
+            <Art url={c.art} size="100%" round={c.kind === 'artist'} artist={c.kind === 'artist' ? c.title : ''} record={c.kind === 'album' ? { artist: c.subtitle, album: c.title } : null} lean={!tall} />
             <strong class="clip">{c.title}</strong>
             <span class="clip dim">{c.subtitle}</span>
+            {#if c.saves}<small class="clip dim">{short(c.saves)} saves</small>{/if}
           </button>
           <button class="play" onclick={(e) => { afterglow(e.currentTarget.parentElement, e); play(c) }} aria-label="Play {c.title}"><Icon name="play" /></button>
         </article>
@@ -126,7 +128,7 @@
   @media (max-width: 760px) { .melt { background: #000; } .pool { filter: none; opacity: 0.5; } }
   .melt .open > :global(span:first-of-type) { position: absolute; z-index: -1; inset: 0 0 auto; border-radius: 0; background: none; mask: linear-gradient(#000 58%, transparent 96%); transition: scale 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
   .melt:hover .open > :global(span:first-of-type) { scale: 1.06; }
-  .melt strong { font: 800 21px/0.94 var(--display); letter-spacing: -0.04em; text-transform: uppercase; white-space: normal; text-overflow: clip; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; margin: 0 46px 6px 0; }
+  .melt strong { font: 800 21px/0.94 var(--display); letter-spacing: -0.04em; text-transform: uppercase; white-space: normal; text-overflow: clip; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; margin: 0 44px 6px 0; padding: 0.18em 0.07em 0 0; }
   .melt .open > .dim { color: rgb(255 255 255 / 0.82); font-size: 13px; }
   .melt .play { top: auto; bottom: 14px; right: 14px; margin: 0; }
   article:not(.melt) .open strong { margin-top: 10px; font-weight: 600; }

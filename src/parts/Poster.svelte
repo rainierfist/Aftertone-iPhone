@@ -48,7 +48,7 @@
 <style>
   h1 { opacity: 0; line-height: 0.86; }
   h1:global([data-set]) { opacity: 1; }
-  .line { display: block; white-space: nowrap; overflow: clip; overflow-clip-margin: 0.24em; }
+  .line { display: block; white-space: nowrap; clip-path: inset(-0.24em); }
   .line > span { display: inline-block; animation: up 0.8s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i) * 80ms) backwards; }
   .still .line > span { animation: none; }
   @keyframes up { from { transform: translateY(70%) scaleY(0.2); opacity: 0; } }

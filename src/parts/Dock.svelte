@@ -7,7 +7,7 @@
   import Wave from './Wave.svelte'
   import { player, current, toggle, next, previous, toggleShuffle, cycleRepeat, setVolume, visit } from '../lib/player.svelte.js'
   import { library, isLiked, toggleLike } from '../lib/library.svelte.js'
-  import { nav, open, showStage, openMenu } from '../lib/nav.svelte.js'
+  import { nav, flip, showStage, openMenu } from '../lib/nav.svelte.js'
   import { clock } from '../lib/format.js'
   import { tunable } from '../lib/sound.svelte.js'
   import Badge from './Badge.svelte'
@@ -27,7 +27,7 @@
       <button bind:this={art} onclick={() => showStage(!nav.stage)} aria-label={nav.stage ? 'Close full view' : 'Open full view'}><Case {track} size={58} spin={player.playing && !player.loading} out /></button>
       <div>
         <strong><Swap text={track.title} /></strong>
-        <span class="who dim"><button class="clip link" onclick={() => visit('artist', track)}><Swap text={track.artist} /></button><Badge onclick={() => open('sound')} /></span>
+        <span class="who dim"><button class="clip link" onclick={() => visit('artist', track)}><Swap text={track.artist} /></button><Badge onclick={() => flip('sound')} /></span>
       </div>
       <button class={['icon', { on: isLiked(track) }]} onclick={(e) => { if (!isLiked(track)) afterglow(bar, e.currentTarget); toggleLike(track) }} aria-label={isLiked(track) ? 'Remove from liked songs' : 'Like'}><Icon name={isLiked(track) ? 'hearted' : 'heart'} /></button>
       <button class="icon" data-menu onclick={(e) => openMenu(e, track)} aria-label="More"><Icon name="more" /></button>
@@ -51,7 +51,7 @@
     <button class={['icon repeat', { on: player.repeat !== 'off', one: player.repeat === 'one' }]} onclick={cycleRepeat} aria-label="Repeat: {player.repeat}"><Icon name="repeat" /></button>
     <button class={['icon', { on: nav.side === 'lyrics' && !nav.stage }]} onclick={() => side('lyrics')} aria-label="Lyrics"><Icon name="lyrics" /></button>
     <button class={['icon', { on: nav.side === 'queue' && !nav.stage }]} onclick={() => side('queue')} aria-label="Queue"><Icon name="queue" /></button>
-    {#if tunable}<button class={['icon', { on: library.eq.on }]} onclick={() => open('sound')} aria-label="Equalizer and quality"><Icon name="sound" /></button>{/if}
+    {#if tunable}<button class={['icon', { on: library.eq.on }]} onclick={() => flip('sound')} aria-label="Equalizer and quality" aria-expanded={nav.view.name === 'sound' && !nav.stage}><Icon name="sound" /></button>{/if}
     <button class="icon" onclick={mute} aria-label={library.volume ? 'Mute' : 'Unmute'}><Icon name={library.volume ? 'volume' : 'muted'} /></button>
     <input type="range" min="0" max="1" step="0.01" value={library.volume} oninput={(e) => setVolume(+e.target.value)} style:--v="{library.volume * 100}%" aria-label="Volume" />
   </div>
@@ -77,4 +77,9 @@
   .tools { display: flex; align-items: center; gap: 2px; }
   input { appearance: none; width: 84px; height: 4px; border-radius: 9px; background: linear-gradient(90deg, var(--text) var(--v), var(--line) var(--v)); cursor: pointer; margin-left: 4px; }
   input::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--text); }
+  @media (max-width: 1100px) {
+    footer { grid-template-columns: minmax(250px, 340px) auto minmax(90px, 1fr) auto; gap: 16px; }
+    .song [data-menu] { display: none; } /* it is on every row, and in the full player */
+    input { width: 60px; }
+  }
 </style>
