@@ -11,6 +11,9 @@ pub struct Track {
     pub artist_id: Option<u64>,
     pub album: String,
     pub album_id: Option<u64>,
+    /// The page of the album where the catalogue does not have it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub album_url: Option<String>,
     pub art: String,
     pub duration: f64,
     pub isrc: Option<String>,
@@ -24,6 +27,7 @@ impl Track {
     pub fn describe(&mut self, k: &Track) {
         self.artist_id = k.artist_id;
         self.album_id = k.album_id;
+        self.album_url = k.album_url.clone();
         self.album = k.album.clone();
         self.art = k.art.clone();
         self.isrc = k.isrc.clone();

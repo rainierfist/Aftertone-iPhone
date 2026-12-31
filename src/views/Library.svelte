@@ -30,7 +30,7 @@
   {#each library.playlists as p (p.id)}
     <button class="row" onclick={() => go('mine', { id: p.id })} animate:shift in:melt out:melt={{ ms: 200, grow: 0.94 }}><Case url={p.cover || p.art} track={p.cover || p.art ? null : p.tracks[0]} size={64} /><span><strong class="clip">{p.title}</strong><small class="dim">{total(p.tracks)}{p.subtitle ? ` · ${p.subtitle}` : ''}</small></span></button>
   {:else}
-    <p class="dim" in:melt={{ delay: 160 }} out:giveWay>Import a playlist from Spotify, Apple Music, Deezer or YouTube, or start a new one.</p>
+    <p class="dim" in:melt={{ delay: 160 }} out:giveWay>Import a playlist from Spotify or another music app, or start a new one.</p>
   {/each}
   </div>
 </div>

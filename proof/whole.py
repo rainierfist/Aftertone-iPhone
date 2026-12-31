@@ -26,6 +26,20 @@ extension Screen {
                         try? image?.pngData()?.write(to:URL(fileURLWithPath:dir + "/" + text.dropFirst(5) + ".png"))
                         said = ["title":info[MPMediaItemPropertyTitle] ?? "","rate":info[MPNowPlayingInfoPropertyPlaybackRate] ?? 0,"art":image.map { "\($0.size.width)x\($0.size.height)" } ?? "none"]
                     } else if text == "FINDER" { said = await finder.state()
+                    } else if text == "NET" {
+                        // How hosts answer over the connections the app kept, and over new ones.
+                        var all: [String] = []
+                        for kept in [true,false] {
+                            for host in ["open.spotify.com","i.scdn.co","cdn-images.dzcdn.net","www.apple.com"] {
+                                let session = kept ? URLSession.shared : URLSession(configuration:.ephemeral), t = Date()
+                                do {
+                                    let (_,r) = try await session.data(for:URLRequest(url:URL(string:"https://" + host + "/robots.txt")!,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:6))
+                                    all.append("\(host) \((r as? HTTPURLResponse)?.statusCode ?? 0) \(Int(Date().timeIntervalSince(t) * 1000)) ms")
+                                } catch { all.append("\(host) \((error as NSError).code) \(Int(Date().timeIntervalSince(t) * 1000)) ms") }
+                            }
+                            if kept { all.append("new:") }
+                        }
+                        said = all.joined(separator:", ")
                     } else {
                         do { said = try await web.callAsyncJavaScript(text,arguments:[:],in:nil,contentWorld:.page) ?? NSNull() } catch { said = "ERROR \(error)" }
                     }
@@ -49,9 +63,11 @@ a="    private func close() {\n"; assert s.count(a)==1
 s=s.replace(a,r"""    /// What the page looks like when it finds nothing.
     func state() async -> String {
         guard let page else { return "no page" }
-        return (try? await page.evaluateJavaScript("[location.href,document.title,document.readyState,document.visibilityState,'asked '+window.asked,'turn '+window.turn,'pool '+window.pool?.size,'links '+document.querySelectorAll('a[href^=\"/playlist/\"]').length,document.scripts.length+' scripts',(document.body?.innerText??'').replace(/\\s+/g,' ').slice(0,500),(window.log??[]).join(' ; ')].join(' | ')") as? String) ?? "it does not answer, loading \(page.isLoading), \(page.url?.absoluteString ?? "no address")"
+        return (try? await page.evaluateJavaScript("[location.href,document.title,document.readyState,document.visibilityState,'asked '+window.asked,'turn '+window.turn,'pool '+window.pool?.size,'links '+document.querySelectorAll('a[href^=\"/playlist/\"]').length,document.scripts.length+' scripts',(document.body?.innerText??'').replace(/\\s+/g,' ').slice(0,500),(window.log??[]).join(' ; ')].join(' | ')") as? String).map { (came ? "came, " : "nothing came, ") + $0 } ?? "it does not answer, loading \(page.isLoading), \(page.url?.absoluteString ?? "no address")"
     }
 """+a)
+a="                fresh = true\n"; assert s.count(a)==1
+s=s.replace(a,a+"                gone += \"\\n        a fresh connection for \" + query\n")
 a="        if Date().timeIntervalSince(start) >= 15 { close() }"; assert s.count(a)==1
 s=s.replace(a,"        if Date().timeIntervalSince(start) >= 15 { gone += \"\\n        after 15 s: \" + (await state()); close() }")
 s=s.replace("        guard let page else { return \"no page\" }","        guard let page else { return \"no page\" + gone }").replace("    private var turn = 0, waiting = 0\n","    private var turn = 0, waiting = 0, gone = \"\"\n")

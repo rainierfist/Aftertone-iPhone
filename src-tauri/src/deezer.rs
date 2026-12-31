@@ -14,7 +14,7 @@ async fn get(ctx: &Ctx, path: impl std::fmt::Display, query: &[(&str, &str)]) ->
                 tries += 1;
                 tokio::time::sleep(std::time::Duration::from_millis(1300)).await;
             }
-            Some(m) => return Err(format!("Deezer: {m}")),
+            Some(m) => return Err(format!("The catalogue did not answer: {m}")),
             None => return Ok(v),
         }
     }
@@ -35,7 +35,7 @@ fn track(v: &Value) -> Track {
         artist: s(&v["artist"]["name"]),
         artist_id: v["artist"]["id"].as_u64(),
         album: s(&v["album"]["title"]),
-        album_id: v["album"]["id"].as_u64(),
+        album_id: v["album"]["id"].as_u64(), album_url: None,
         art: s(&v["album"]["cover_xl"]),
         duration: v["duration"].as_f64().unwrap_or(0.0),
         isrc: v["isrc"].as_str().map(String::from),
@@ -46,6 +46,38 @@ fn track(v: &Value) -> Track {
 
 fn tracks(v: &Value) -> Vec<Track> {
     list(v).iter().map(track).collect()
+}
+
+/// The release people mean when a song came out more than once: the most played. A later recording of it or a
+/// collection often carries the very same names.
+fn original<'a>(known: &'a Value, like: &Track) -> Option<&'a Value> {
+    let same = |v: &&Value| {
+        let k = track(v);
+        crate::matching::score(like, &k.title, &k.artist, k.duration) > 0.85 && (like.duration == 0.0 || (like.duration - k.duration).abs() <= 5.0)
+    };
+    list(known).iter().rev().filter(same).max_by_key(|v| v["rank"].as_u64()) // the first of equals
+}
+
+/// The people in a name like "One & Another", which is not one artist but a pair listed together once.
+fn people(name: &str) -> Vec<String> {
+    [" & ", ", ", " feat. ", " x "].iter().fold(vec![name.to_string()], |all, mark| all.iter().flat_map(|n| n.split(mark)).map(|n| n.trim().to_string()).collect())
+}
+
+/// Artists of a search. A pair without any release of its own gives way to the people in it, unless they are there.
+async fn artists(ctx: &Ctx, q: &str) -> R<Vec<Card>> {
+    let found = get(ctx, "/search/artist", &[("q", q), ("limit", "12")]).await?;
+    let pair = |a: &&Value| a["nb_album"] == 0 && people(&s(&a["name"])).len() > 1;
+    let (pairs, real): (Vec<&Value>, Vec<&Value>) = list(&found).iter().partition(pair);
+    let mut real = cards(&json!({ "data": real }), "artist");
+    let mut names: Vec<(String, String)> = vec![];
+    for name in pairs.iter().flat_map(|a| people(&s(&a["name"]))) {
+        let there = |n: &str| n.to_lowercase() == name.to_lowercase();
+        if !real.iter().any(|a| there(&a.title)) && !names.iter().any(|n| there(&n.0)) { names.push((name, String::new())) }
+    }
+    names.truncate(4);
+    real.extend(find_cards(ctx, "artist", names).await);
+    real.truncate(10);
+    Ok(real)
 }
 
 fn cards(v: &Value, kind: &'static str) -> Vec<Card> {
@@ -90,22 +122,22 @@ pub async fn search_with_budget(ctx: &Ctx, q: &str, budget: Option<std::time::Du
         }
     }
     let q = crate::matching::canonical(q);
-    let [songs, albums, artists] = ["40", "12", "8"].map(|n| [("q", q), ("limit", n)]);
+    let [songs, albums] = ["40", "12"].map(|n| [("q", q), ("limit", n)]);
     let (yt, t, al, ar) = futures::join!(
         within(budget, crate::ytm::search(ctx, q)),
         within(budget, get(ctx, "/search", &songs)),
         within(budget, get(ctx, "/search/album", &albums)),
-        within(budget, get(ctx, "/search/artist", &artists)),
+        within(budget, artists(ctx, q)),
     );
     if yt.is_err() && t.is_err() && al.is_err() && ar.is_err() {
         return Err("Search services are temporarily unavailable".into());
     }
-    let known = tracks(&t.unwrap_or_default());
+    let t = t.unwrap_or_default();
+    let (known, all) = (tracks(&t), t);
     let found: Vec<Track> = match yt {
         Ok(list) if !list.is_empty() => list.into_iter().map(|mut t| {
-            let same = known.iter().find(|k| crate::matching::score(&t, &k.title, &k.artist, k.duration) > 0.85);
-            if let Some(k) = same {
-                t.describe(k);
+            if let Some(k) = original(&all, &t).map(track) {
+                t.describe(&k);
                 t.artist = crate::matching::canonical(&k.artist).to_string();
             }
             t
@@ -116,7 +148,7 @@ pub async fn search_with_budget(ctx: &Ctx, q: &str, budget: Option<std::time::Du
     let mut ranked = Vec::new();
     // Keep an exact catalogue hit even when the audio search only returns covers.
     if let Some(first) = known.first().filter(|t| crate::matching::exact_query(t, q)) {
-        ranked.push(first.clone());
+        ranked.push(original(&all, first).map(track).unwrap_or_else(|| first.clone()));
     }
     for t in found {
         if let Some(original) = known.iter().find(|k| k.title.eq_ignore_ascii_case(&t.title)
@@ -127,7 +159,7 @@ pub async fn search_with_budget(ctx: &Ctx, q: &str, budget: Option<std::time::Du
             ranked.push(t);
         }
     }
-    Ok(json!({ "tracks": crate::matching::tidy(ranked, q), "albums": cards(&al.unwrap_or_default(), "album"), "artists": cards(&ar.unwrap_or_default(), "artist") }))
+    Ok(json!({ "tracks": crate::matching::tidy(ranked, q), "albums": cards(&al.unwrap_or_default(), "album"), "artists": ar.unwrap_or_default() }))
 }
 
 /// An artist the listener plays or searches for.
@@ -289,6 +321,11 @@ pub async fn artist(ctx: &Ctx, id: u64) -> R<Value> {
         get(ctx, format!("/artist/{id}/albums"), &[("limit", "100")]),
         get(ctx, format!("/artist/{id}/related"), &[("limit", "12")]),
     )?;
+    if let (true, [lead, _, ..]) = (list(&albums).is_empty(), people(&s(&a["name"])).as_slice()) {
+        if let Some(lead) = find_cards(ctx, "artist", vec![(lead.clone(), String::new())]).await.first().filter(|c| c.id != id) {
+            return Box::pin(artist(ctx, lead.id)).await;
+        }
+    }
     let mut albums = cards(&albums, "album");
     albums.sort_by_key(|c| std::cmp::Reverse(c.fans));
     let mut seen = std::collections::HashSet::new();
@@ -367,6 +404,7 @@ pub async fn lookup(ctx: &Ctx, want: &Track) -> Option<Track> {
         .map(|t| (crate::matching::score(want, &t.title, &t.artist, t.duration) + 0.1 * f64::from(t.album.eq_ignore_ascii_case(&want.album)), t))
         .filter(|(sc, _)| *sc > 0.7)
         .max_by(|a, b| a.0.total_cmp(&b.0))?.1;
+    if want.album.is_empty() { if let Some(o) = original(&found, &best) { best = track(o) } }
     if best.isrc.is_none() {
         best.isrc = single(ctx, best.id.trim_start_matches("dz:")).await.ok()?.isrc;
     }

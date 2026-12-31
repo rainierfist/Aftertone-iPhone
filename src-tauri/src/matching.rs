@@ -112,10 +112,6 @@ pub fn score(want: &Track, title: &str, artist: &str, duration: f64) -> f64 {
 /// the row that stays is the original with the most known about it. Karaoke and tribute versions go
 /// last unless `query` asks for them.
 pub fn tidy(list: Vec<Track>, query: &str) -> Vec<Track> {
-    const COPIES: &[&str] = &["karaoke", "originally performed", "made popular", "in the style of", "tribute", "sing2piano"];
-    let copy = |t: &Track| { let s = format!("{} {} {}", t.title, t.artist, t.album).to_lowercase(); COPIES.iter().any(|c| s.contains(c)) };
-    let same = |a: &Track, b: &Track| tokens(&clean_title(&a.title)) == tokens(&clean_title(&b.title)) && overlap(&a.artist, &b.artist) >= 0.6
-        && (a.duration == 0.0 || b.duration == 0.0 || (a.duration - b.duration).abs() <= 5.0);
     let worth = |t: &Track| {
         let album = clean_title(&t.album).to_lowercase();
         let own = !album.is_empty() && album != clean_title(&t.title).to_lowercase(); // an album rather than a single
@@ -124,16 +120,28 @@ pub fn tidy(list: Vec<Track>, query: &str) -> Vec<Track> {
     };
     let mut out: Vec<Track> = vec![];
     for t in list {
-        match out.iter_mut().find(|o| same(o, &t)) {
+        match out.iter_mut().find(|o| same_song(o, &t)) {
             Some(o) => if worth(&t) > worth(o) { *o = t },
             None => out.push(t),
         }
     }
+    copies_last(out, query)
+}
+
+pub fn same_song(a: &Track, b: &Track) -> bool {
+    tokens(&clean_title(&a.title)) == tokens(&clean_title(&b.title)) && overlap(&a.artist, &b.artist) >= 0.6
+        && (a.duration == 0.0 || b.duration == 0.0 || (a.duration - b.duration).abs() <= 5.0)
+}
+
+/// Karaoke and tribute versions behind everything else, unless `query` asks for them.
+pub fn copies_last(mut list: Vec<Track>, query: &str) -> Vec<Track> {
+    const COPIES: &[&str] = &["karaoke", "originally performed", "made popular", "in the style of", "tribute", "sing2piano"];
+    let copy = |t: &Track| { let s = format!("{} {} {}", t.title, t.artist, t.album).to_lowercase(); COPIES.iter().any(|c| s.contains(c)) };
     let query = query.to_lowercase();
     if !["karaoke", "instrumental", "cover", "piano"].iter().any(|w| query.contains(w)) {
-        out.sort_by_key(copy); // keeps the order otherwise
+        list.sort_by_key(copy); // keeps the order otherwise
     }
-    out
+    list
 }
 
 #[cfg(test)]

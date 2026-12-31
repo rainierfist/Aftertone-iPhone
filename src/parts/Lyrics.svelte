@@ -114,7 +114,7 @@
   </div>
   {#if lyrics && !lyrics.instrumental}
     <footer class="dim">
-      <button class="link" disabled={player.lyrics.length < 2} onclick={choose} title="Wrong words? Try the next match">{lyrics.source}{player.lyrics.length > 1 ? `, ${pick + 1} of ${player.lyrics.length}` : ''}{lyrics.synced && !timed ? ', words estimated' : ''}</button>
+      <button class="link" disabled={player.lyrics.length < 2} onclick={choose} title="Wrong words? Try the next match">{player.lyrics.length > 1 ? `Version ${pick + 1} of ${player.lyrics.length}` : 'One version'}{lyrics.synced && !timed ? ', words estimated' : ''}</button>
       {#if lyrics.synced}
         <span>
           <button onclick={() => nudge(-0.1)} aria-label="Lyrics later">−</button>

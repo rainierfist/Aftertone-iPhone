@@ -143,6 +143,11 @@ export function open(name, params = {}) {
   if (nav.stage) showStage(false)
 }
 export const home = () => open('home')
+/** Opens a page, or leaves it again for the place it was opened from. */
+export function flip(name) {
+  if (nav.view.name !== name || nav.stage) return open(name)
+  nav.back.length ? step('back', 'forward') : home()
+}
 
 // The player moves by itself (see Stage), so the page never has to stand still for a picture of it.
 export function showStage(on) {

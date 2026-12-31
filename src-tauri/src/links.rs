@@ -44,8 +44,8 @@ pub async fn open(ctx: &Ctx, url: &str) -> R<Collection> {
             spotify(ctx, &kind, &id).await
         }
         "deezer.com" => {
-            let (kind, id) = kind_at(&["track", "album", "playlist"]).ok_or("Paste a Deezer song, album or playlist link")?;
-            let n = id.parse().map_err(|_| "That Deezer link is incomplete")?;
+            let (kind, id) = kind_at(&["track", "album", "playlist"]).ok_or("Paste a link to a song, album or playlist")?;
+            let n = id.parse().map_err(|_| "That link is incomplete")?;
             match kind.as_str() {
                 "track" => Ok(one("Song", deezer::single(ctx, &id).await?)),
                 "album" => deezer::album(ctx, n).await,
@@ -103,9 +103,16 @@ async fn spotify(ctx: &Ctx, kind: &str, id: &str) -> R<Collection> {
         ..Default::default()
     }).collect();
     for t in &mut tracks { if let Some(k) = known.iter().find(|k| k.id == t.id) { t.album = k.album.clone(); t.art = k.art.clone() } }
-    let detail = if kind == "playlist" { meta(&about, "og:description") } else { String::new() };
+    let subtitle = s(&e["subtitle"]);
+    let mut artist_id = None;
+    if album {
+        let found = deezer::find_cards(ctx, "artist", vec![(subtitle.clone(), String::new())]).await;
+        artist_id = found.first().map(|a| a.id);
+        for t in tracks.iter_mut().filter(|t| t.artist == subtitle) { t.artist_id = artist_id }
+    }
+    let detail = if album { s(&e["releaseDate"]["isoString"]).chars().take(4).collect() } else { meta(&about, "og:description") };
     Ok(Collection {
-        kind: format!("Spotify {kind}"), title, subtitle: s(&e["subtitle"]), detail, art,
+        kind: if album { "Album".into() } else { "Spotify playlist".into() }, title, subtitle, detail, art, artist_id,
         count: meta(&about, "music:song_count").parse().ok(), tracks, ..Default::default()
     })
 }
@@ -188,13 +195,21 @@ pub async fn spotify_artist(ctx: &Ctx, name: &str, known: Option<&str>, tracks: 
         let (x, tracks) = (&x["track"], &tracks);
         async move {
             let plays = x["playcount"].as_str().and_then(|n| n.parse::<u64>().ok()).unwrap_or(0);
-            if let Some(t) = tracks.iter().find(|t| bare(&t.title) == bare(&s(&x["name"]))) { return (t.clone(), plays) }
+            let (album, page) = (s(&x["albumOfTrack"]["name"]), s(&x["albumOfTrack"]["uri"]).replace("spotify:album:", ""));
+            let art = cover(&x["albumOfTrack"]["coverArt"]["sources"]);
+            if let Some(t) = tracks.iter().find(|t| bare(&t.title) == bare(&s(&x["name"]))) {
+                let mut t = t.clone();
+                released(&mut t, &album, &page, art);
+                return (t, plays);
+            }
             let t = Track {
                 id: s(&x["uri"]).replace("spotify:track:", "sp:"), title: s(&x["name"]), artist: names(rows(&x["artists"]).map(|a| &a["profile"]["name"])),
-                album: s(&x["albumOfTrack"]["name"]), art: cover(&x["albumOfTrack"]["coverArt"]["sources"]),
+                album: album.clone(), art: art.clone(),
                 explicit: x["contentRatingV2"].to_string().contains("EXPLICIT"), ..Default::default()
             };
-            (deezer::lookup(ctx, &t).await.unwrap_or(t), plays)
+            let mut t = deezer::lookup(ctx, &t).await.unwrap_or(t);
+            released(&mut t, &album, &page, art);
+            (t, plays)
         }
     }));
     let kin: Vec<_> = rows(&a["relatedContent"]["relatedArtists"]).map(|x| (s(&x["profile"]["name"]), s(&x["uri"]).replace("spotify:artist:", ""))).collect();
@@ -219,31 +234,87 @@ pub async fn spotify_artist(ctx: &Ctx, name: &str, known: Option<&str>, tracks: 
 #[derive(serde::Deserialize)]
 pub struct Found { id: String, title: String }
 
-/// A script for Spotify's search page. It answers with the playlists found for `query`, or with none while the page is
-/// still busy: it is asked again until they are there. What an earlier search left on the page does not count. Spotify's
-/// server leaves out entries at random, at times nearly all of them. When few came and the same is asked once more, the
-/// search is made anew, told apart by blanks at its end, and all that came is put together.
-pub fn finder(query: &str) -> String {
-    format!("(q => {{
-        const links = [...document.querySelectorAll('a[href^=\"/playlist/\"]')], at = a => a.getAttribute('href'), now = performance.now()
+/// A script for Spotify's search page. It answers with what was found for `query`, playlists or songs, or with none
+/// while the page is still busy: it is asked again until they are there. What an earlier search left on the page does
+/// not count. Spotify's server leaves out entries at random, at times nearly all of them. When few came and the same is
+/// asked once more, the search is made anew, told apart by blanks at its end, and all that came is put together.
+pub fn finder(query: &str, songs: bool) -> String {
+    format!("((q, songs) => {{
+        const kind = songs ? 'tracks' : 'playlists', enough = songs ? 13 : 24, now = performance.now()
+        const links = [...document.querySelectorAll(songs ? '[data-testid=\"tracklist-row\"] a[href^=\"/track/\"]' : 'a[href^=\"/playlist/\"]')], at = a => a.getAttribute('href')
         const go = turn => {{
             Object.assign(window, {{ turn, since: now, given: false }})
             const words = q + ' '.repeat(turn)
-            if (decodeURIComponent(location.pathname).endsWith('/search/' + words + '/playlists')) return
+            if (decodeURIComponent(location.pathname).endsWith('/search/' + words + '/' + kind)) return
             for (const a of links) a.old = at(a)
-            history.pushState(null, '', '/search/' + encodeURIComponent(words) + '/playlists')
+            history.pushState(null, '', '/search/' + encodeURIComponent(words) + '/' + kind)
             dispatchEvent(new PopStateEvent('popstate', {{ state: null }}))
         }}
-        if (window.asked !== q) {{ Object.assign(window, {{ asked: q, pool: new Map() }}); go(0) }}
-        else if (given && pool.size < 24 && turn < 4) go(turn + 1)
+        const song = a => {{
+            const row = a.closest('[data-testid=\"tracklist-row\"]'), album = row.querySelector('a[href^=\"/album/\"]')
+            const by = [...row.querySelectorAll('a[href^=\"/artist/\"]')].map(x => [x.textContent, at(x).slice(8, 30)])
+            return {{ by, album: album?.textContent ?? '', album_id: album ? at(album).slice(7, 29) : '', length: [...row.querySelectorAll('div')].findLast(x => /^\\d+(:\\d\\d)+$/.test(x.textContent))?.textContent ?? '',
+                explicit: !!row.querySelector('[aria-label=\"Explicit\"], [title=\"Explicit\"]') }}
+        }}
+        if (window.asked !== kind + q) {{ Object.assign(window, {{ asked: kind + q, pool: new Map() }}); go(0) }}
+        else if (given && pool.size < enough && turn < 4) go(turn + 1)
         const fresh = links.filter(a => a.old !== at(a)), had = pool.size
-        for (const a of fresh) pool.set(at(a).slice(10, 32), a.textContent)
+        for (const a of fresh) pool.set(at(a).split('/')[2].slice(0, 22), {{ title: a.textContent, ...songs && song(a) }})
         if (pool.size > had) window.since = now
         const waited = now - since > (fresh.length ? 300 : 4000)
-        if (pool.size >= 24 || pool.size && waited) {{ window.given = true; return [...pool].map(([id, title]) => ({{ id, title }})) }}
+        if (pool.size >= enough || pool.size && waited) {{ window.given = true; return [...pool].map(([id, x]) => ({{ id, ...x }})) }}
         if (waited && turn < 4) go(turn + 1)
         return []
-    }})({})", Value::from(query))
+    }})({}, {songs})", Value::from(query))
+}
+
+/// A song as Spotify's search lists it.
+#[derive(serde::Deserialize, Clone, Default)]
+#[serde(default)]
+pub struct Row { id: String, title: String, by: Vec<(String, String)>, album: String, album_id: String, length: String, explicit: bool }
+
+/// `t` as Spotify has it released. The catalogue's own entry of the same album stays; else the album, its page and its
+/// cover are Spotify's.
+fn released(t: &mut Track, album: &str, id: &str, art: String) {
+    let bare = |t: &str| crate::matching::clean_title(t).to_lowercase();
+    if album.is_empty() || (t.album_id.is_some() && bare(&t.album) == bare(album)) { return }
+    t.album = album.into();
+    t.album_id = None;
+    t.album_url = Some(format!("https://open.spotify.com/album/{id}"));
+    if !art.is_empty() { t.art = art }
+}
+
+/// The songs of a search as they are officially released: in Spotify's order, with its album, cover and artists, each
+/// once. `tracks`, found elsewhere, lend them their catalogue entry or recording, and those Spotify did not name follow.
+pub async fn spotify_songs(ctx: &Ctx, query: &str, rows: Vec<Row>, tracks: Vec<Track>) -> Value {
+    let (all, lead) = (&tracks, |t: &Track| t.artist.split([',', '&']).next().unwrap_or_default().trim().to_lowercase());
+    let people: serde_json::Map<String, Value> = rows.iter().flat_map(|r| &r.by).map(|(name, id)| (name.clone(), json!(id))).collect();
+    let mut once: Vec<Row> = vec![];
+    for r in rows {
+        let same = |o: &Row| crate::matching::same_song(&wanted(o), &wanted(&r));
+        if r.id.len() == 22 && !r.by.is_empty() && !once.iter().any(same) { once.push(r) }
+    }
+    let songs = futures::future::join_all(once.into_iter().map(|r| async move {
+        let want = wanted(&r);
+        let known = all.iter().map(|t| (crate::matching::score(&want, &t.title, &t.artist, t.duration), t))
+            .filter(|(sc, t)| *sc > 0.8 && (t.duration == 0.0 || (t.duration - want.duration).abs() <= 3.0)).max_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1);
+        let mut t = known.cloned().unwrap_or(Track { duration: want.duration, ..Default::default() });
+        if t.id.is_empty() { t.id = format!("sp:{}", r.id) }
+        (t.title, t.artist, t.explicit) = (want.title.clone(), want.artist.clone(), r.explicit);
+        t.artist_id = t.artist_id.or_else(|| all.iter().find(|k| k.artist_id.is_some() && lead(k) == lead(&want)).and_then(|k| k.artist_id));
+        let mut now = t.clone();
+        released(&mut now, &r.album, &r.album_id, String::new());
+        if now.album_url.is_some() || now.art.is_empty() { now.art = spotify_art(ctx, &r.id).await.ok().filter(|a| !a.is_empty()).unwrap_or(t.art) }
+        now
+    })).await;
+    let rest: Vec<Track> = tracks.iter().filter(|t| !songs.iter().any(|x| x.id == t.id || crate::matching::same_song(x, t))).cloned().collect();
+    let mut seen = std::collections::HashSet::new();
+    let songs = songs.into_iter().chain(rest).filter(|t| seen.insert(t.id.clone())).collect();
+    json!({ "tracks": crate::matching::copies_last(songs, query), "people": people })
+}
+fn wanted(r: &Row) -> Track {
+    let length = r.length.split(':').filter_map(|n| n.parse::<f64>().ok()).fold(0.0, |all, n| all * 60.0 + n);
+    Track { title: r.title.clone(), artist: r.by.iter().map(|b| b.0.as_str()).collect::<Vec<_>>().join(", "), duration: length, ..Default::default() }
 }
 
 /// The playlists Spotify's page about an artist shows: those with their songs, and the artist's own.

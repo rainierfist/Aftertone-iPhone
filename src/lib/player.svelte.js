@@ -190,7 +190,7 @@ export async function start(index, { fresh = false, at = 0 } = {}) {
     if (id !== run || e?.name === 'AbortError') return
     if (!fresh && e?.name) return start(index, { fresh: true, at }) // the address may have expired
     player.loading = player.playing = false
-    toast(`${track.title} can't be played. ${typeof e === 'string' ? e : 'The source refused it.'}`)
+    toast(`${track.title} can't be played. ${typeof e === 'string' ? e : 'No recording could be opened.'}`)
     findLyrics(id, track, {})
     if (++failures < 3 && index + 1 < player.queue.length) setTimeout(() => id === run && next(), 1500)
   }
@@ -216,8 +216,13 @@ const details = (track) => invoke('lookup', { track: $state.snapshot(track) }).c
 export const seedOf = (kind, track) => kind === 'album' ? { kind, title: track.album, art: track.art }
   : /[,&]| feat/.test(track.artist) ? null : { kind, title: track.artist, art: '' }
 
+/** Where a song's album has its page: in the catalogue, or as officially released. For `go`. */
+export const albumOf = (t) => t.albumId ? ['album', { id: t.albumId, seed: seedOf('album', t) }]
+  : t.albumUrl ? ['link', { url: t.albumUrl, seed: seedOf('album', t) }] : null
+
 /** Opens the page of a song's artist or album. Songs from bare links and files are looked up first. */
 export async function visit(kind, track) {
+  if (kind === 'album' && albumOf(track)) return go(...albumOf(track))
   let id = track[`${kind}Id`]
   if (!id) {
     const from = nav.view
@@ -511,7 +516,7 @@ if (iphone) window.aftertoneState = s => {
   if (s.error) { toast(s.error); return }
   if (s.serial === lastStart) {
     // What it is made of is known a moment after it was found.
-    if (s.sound && player.media) Object.assign(player.media, s.sound, { source: s.videoId ? 'YouTube Music' : 'Your files' })
+    if (s.sound && player.media) Object.assign(player.media, s.sound, { source: s.videoId ? '' : 'Your files' })
     return
   }
   lastStart = s.serial
@@ -519,7 +524,7 @@ if (iphone) window.aftertoneState = s => {
   const t = current()
   wear(t)
   player.lyrics = null
-  player.media = {key:t.id, videoId:s.videoId || (t.id.startsWith('yt:') ? t.id.slice(3) : null),duration:t.duration,source:'YouTube Music',...s.sound}
+  player.media = {key:t.id, videoId:s.videoId || (t.id.startsWith('yt:') ? t.id.slice(3) : null),duration:t.duration,source:s.videoId ? '' : 'Your files',...s.sound}
   remember(t)
   if (!t.album || !t.artistId) details(t).then((catalog) => adopt(t, { duration: t.duration, catalog }))
   findLyrics(run,t,player.media)

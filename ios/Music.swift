@@ -300,6 +300,7 @@ final class Music: NSObject {
     }
     func guess(_ tracks:[JSON]) { if !loading { ahead.guess(tracks) } }
     func forget(_ track:JSON) { ahead.forget(track) }
+    var saves: Bool { ahead.saver } // "Data saver" is chosen for the network in use
     /// The next song is found while this one plays, with its first seconds, so it follows at once.
     private func lookAhead() {
         guard !loading, mode != "one", let next = index+1 < queue.count ? queue[index+1] : mode == "all" ? queue.first : nil else { return }

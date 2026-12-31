@@ -93,7 +93,8 @@ export function searched(artist) {
 
 const same = (a, b) => a.kind === b.kind && (a.track ? a.track.id === b.track.id : (a.url ?? a.id) === (b.url ?? b.id))
 /** Recent searches. Artists looked for before the app kept them make the start. */
-export const recents = () => library.recent ?? library.searched.map(({ id, name }) => ({ kind: 'artist', id, title: name, subtitle: 'Artist', art: '' }))
+const pair = (r) => r.kind === 'artist' && /&|,/.test(r.title) && r.art?.includes('/artist//') // two names listed as one artist, without a photo
+export const recents = () => library.recent?.filter((r) => !pair(r)) ?? library.searched.map(({ id, name }) => ({ kind: 'artist', id, title: name, subtitle: 'Artist', art: '' }))
 export function keepRecent(item) {
   library.recent = [plain(item), ...recents().filter((r) => !same(r, item))].slice(0, 30)
   save('recent')

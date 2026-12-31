@@ -57,9 +57,9 @@
     {#if track && sound}<div transition:fold>
       <p class="dim">{track.title} plays in</p>
       <strong class={['big', { true: sound.lossless }]}><Swap text={sound.lossless ? 'Lossless' : sound.codec} /></strong>
-      <p>{sound.lossless ? made(sound) : sound.kbps ? `${sound.kbps} kbps` : ''}<span class="dim">{sound.source}</span></p>
+      <p>{sound.lossless ? made(sound) : sound.kbps ? `${sound.kbps} kbps` : ''}{#if sound.source === 'Your files'}<span class="dim">Your own file</span>{/if}</p>
     </div>{/if}
-    <p class="dim">Free sources have no lossless songs. Add FLAC{iphone ? ', ALAC' : ''} or WAV files of your own, and Aftertone plays those instead of the stream.</p>
+    <p class="dim">Streamed songs are never lossless. Add FLAC{iphone ? ', ALAC' : ''} or WAV files of your own, and Aftertone plays those instead.</p>
     <button class="pill" disabled={busy} onclick={add}>{iphone ? 'Add music files' : 'Add a music folder'}</button>
   </div>
 </section>

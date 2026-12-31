@@ -33,7 +33,8 @@ export async function mobile(cmd, args) {
   if (cmd === 'search_source' && ['youtube', 'videos'].includes(args.source)) {
     return songs(await native('searchYouTube', {query:args.query}))
   }
-  if (['artist','featuring','mix','appears','about','spotify_artist','suggest','portrait','cover_by','more_photos','open_link','spotify_art','lookup'].includes(cmd)) return catalogue()
+  if (['artist','featuring','mix','appears','about','spotify_artist','suggest','portrait','cover_by','more_photos','open_link','spotify_art','lookup','settle'].includes(cmd)) return catalogue()
+  if (cmd === 'official') return native(cmd,args)
   if (['album','playlist'].includes(cmd) && /^\d+$/.test(args.id)) return native('aftertone',{cmd,id:Number(args.id)})
   if (cmd === 'playlists') { // Spotify first
     const lists = await native(cmd,args).catch(()=>[])
@@ -60,7 +61,7 @@ export async function mobile(cmd, args) {
     case 'playlists': {
       const result = await native('searchYtMusic', {query:args.query})
       return (result.playlists || []).filter(p=>p.playlist_id).map(p=>({
-        kind:'playlist',id:p.playlist_id,title:p.title,art:p.thumbnail_url,subtitle:p.author || 'YouTube Music'
+        kind:'playlist',id:p.playlist_id,title:p.title,art:p.thumbnail_url,subtitle:p.author || 'Playlist'
       }))
     }
     case 'playlist': {

@@ -4,7 +4,7 @@
 
 <script>
   import { iphone } from '../lib/iphone.js'
-  import { untrack } from 'svelte'
+  import { tick, untrack } from 'svelte'
   import { invoke, page } from '../lib/api.svelte.js'
   import Art from '../parts/Art.svelte'
   import Icon from '../parts/Icon.svelte'
@@ -14,15 +14,27 @@
   import Cards from '../parts/Cards.svelte'
   import Backdrop from '../parts/Backdrop.svelte'
   import { afterglow, tapLight } from '../lib/afterglow.js'
-  import { giveWay, fold } from '../lib/motion.js'
+  import { giveWay, fold, melt, calm } from '../lib/motion.js'
   import { nav, go } from '../lib/nav.svelte.js'
-  import { featuring, listsOf } from '../lib/spotify.js'
+  import { featuring, listsOf, meet } from '../lib/spotify.js'
   import { playList } from '../lib/player.svelte.js'
   import { local, library, searched, toast, recents, keepRecent } from '../lib/library.svelte.js'
   let { q, source } = $props()
-  // The first four sort the answer everything gives; the others ask one place.
+  // The first four sort the answer everything gives; the others ask one place. What lies off the beaten track is
+  // said by what it is, never by where it comes from, and stays folded away until it is wanted.
   const PARTS = { all: 'All', songs: 'Songs', artists: 'Artists', albums: 'Albums' }
-  const sources = { ...PARTS, playlists: 'Playlists', videos: 'Videos', deezer: 'Deezer', ytmusic: 'YouTube Music', youtube: 'YouTube', ...(iphone ? { files: 'Downloads' } : { soundcloud: 'SoundCloud', files: 'Your files' }) }
+  const sources = { ...PARTS, playlists: 'Playlists', videos: 'Videos' }
+  const DEEP = { youtube: 'Live and covers', ...(iphone ? { files: 'Downloads' } : { soundcloud: 'Remixes and rarities', files: 'Your files' }) }
+  let deep = $state(untrack(() => source in DEEP))
+  let tabs = $state()
+  const choose = (id) => (nav.view = { ...nav.view, q: document.getElementById('search')?.value.trim() || q, source: id })
+  async function dig(e) {
+    tapLight(e)
+    deep = !deep
+    if (!deep && source in DEEP) choose('all')
+    await tick()
+    if (deep) tabs.scrollTo({ left: tabs.scrollWidth, behavior: calm.matches ? 'instant' : 'smooth' }) // a phone's row runs off its edge
+  }
   const from = $derived(source in PARTS ? 'all' : source)
   const keyOf = (place, query) => `${place}|${query.toLowerCase().split(/\s+/).join(' ')}`
   let result = $state(untrack(() => known.get(keyOf(from, q)) ?? null)) // a search seen before is there at once
@@ -57,7 +69,8 @@
     const timer = setTimeout(() => searched({ id, name }), 3000)
     return () => clearTimeout(timer)
   })
-  const song = (track) => keepRecent({ kind: 'song', track })
+  let started = false // a song of this answer plays, so its rows stay where they are
+  const song = (track) => { started = true; keepRecent({ kind: 'song', track }) }
 
   /** Every song met so far, once each: your own first, then earlier searches. */
   function seen() {
@@ -76,6 +89,15 @@
     }
   }
 
+  /** The songs as they were officially released: Spotify's own search gives the order, albums, covers and artists. */
+  async function official(query, found) {
+    const rows = await invoke('official', { query })
+    if (!rows.length) return null
+    const { tracks, people } = await invoke('settle', { query, rows, tracks: found.tracks })
+    meet(people)
+    return { ...found, tracks, official: true }
+  }
+
   $effect(() => {
     const id = ++run
     const query = q
@@ -85,7 +107,17 @@
     const words = query.toLowerCase().split(/\s+/)
     const fits = (t) => words.every((w) => `${t.title} ${t.artist} ${t.album}`.toLowerCase().includes(w))
     const key = keyOf(place, query)
-    if (place !== 'files' && known.has(key)) return void (result = known.get(key))
+    started = false
+    // It comes a moment after the songs, and does not move rows someone is busy with.
+    const settle = (r) => official(query, r).then((better) => {
+      if (!better) return
+      known.set(key, better)
+      if (id === run && !started && !nav.menu) result = better
+    }, () => {})
+    if (place !== 'files' && known.has(key)) {
+      result = known.get(key)
+      return void (place === 'all' && !result.official && settle(result))
+    }
     // What is already known shows at once; otherwise the last answer stays until the new one arrives.
     const near = place === 'all' ? untrack(() => seen().filter(fits)) : []
     if (near.length) result = { tracks: near.slice(0, 5) }
@@ -97,7 +129,7 @@
     const ask = place === 'files'
       ? Promise.resolve({ tracks: local.tracks.filter(fits) })
       : place === 'all' ? invoke('search', { query }) : invoke('search_source', { source: place, query }).then((tracks) => ({ tracks }))
-    ask.then(keep, failed)
+    ask.then((r) => { keep(r); if (place === 'all') settle(r) }, failed)
   })
   const nothing = $derived(source === 'playlists' ? !result?.playlists?.length : source === 'artists' ? !result?.artists?.length : source === 'albums' ? !result?.albums?.length
     : !result?.tracks.length && (source !== 'all' || (!result?.albums?.length && !result?.artists?.length)))
@@ -111,22 +143,28 @@
 
 <div class="page">
   {#if !q}<Backdrop look={{ hue: 300 }} figure={1} tag="Louder than you." low={recents().length > 0} />{:else if result}<Backdrop photo={result.artists?.[0]?.art || ''} artist={result.artists?.[0] ? { id: result.artists[0].id, name: result.artists[0].title } : null} tracks={result.tracks.slice(0, 1)} look={{ key: `search ${q}`, art: result.tracks[0]?.art }} low />{/if}
-  {#if q || !recents().length}<div class="tabs" out:fold>
+  {#if q || !recents().length}<div class="tabs" bind:this={tabs} out:fold>
     {#each Object.entries(sources) as [id, name]}
-      <button class={['pill', { on: source === id }]} onclick={(e) => { tapLight(e); nav.view = { ...nav.view, q: document.getElementById('search')?.value.trim() || q, source: id } }}>{name}</button>
+      <button class={['pill', { on: source === id }]} onclick={(e) => { tapLight(e); choose(id) }}>{name}</button>
     {/each}
+    <button class={['pill dig', { deep }]} onclick={dig} aria-expanded={deep}><i><Icon name="disc" size={17} /></i>Dig deeper</button>
+    {#if deep}
+      {#each Object.entries(DEEP) as [id, name], i}
+        <button class={['pill', { on: source === id }]} onclick={(e) => { tapLight(e); choose(id) }} in:melt={{ ms: 320, delay: 70 * i, grow: 0.7 }} out:melt={{ ms: 160, grow: 0.8 }}>{name}</button>
+      {/each}
+    {/if}
   </div>{/if}
   {#if q && nav.typing && source === 'all'}<div transition:fold={{ ms: 240 }}><Suggest {q} /></div>{/if}
   {#if q && source === 'playlists' && result?.playlists?.length && !result.playlists[0].url}
-    <p class="note" out:giveWay>Spotify did not answer, so these playlists are from {typeof result.playlists[0].id === 'number' ? 'Deezer' : 'YouTube Music'}.</p>
+    <p class="note" out:giveWay>The official playlists did not answer just now, so here are some others.</p>
   {/if}
   {#if !q}
     {#if recents().length}<div out:giveWay><Recent /></div>
-    {:else}<p class="note" out:giveWay>{#if iphone}Search by song or artist, or paste a Spotify, Deezer or Apple Music link. Choose Downloads to search offline.{:else}Search every source at once, or paste a song, album or playlist link from Spotify, Apple Music, Deezer, YouTube or SoundCloud.{/if}</p>{/if}
+    {:else}<p class="note" out:giveWay>Search for any song, artist or album, or paste a link to one. {iphone ? 'Your downloads are under Dig deeper, for when you are offline.' : 'Live takes, remixes and your own files are under Dig deeper.'}</p>{/if}
   {:else if error}
     <p class="note" out:giveWay>That search did not go through. {error}</p>
   {:else if !result}
-    <p class="note" out:giveWay>{source === 'playlists' ? 'Searching Spotify…' : 'Searching…'}</p>
+    <p class="note" out:giveWay>Searching…</p>
   {:else if nothing}
     <p class="note" out:giveWay>Nothing matches “{q}” here. Try another choice above.</p>
   {:else if ['playlists', 'artists', 'albums'].includes(source)}
@@ -159,6 +197,9 @@
 <style>
   .tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
   .tabs .pill { position: relative; }
+  .dig { display: inline-flex; align-items: center; gap: 8px; }
+  .dig i { display: grid; transition: rotate 0.6s cubic-bezier(.3,1.3,.5,1); }
+  .dig.deep i { rotate: 180deg; }
   @media (max-width: 760px) { .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 12px; padding: 0 16px; } }
   h2 { margin: 44px 0 12px; }
   .star { --face: 104px; position: relative; display: flex; align-items: center; gap: 14px; width: fit-content; min-width: min(420px, 100%); max-width: 100%; margin: 0 0 14px -10px; padding: 10px 18px 10px 10px; border-radius: 62px; transition: background 0.2s; }

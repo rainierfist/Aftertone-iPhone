@@ -24,7 +24,7 @@
   let data = $state.raw(recall('artist', { id }) ?? null)
   let error = $state('')
   if (!data) page('artist', { id }).then((r) => (data = r), (e) => (error = String(e)))
-  const blank = { fans: 0, tracks: [], albums: [], related: [] }
+  const blank = { tracks: [], albums: [], related: [] }
   const a = $derived(data ?? (seed ? { ...blank, name: seed.title, art: (seed.art ?? '').replace('/500x500-', '/1000x1000-') } : null))
 
   let about = $state.raw(null)
@@ -78,9 +78,8 @@
         {#if there}
           <div in:melt={{ ms: 320 }}><dt>{short(there.listeners)}</dt><dd>Monthly listeners</dd></div>
           <div in:melt={{ ms: 320 }}><dt>{short(there.followers)}</dt><dd>Followers</dd></div>
-        {:else if there === null || !listed}
-          {#if about?.audience}<div in:melt={{ ms: 320 }}><dt>{about.audience.split(' ')[0]}</dt><dd>{about.audience.split(' ').slice(1).join(' ').replace(/^m/, 'M')}</dd></div>{/if}
-          <div in:melt={{ ms: 320 }}><dt>{short(a.fans)}</dt><dd>Fans on Deezer</dd></div>
+        {:else if about?.audience && (there === null || !listed)}
+          <div in:melt={{ ms: 320 }}><dt>{about.audience.split(' ')[0]}</dt><dd>{about.audience.split(' ').slice(1).join(' ').replace(/^m/, 'M')}</dd></div>
         {/if}
       </dl>
       <div class="acts">

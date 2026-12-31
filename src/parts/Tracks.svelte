@@ -2,7 +2,7 @@
   import Icon from './Icon.svelte'
   import Art from './Art.svelte'
   import Swap from './Swap.svelte'
-  import { player, current, playList, toggle, prepare, warm, enqueue, seedOf } from '../lib/player.svelte.js'
+  import { player, current, playList, toggle, prepare, warm, enqueue, seedOf, albumOf } from '../lib/player.svelte.js'
   import { isLiked, toggleLike } from '../lib/library.svelte.js'
   import { tapLight } from '../lib/afterglow.js'
   import { nav, go, openMenu } from '../lib/nav.svelte.js'
@@ -74,7 +74,7 @@
       </span>
       {#if albums}
         <span class="clip dim">
-          {#if t.albumId}<button class="link" onclick={() => go('album', { id: t.albumId, seed: seedOf('album', t) })}>{t.album}</button>{:else}{t.album}{/if}
+          {#if albumOf(t)}<button class="link" onclick={() => go(...albumOf(t))}>{t.album}</button>{:else}{t.album}{/if}
         </span>
       {/if}
       <span class="quick">

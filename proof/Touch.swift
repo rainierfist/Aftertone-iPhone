@@ -67,6 +67,23 @@ final class Touch: XCTestCase {
         }
     }
 
+    /// The songs of a search as Spotify lists them, on top of what the app found itself.
+    func official(_ queries: [(String,String,String)]) {
+        for (query,title,album) in queries {
+            let got = ask("""
+            const say = (cmd,args) => webkit.messageHandlers.aftertone.postMessage(JSON.stringify({cmd,args})), t = performance.now()
+            const [found,rows] = await Promise.all([say('aftertone',{cmd:'search',query:'\(query)'}),say('official',{query:'\(query)'})])
+            const at = Math.round(performance.now()-t)
+            if (!rows.length) return 'no rows after ' + at + ' ms'
+            const {tracks} = await say('aftertone',{cmd:'settle',query:'\(query)',rows,tracks:found.tracks})
+            const one = tracks.findIndex((t)=>t.title === '\(title)' && t.album === '\(album)')
+            return `${one === 0 ? 'right' : 'WRONG'}: ${rows.length} rows at ${at} ms, settled at ${Math.round(performance.now()-t)} ms, found ${one}; ${tracks.slice(0,3).map((t)=>[t.title,t.artist,t.album,Math.round(t.duration),t.art.slice(8,40)].join(' | ')).join(' / ')}; artists ${found.artists.map((a)=>a.title).join(', ')}`
+            """,60) as? String ?? "nothing"
+            expect(got.hasPrefix("right"),query + ": " + got)
+            if !got.hasPrefix("right") { say("        " + (ask("FINDER") as? String ?? "")) }
+        }
+    }
+
     func testApp() throws {
         hurry(); continueAfterFailure = true
         app.launchEnvironment["ASK"] = dir
@@ -85,7 +102,9 @@ final class Touch: XCTestCase {
         """)
         shot("home")
 
+        say("        " + (ask("NET",90) as? String ?? "no answer"))
         playlists(["travis scott","dewa 19"])
+        official([("aku milikmu","Aku Milikmu","Format Masa Depan"),("sicko mode","SICKO MODE","ASTROWORLD")])
         // 1. Home beside the 3D player.
         let box = ask("const b = document.querySelector('.deck').getBoundingClientRect(); return [b.left,b.top,b.width,b.height,innerWidth,innerHeight]") as? [Double] ?? []
         say("        player \(box), screen \(app.frame)")
@@ -156,10 +175,15 @@ final class Touch: XCTestCase {
             shot("lyrics2")
         }
         // 5. The same once more, with the player open and a song playing.
+        say("        " + (ask("NET",90) as? String ?? "no answer"))
         playlists(["tulus","juicy luicy","rainy day"])
+        official([("risalah hati","Risalah Hati","Bintang Lima"),("tulus monokrom","Monokrom","Monokrom")])
+        say("        " + (ask("NET",90) as? String ?? "no answer"))
         ask("go('Close player'); return 1"); sleep(1); ask("go('Search'); return 1"); sleep(1)
         ask("type('tulus'); return 1")
         _ = until("document.querySelector('.pageView:not([hidden]):not(.left) .star')",20)
+        ask("go('Dig deeper'); return 1"); sleep(1); shot("deeper")
+        say("        the choices: \(ask("return [...document.querySelectorAll('.pageView:not([hidden]):not(.left) .tabs .pill')].map((b)=>b.innerText.trim()).join(', ')") ?? "")")
         ask("[...document.querySelectorAll('.pill')].find((b)=>b.innerText.trim()==='Playlists').click(); return 1")
         let there = until("document.querySelectorAll('.pageView:not([hidden]):not(.left) .wrap article').length > 9",25); sleep(3)
         expect(there != nil,"the list is on the page after \(there ?? -1) s"); shot("playlists")

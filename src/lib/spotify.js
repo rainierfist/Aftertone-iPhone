@@ -8,6 +8,12 @@ const met = JSON.parse(localStorage.getItem('spotify-ids') ?? '{}')
 const named = (name) => name.trim().toLowerCase()
 export const idOf = async (name) => met[named(name)] ?? (await import('./spotify-ids.json')).default[named(name)] ?? ''
 
+/** Ids that came with a search. A name in the list keeps the id it has there. */
+export async function meet(people) {
+  for (const [name, id] of Object.entries(people)) if (!(await idOf(name))) met[named(name)] = id
+  localStorage.setItem('spotify-ids', JSON.stringify(met))
+}
+
 const asked = new Map()
 export const seen = new Map() // answers by artist, so a page returned to has them at once
 /** Resolves with null for artists who cannot be found there. */

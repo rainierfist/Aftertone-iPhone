@@ -19,14 +19,14 @@ const ARTISTS: &str = "EgWKAQIgAWoKEAkQChAFEAMQBA==";
 async fn call(ctx: &Ctx, endpoint: &str, client: (&str, &str), mut body: Value) -> R<Value> {
     body["context"] = json!({ "client": { "clientName": client.0, "clientVersion": client.1, "hl": "en", "gl": "US" } });
     if resting() {
-        return Err("YouTube Music is taking a break".into());
+        return Err("The song search is taking a short break".into());
     }
     let res = ctx.http.post(format!("https://music.youtube.com/youtubei/v1/{endpoint}?prettyPrint=false"))
         .header("Origin", "https://music.youtube.com").timeout(Duration::from_secs(3)).json(&body).send().await;
     let refused = match &res { Ok(r) => matches!(r.status().as_u16(), 403 | 429), Err(e) => e.is_timeout() && !endpoint.starts_with("music/") };
     if refused {
         *REFUSED.lock().unwrap() = Some(Instant::now());
-        return Err("YouTube Music is taking a break".into());
+        return Err("The song search is taking a short break".into());
     }
     res.map_err(|e| e.to_string())?.json().await.map_err(|e| e.to_string())
 }
@@ -110,7 +110,7 @@ async fn page(ctx: &Ctx, name: &str) -> R<Option<Value>> {
     let me = name.trim().to_lowercase();
     let called = |r: &Value| runs(&r["flexColumns"][0]["musicResponsiveListItemFlexColumnRenderer"]["text"]).to_lowercase();
     let id = rows.iter().find(|r| called(r) == me)
-        .or_else(|| rows.first().filter(|r| me.starts_with(&format!("{} ", called(r)))))
+        .or_else(|| rows.first().filter(|r| me.strip_prefix(&called(r)).is_some_and(|rest| rest.starts_with(' ') && !rest.contains(['&', ',']))))
         .and_then(|r| r["navigationEndpoint"]["browseEndpoint"]["browseId"].as_str());
     let Some(id) = id else { return Ok(None) };
     call(ctx, "browse", WEB, json!({ "browseId": id })).await.map(Some)
