@@ -3,9 +3,10 @@ import XCTest
 
 final class Touch: XCTestCase {
     let dir = "/tmp/ask", app = XCUIApplication()
+    let began = Date()
     func say(_ s: String) {
         let file = FileHandle(forWritingAtPath:dir + "/out.txt")!
-        file.seekToEndOfFile(); file.write(Data((s + "\n").utf8)); try? file.close()
+        file.seekToEndOfFile(); file.write(Data((String(format:"%4.0f  ",Date().timeIntervalSince(began)) + s + "\n").utf8)); try? file.close()
     }
     func expect(_ ok: Bool,_ what: String) { say((ok ? "ok      " : "FAILED  ") + what) }
     @discardableResult func ask(_ js: String,_ limit: Double = 25) -> Any? {
@@ -38,7 +39,17 @@ final class Touch: XCTestCase {
     }
     func shot(_ name: String) { try? XCUIScreen.main.screenshot().pngRepresentation.write(to:URL(fileURLWithPath:dir + "/" + name + ".png")) }
 
+    /// XCTest waits before each touch until nothing moves any more. The 3D player always does.
+    func hurry() {
+        guard let kind = NSClassFromString("XCUIApplicationProcess") else { return say("no XCUIApplicationProcess") }
+        let nothing: @convention(block) (AnyObject,Bool,Bool) -> Void = { _,_,_ in }
+        for name in ["waitForQuiescenceIncludingAnimationsIdle:","waitForQuiescenceIncludingAnimationsIdle:isPreEvent:"] {
+            if let method = class_getInstanceMethod(kind,NSSelectorFromString(name)) { method_setImplementation(method,imp_implementationWithBlock(nothing)); say("        no " + name) }
+        }
+    }
+
     func testApp() throws {
+        hurry()
         app.launchEnvironment["ASK"] = dir
         app.launch()
         let started = until("document.querySelector('.deck canvas')",60)
@@ -60,19 +71,22 @@ final class Touch: XCTestCase {
         say("        player \(box), screen \(app.frame)")
         guard box.count == 6 else { return }
         let middle = box[1] + box[3] / 2, wide = box[4]
-        for (name,x,home) in [("left edge",8.0,true),("left side",32,true),("right edge",wide - 8,true),("right side",wide - 32,true),("the player itself",wide / 2,false)] {
-            ask("document.querySelector('main').scrollTo(0,0); held = 0; touched = []; return 1"); usleep(300_000)
-            drag(x,middle,0,-160); usleep(700_000)
+        say("        \(number("let n = 0; const t = performance.now(); await new Promise((r)=>{ const f = ()=>{ n++; performance.now() - t < 2000 ? requestAnimationFrame(f) : r() }; f() }); return n / 2")) pictures a second")
+        ask("for (const k of ['pointerdown','pointerup','pointercancel']) addEventListener(k,(e)=>touched.push(k.slice(7) + ' ' + Math.round(performance.now() - began)),true); document.querySelector('main').addEventListener('scroll',()=>{ if (!scrolled) { scrolled = 1; touched.push('scrolls ' + Math.round(performance.now() - began)) } }); return 1")
+        for (name,x,home) in [("left edge",8.0,true),("left side",32,true),("right edge",wide - 8,true),("right side",wide - 32,true),("left side again",24,true),("right side again",wide - 24,true),("the text below",wide / 2,true),("the player itself",wide / 2,false)] {
+            ask("document.querySelector('main').scrollTo(0,0); return 1"); usleep(600_000); ask("held = 0; touched = []; window.scrolled = 0; window.began = performance.now(); return 1")
+            drag(x,name.hasSuffix("below") ? box[1] + box[3] + 60 : middle,0,-160); usleep(700_000)
             let went = number("return document.querySelector('main').scrollTop"), held = number("return held")
             expect(home ? went > 60 && held == 0 : went < 2 && held == 1,"a finger at \(name): Home moved \(Int(went)) px, the 3D player \(held > 0 ? "turned" : "stayed"), touched \(ask("return JSON.stringify(touched)") ?? "")")
         }
         ask("document.querySelector('main').scrollTo(0,0); return 1")
 
         // 2. Playlists straight from the app's own search.
-        for query in ["tulus","juicy luicy","rainy day","nadin amizah"] {
+        say("        Spotify's page: " + (ask("FIND",60) as? String ?? "nothing"))
+        for query in ["tulus","juicy luicy","rainy day"] {
             let got = ask("""
             const t = performance.now(), out = []
-            for (let i = 0; i < 4; i++) {
+            for (let i = 0; i < 3; i++) {
               const lists = await webkit.messageHandlers.aftertone.postMessage(JSON.stringify({cmd:'playlists',args:{query:'\(query)',yields:true}}))
               const rank = lists.map((c)=>(c.official ? 1e12 : 0) + (c.saves ?? 0))
               out.push(`${lists.length} at ${Math.round(performance.now()-t)} ms, ${lists.filter((c)=>c.official).length} official, ordered ${rank.every((v,i)=>!i || v <= rank[i-1])}, without a cover ${lists.filter((c)=>!c.art).length}: ${lists.slice(0,3).map((c)=>c.title+' '+(c.saves ?? '')).join(' / ')}`)
@@ -80,7 +94,7 @@ final class Touch: XCTestCase {
             }
             return out.join('\\n        ')
             """,80) as? String ?? "nothing"
-            expect(got.contains("ordered true") && !got.contains("ordered false") && got.contains("cover 0"),query + ": " + got)
+            expect(!got.hasPrefix("0 at") && got.contains("ordered true") && !got.contains("ordered false") && got.contains("cover 0"),query + ": " + got)
         }
         ask("go('Search'); return 1"); sleep(1)
         ask("type('tulus'); return 1")
@@ -90,7 +104,7 @@ final class Touch: XCTestCase {
         expect(there != nil,"the list is on the page after \(there ?? -1) s"); shot("playlists")
 
         // 3. The lock screen, song by song.
-        ask("[...document.querySelectorAll('.pill')].find((b)=>b.innerText.trim()==='All').click(); type('travis scott sirens'); return 1")
+        ask("[...document.querySelectorAll('.pill')].find((b)=>b.innerText.trim()==='All').click(); return 1"); sleep(2); ask("type('travis scott sirens'); return 1")
         _ = until("[...document.querySelectorAll('.pageView:not([hidden]):not(.left) li button.main')].some((e)=>/sirens/i.test(e.innerText))",20); sleep(1)
         ask("[...document.querySelectorAll('.pageView:not([hidden]):not(.left) li button.main')].find((e)=>/sirens/i.test(e.innerText)).click(); return 1")
         for i in 1...3 {

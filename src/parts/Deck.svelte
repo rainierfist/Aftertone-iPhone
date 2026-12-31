@@ -587,7 +587,9 @@
     size.observe(host)
     const events = { pointerdown: down, pointermove: move, pointerup: up, pointercancel: up }
     for (const [n, f] of Object.entries(events)) host.addEventListener(n, f)
-    host.addEventListener('touchstart', (e) => { if (drag) e.preventDefault() }, { passive: false }) // or the page would scroll with it
+    // Or the page would scroll with it. iOS holds back every scroll that begins on such an element until the page has
+    // answered, so on Home it leaves the screen's sides free.
+    host.firstElementChild.addEventListener('touchstart', (e) => { if (drag) e.preventDefault() }, { passive: false })
     addEventListener('pointermove', lean)
     document.documentElement.addEventListener('pointerleave', leave)
     document.addEventListener('visibilitychange', wake)
@@ -629,11 +631,13 @@
 {#if failed}
   <Art {track} size="100%" />
 {:else}
-  <div class={['deck', { scrolls: onplay }]} {@attach build} role="img" aria-label={track ? `CD player with ${track.title} by ${track.artist}` : 'CD player, no disc'}></div>
+  <div class={['deck', { scrolls: onplay }]} {@attach build} role="img" aria-label={track ? `CD player with ${track.title} by ${track.artist}` : 'CD player, no disc'}><i></i></div>
 {/if}
 
 <style>
   .deck { position: relative; width: 100%; height: 100%; touch-action: none; }
   .scrolls { touch-action: pan-y; }
+  .deck i { position: absolute; inset: 0; }
+  .scrolls i { inset: 0 44px; }
   .deck :global(canvas) { position: absolute; left: 0; display: block; pointer-events: none; mask: linear-gradient(90deg, transparent, #000 2% 95%, transparent), linear-gradient(#000 93%, transparent); mask-composite: intersect; }
 </style>

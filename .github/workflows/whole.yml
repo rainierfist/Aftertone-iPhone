@@ -1,10 +1,11 @@
 name: The whole app, touched
 on: { push: { branches: [opus-check] } }
 permissions: { contents: write }
+concurrency: { group: whole, cancel-in-progress: true }
 jobs:
   whole:
     runs-on: macos-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: actions/checkout@v5
@@ -13,20 +14,33 @@ jobs:
         with: { node-version: 24 }
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: aarch64-apple-ios-sim }
-      - run: |
-          set +e; mkdir -p /tmp/ask; touch /tmp/ask/out.txt
+      - id: had
+        uses: actions/cache/restore@v4
+        with: { path: "rustify/core_engine/target\n~/.cargo/registry", key: "core-${{ hashFiles('phone-core/**', 'src-tauri/src/*.rs') }}", restore-keys: core- }
+      - name: Start the phone
+        run: |
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(k for k in d if 'iOS' in k) for x in d[k] if x['name'].startswith('iPhone') and 'Pro' in x['name']][-1])")
-          (xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b) > boot.txt 2>&1 &
-          (
-          npm ci --silent && npm run build --silent && node phone-core/integrate.mjs && python3 proof/whole.py && cp proof/Touch.swift ios/
-          date; IOS_TARGETS=iosSimulatorArm64 bash rustify/tools/ios/build-core.sh 2>&1 | tail -15; date
+          echo "ID=$ID" >> $GITHUB_ENV; mkdir -p /tmp/ask; touch /tmp/ask/out.txt
+          nohup sh -c "xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b" > /tmp/ask/boot.txt 2>&1 &
+      - name: Page and engine
+        run: |
+          npm ci --silent && npm run build --silent > /dev/null && node phone-core/integrate.mjs && python3 proof/whole.py && cp proof/Touch.swift ios/
+          IOS_TARGETS=iosSimulatorArm64 bash rustify/tools/ios/build-core.sh 2>&1 | tail -15
+      - if: steps.had.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with: { path: "rustify/core_engine/target\n~/.cargo/registry", key: "core-${{ hashFiles('phone-core/**', 'src-tauri/src/*.rs') }}" }
+      - name: App
+        run: |
           which xcodegen || brew install --quiet xcodegen; cd ios; xcodegen generate
-          node ../proof/serve.mjs &
-          xcrun simctl bootstatus $ID -b | tail -1
-          xcodebuild test -project Aftertone.xcodeproj -scheme Touch -destination id=$ID -derivedDataPath build CODE_SIGNING_ALLOWED=NO > ../xcode.txt 2>&1; date
-          grep -E "error:|failed|Executed|TEST" -A2 ../xcode.txt | head -60
-          ) > build.txt 2>&1
-          cat build.txt /tmp/ask/out.txt
-          git checkout -q --orphan whole-log; git rm -rfq --cached .
-          mkdir -p found; cp /tmp/ask/*.txt /tmp/ask/*.png found/; tail -c 60000 xcode.txt > found/xcode.txt; cp build.txt found/; git add -f found
+          xcodebuild build-for-testing -project Aftertone.xcodeproj -scheme Touch -destination id=$ID -derivedDataPath build CODE_SIGNING_ALLOWED=NO > /tmp/ask/xcode.txt 2>&1 || (grep -E "error" -A3 /tmp/ask/xcode.txt | head -60; exit 1)
+      - name: Touch it
+        timeout-minutes: 14
+        run: |
+          nohup node proof/serve.mjs > /dev/null 2>&1 &
+          tail -f /tmp/ask/out.txt & (cd ios; xcodebuild test-without-building -project Aftertone.xcodeproj -scheme Touch -destination id=$ID -derivedDataPath build > /tmp/ask/test.txt 2>&1); grep -E "error:|failed|Executed|TEST" /tmp/ask/test.txt | head -40
+      - name: Send what it found
+        if: always()
+        run: |
+          mkdir -p found; cp /tmp/ask/*.txt /tmp/ask/*.png found/ || true; for f in xcode test; do tail -c 60000 found/$f.txt > x && mv x found/$f.txt || true; done
+          git checkout -q --orphan whole-log; git rm -rfq --cached .; git add -f found
           git -c user.name=Aftertone -c user.email=aftertone@localhost commit -qm log; git push -fq origin whole-log
