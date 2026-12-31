@@ -161,6 +161,7 @@ final class Music: NSObject {
         return (video,url,await songLength(url),nil)
     }
     private var opus: Opus? // the song playing, when it comes in pieces
+    private var skip: Double? // where a skip goes, until the player is there
 
     private var seconds: Double {
         let t = player.currentTime().seconds
@@ -200,7 +201,9 @@ final class Music: NSObject {
         NotificationCenter.default.addObserver(self,selector:#selector(refresh),name:UIApplication.didBecomeActiveNotification,object:nil)
     }
     private func tick() {
-        opus?.heard = seconds
+        // Until a skip has arrived the player tells the old place, and the pieces it needs would be held back.
+        if let to = skip, abs(seconds - to) < 1.5 { skip = nil }
+        opus?.heard = skip ?? seconds
         let hits = meter?.take() ?? []
         if !hits.isEmpty, UIApplication.shared.applicationState == .active {
             web?.callAsyncJavaScript("window.aftertoneBeat?.(serial, hits)",
@@ -247,8 +250,11 @@ final class Music: NSObject {
     }
     private func seek(_ t:Double) {
         let target = effectiveEnd.map { min(t, $0 - 0.2) } ?? t // so the end is always played into
+        skip = target
         opus?.heard = target
-        player.seek(to:CMTime(seconds:max(0,target),preferredTimescale:600))
+        player.seek(to:CMTime(seconds:max(0,target),preferredTimescale:600)) { [weak self] done in
+            Task { @MainActor in if done, self?.skip == target { self?.skip = nil } }
+        }
     }
     private func next(_ auto:Bool) {
         if auto && mode == "one" { open(index); return }
@@ -293,6 +299,7 @@ final class Music: NSObject {
         if let boundary { player.removeTimeObserver(boundary) }
         boundary = nil
         effectiveEnd = nil
+        skip = nil
         meter = nil
         sound = nil
         status = nil
@@ -340,8 +347,8 @@ final class Music: NSObject {
                         if item.status == .failed {
                             // Every byte arrived and it still failed: Opus itself is refused, so on with AAC.
                             let unplayable = self.opus.map { !$0.lost } ?? false
-                            if unplayable { Opus.refused = true; self.ahead.forgetAll() }
-                            else if again { self.fail("Audio unavailable. Try another song."); return }
+                            if unplayable { self.refuse(i); return }
+                            if again { self.fail("Audio unavailable. Try another song."); return }
                             self.ahead.forget(track) // an address found earlier can have gone stale, as after leaving Wi-Fi
                             self.open(i,again:true)
                         }
@@ -357,6 +364,8 @@ final class Music: NSObject {
                 Task {
                     guard let tracks = try? await item.asset.loadTracks(withMediaType: .audio),
                           let first = tracks.first, self.serial == token, self.player.currentItem === item else { return }
+                    // Without the decoder it would not fail but play silence.
+                    if self.opus != nil, (try? await first.load(.isDecodable)) == false, self.serial == token { self.refuse(i); return }
                     item.audioMix = beat.mix(for: first)
                     let made = await describe(first)
                     if self.serial == token { self.sound = made }
@@ -364,6 +373,12 @@ final class Music: NSObject {
                 if wantsPlay { player.play() }
             } catch { if token == serial { fail(error.localizedDescription) } }
         }
+    }
+    /// This iPhone does not play Opus after all: on with AAC.
+    private func refuse(_ i: Int) {
+        Opus.refused = true
+        ahead.forgetAll()
+        open(i,again:true)
     }
     private func finish(_ token: Int) {
         guard token == serial, wantsPlay else { return }

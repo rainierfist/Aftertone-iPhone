@@ -40,7 +40,7 @@ func engine(_ method: String,_ args: JSON) async throws -> JSONValue {
 func openSource(_ track: JSON, saver: Bool) async throws -> (String,URL,Int,Opus?) {
     let id = track["id"] as! String, server = "http://127.0.0.1:8125/"
     if id == "saved" { return ("",saved,0,nil) }
-    if !Opus.refused { return (id,URL(string:server)!,0,try await Opus(URL(string:server + "song.webm?mime=audio%2Fwebm&song=" + id)!)) }
+    if !Opus.refused && id != "plain" { return (id,URL(string:server)!,0,try await Opus(URL(string:server + "song.webm?mime=audio%2Fwebm&song=" + id)!)) }
     return (id,URL(string:server + "plain.m4a?dur=40.0")!,0,nil)
 }
 
@@ -87,6 +87,7 @@ func openSource(_ track: JSON, saver: Bool) async throws -> (String,URL,Int,Opus
         try! music.command("seek",["time":at])
         let took = await wait(10) { abs($0.time - at) < 1.5 && $0.sounding }
         let heard = await tone(), wanted = tones[Int(at / 10)]
+        if took == nil { say("        state: \(await now()), pieces \(lock.withLock { made })") }
         expect(took != nil && heard == wanted,"\(name): at \(Int(at)) s sounds \(Int(heard)) Hz, wanted \(Int(wanted)), after \(took.map { String(format:"%.2f",$0) } ?? "-") s")
     }
 
@@ -112,6 +113,9 @@ func openSource(_ track: JSON, saver: Bool) async throws -> (String,URL,Int,Opus
 
     func check() async {
         try! music.command("sound",["gains":[Double](repeating:0,count:10),"quiet":-2.0,"watch":true])
+        play(["plain"],0) // the first sound of all takes the simulator long
+        let ready = await playing("plain",30)
+        say("        AAC, the first sound of all: \(ready ?? -1) s")
         play(["one","two"],1)
         let start = await playing("one")
         expect(start != nil,"a song starts, after \(start.map { String(format:"%.2f",$0) } ?? "-") s")
@@ -151,7 +155,8 @@ func openSource(_ track: JSON, saver: Bool) async throws -> (String,URL,Int,Opus
             expect(abs(length - 94.94) < 0.1,"its length is read as \(length) s; iOS says \((try? await asset.load(.duration).seconds) ?? -1)")
         } catch { expect(false,"a download: \(error)") }
         play(["saved"],2)
-        expect(await playing("saved") != nil,"a saved song starts")
+        let kept = await playing("saved")
+        expect(kept != nil,"a saved song starts, after \(kept ?? -1) s")
         await seekAndHear(73,"skip in a saved song")
 
         broken = true
@@ -159,6 +164,6 @@ func openSource(_ track: JSON, saver: Bool) async throws -> (String,URL,Int,Opus
         let other = await playing("three",20)
         try? await Task.sleep(nanoseconds:500_000_000)
         let codec = await now().sound["codec"] as? String ?? "nothing"
-        expect(other != nil && Opus.refused,"when iOS refuses a file it goes on with \(codec), after \(other.map { String(format:"%.2f",$0) } ?? "-") s")
+        expect(other != nil && Opus.refused && codec == "AAC","when iOS refuses a file it goes on with \(codec), after \(other.map { String(format:"%.2f",$0) } ?? "-") s")
     }
 }
