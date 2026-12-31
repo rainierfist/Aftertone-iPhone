@@ -43,6 +43,7 @@ func engine(_ method: String,_ args: JSON) async throws -> JSONValue {
     let even = facts["even"] as! Int, at = Data(base64Encoded:facts["head"] as! String)!.count + parts[i][2] * even
     return JSONValue(value:played[at..<at + parts[i][3] * even].base64EncodedString())
 }
+func pictureFile(_ url: String) -> URL? { nil }
 /// As in App.swift.
 func openSource(_ track: JSON, saver: Bool) async throws -> (String,URL,Int,Opus?) {
     let id = track["id"] as! String, server = "http://127.0.0.1:8125/"

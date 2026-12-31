@@ -1,0 +1,43 @@
+name: Check the Opus player
+on: { push: { branches: [opus-check] } }
+permissions: { contents: write }
+jobs:
+  code:
+    runs-on: macos-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          (
+          echo "== app"; swiftc -typecheck -parse-as-library -sdk $(xcrun --sdk iphoneos --show-sdk-path) -target arm64-apple-ios17.0 -swift-version 5 -import-objc-header stub.h ios/*.swift 2>&1 | grep -E "error|warning" -A3 | head -80
+          echo "== phone"; swiftc -parse-as-library ios/Ahead.swift ios/Faces.swift tests/phone.swift -o check 2>&1 | grep -E "error" -A3 | head -40; ./check
+          ) > code.txt 2>&1 || true
+          cat code.txt
+          git checkout -q --orphan code-log; git rm -rfq --cached .; git add -f code.txt
+          git -c user.name=Aftertone -c user.email=aftertone@localhost commit -qm log; git push -fq origin code-log
+  player:
+    strategy: { fail-fast: false, matrix: { kind: [player, long] } }
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          set +e; date
+          K=${{ matrix.kind }}
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(k for k in d if 'iOS' in k) for x in d[k] if x['name'].startswith('iPhone') and 'Pro' in x['name']][-1])")
+          (xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b) > boot.txt 2>&1 &
+          mkdir -p Proof.app && touch player.txt
+          xcrun --sdk iphonesimulator swiftc -parse-as-library -swift-version 5 -target arm64-apple-ios17.0-simulator -o Proof.app/Proof tests/pieces.swift ios/Music.swift ios/Length.swift ios/Ahead.swift ios/Opus.swift ios/Equalizer.swift > all.txt 2>&1 || true
+          (grep -E "error:|rror" -A3 all.txt; echo ----; grep -vE "warning|^ *[|^]" all.txt | tail -60) > build.txt; cat build.txt; [ -x Proof.app/Proof ] || echo "DONE, not built" > player.txt
+          date; echo built
+          cp proof/Info.plist proof/song.webm proof/song.mp4 proof/song.m4a proof/song.json Proof.app/
+          codesign -s - Proof.app || true
+          node proof/serve.mjs &
+          xcrun simctl bootstatus $ID -b | tail -1
+          xcrun simctl install $ID Proof.app || true
+          xcrun simctl launch $ID com.aftertone.proof "$PWD/player.txt" $([ $K = long ] && echo long) || true
+          for i in $(seq 1 260); do grep -q DONE player.txt && break; sleep 1; done
+          cat build.txt player.txt
+          xcrun simctl spawn $ID log show --last 4m --predicate 'process == "Proof" && messageType == error' --style compact 2>/dev/null | tail -60 > errors.txt || true
+          git checkout -q --orphan ${{ matrix.kind }}-log; git rm -rfq --cached .; git add -f build.txt player.txt errors.txt
+          git -c user.name=Aftertone -c user.email=aftertone@localhost commit -qm log; git push -fq origin ${{ matrix.kind }}-log

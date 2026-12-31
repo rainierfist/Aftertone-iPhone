@@ -63,7 +63,7 @@ fn cards(v: &Value, kind: &'static str) -> Vec<Card> {
         form: c["record_type"].as_str().map(String::from),
         date: c["release_date"].as_str().map(String::from),
         fans: c["fans"].as_u64().unwrap_or(0),
-        url: None,
+        ..Default::default()
     }).collect()
 }
 
@@ -299,12 +299,11 @@ pub async fn artist(ctx: &Ctx, id: u64) -> R<Value> {
     }))
 }
 
-/// Playlists an artist is on, after a radio of their own.
-pub async fn featuring(ctx: &Ctx, id: u64, name: &str, art: &str) -> R<Vec<Card>> {
-    let lists = get(ctx, format!("/artist/{id}/playlists"), &[("limit", "12")]).await?;
+/// A radio of the artist, then the playlists Spotify's page about them shows. `known` is their id there.
+pub async fn featuring(ctx: &Ctx, id: u64, name: &str, art: &str, known: Option<&str>) -> Vec<Card> {
     let mut out = vec![Card { kind: "mix", id, title: format!("{name} radio"), subtitle: "Radio".into(), art: art.into(), ..Default::default() }];
-    out.extend(cards(&lists, "playlist"));
-    Ok(out)
+    if let Some(known) = known { out.extend(crate::links::spotify_around(ctx, known).await) }
+    out
 }
 
 /// The radio of an artist: their songs among ones like them.

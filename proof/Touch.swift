@@ -1,0 +1,148 @@
+// The whole app in the simulator, touched as a finger does. What it finds goes to ASK/out.txt, pictures beside it.
+import XCTest
+
+final class Touch: XCTestCase {
+    let dir = "/tmp/ask", app = XCUIApplication()
+    func say(_ s: String) {
+        let file = FileHandle(forWritingAtPath:dir + "/out.txt")!
+        file.seekToEndOfFile(); file.write(Data((s + "\n").utf8)); try? file.close()
+    }
+    func expect(_ ok: Bool,_ what: String) { say((ok ? "ok      " : "FAILED  ") + what) }
+    @discardableResult func ask(_ js: String,_ limit: Double = 25) -> Any? {
+        let said = dir + "/said.json"
+        try? FileManager.default.removeItem(atPath:said)
+        try! js.write(toFile:dir + "/ask.js",atomically:true,encoding:.utf8)
+        let end = Date().addingTimeInterval(limit)
+        while Date() < end {
+            if let d = FileManager.default.contents(atPath:said), let o = try? JSONSerialization.jsonObject(with:d) as? [String:Any] {
+                if let e = o["said"] as? String, e.hasPrefix("ERROR") { say("        " + e.prefix(300)) }
+                return o["said"]
+            }
+            usleep(20_000)
+        }
+        say("        no answer to " + js.prefix(80))
+        return nil
+    }
+    func number(_ js: String) -> Double { (ask(js) as? NSNumber)?.doubleValue ?? -1 }
+    func until(_ js: String,_ limit: Double) -> Double? {
+        let start = Date()
+        while Date().timeIntervalSince(start) < limit {
+            if (ask("return !!(" + js + ")") as? NSNumber)?.boolValue == true { return Date().timeIntervalSince(start) }
+            usleep(100_000)
+        }
+        return nil
+    }
+    func at(_ x: Double,_ y: Double) -> XCUICoordinate { app.coordinate(withNormalizedOffset:.zero).withOffset(CGVector(dx:x,dy:y)) }
+    func drag(_ x: Double,_ y: Double,_ dx: Double,_ dy: Double,_ speed: XCUIGestureVelocity = 250) {
+        at(x,y).press(forDuration:0.02,thenDragTo:at(x + dx,y + dy),withVelocity:speed,thenHoldForDuration:0.05)
+    }
+    func shot(_ name: String) { try? XCUIScreen.main.screenshot().pngRepresentation.write(to:URL(fileURLWithPath:dir + "/" + name + ".png")) }
+
+    func testApp() throws {
+        app.launchEnvironment["ASK"] = dir
+        app.launch()
+        let started = until("document.querySelector('.deck canvas')",60)
+        say("the page is there after \(started ?? -1) s"); sleep(5)
+        ask("""
+        window.held = 0; window.touched = []
+        const was = HTMLElement.prototype.setPointerCapture
+        HTMLElement.prototype.setPointerCapture = function(id) { if (this.matches('.deck')) held++; return was.call(this,id) }
+        addEventListener('pointerdown',(e)=>touched.push([Math.round(e.clientX),Math.round(e.clientY)]),true)
+        window.err = []; addEventListener('error',(e)=>err.push(e.message)); addEventListener('unhandledrejection',(e)=>err.push(String(e.reason)))
+        window.go = (name) => [...document.querySelectorAll('button')].find((b)=>b.offsetParent && (b.getAttribute('aria-label') === name || b.innerText.trim() === name))?.click()
+        window.type = (text) => { const f = document.getElementById('search'); f.value = text; f.dispatchEvent(new Event('input',{bubbles:true})) }
+        return 1
+        """)
+        shot("home")
+
+        // 1. Home beside the 3D player.
+        let box = ask("const b = document.querySelector('.deck').getBoundingClientRect(); return [b.left,b.top,b.width,b.height,innerWidth,innerHeight]") as? [Double] ?? []
+        say("        player \(box), screen \(app.frame)")
+        guard box.count == 6 else { return }
+        let middle = box[1] + box[3] / 2, wide = box[4]
+        for (name,x,home) in [("left edge",8.0,true),("left side",32,true),("right edge",wide - 8,true),("right side",wide - 32,true),("the player itself",wide / 2,false)] {
+            ask("document.querySelector('main').scrollTo(0,0); held = 0; touched = []; return 1"); usleep(300_000)
+            drag(x,middle,0,-160); usleep(700_000)
+            let went = number("return document.querySelector('main').scrollTop"), held = number("return held")
+            expect(home ? went > 60 && held == 0 : went < 2 && held == 1,"a finger at \(name): Home moved \(Int(went)) px, the 3D player \(held > 0 ? "turned" : "stayed"), touched \(ask("return JSON.stringify(touched)") ?? "")")
+        }
+        ask("document.querySelector('main').scrollTo(0,0); return 1")
+
+        // 2. Playlists straight from the app's own search.
+        for query in ["tulus","juicy luicy","rainy day","nadin amizah"] {
+            let got = ask("""
+            const t = performance.now(), out = []
+            for (let i = 0; i < 4; i++) {
+              const lists = await webkit.messageHandlers.aftertone.postMessage(JSON.stringify({cmd:'playlists',args:{query:'\(query)',yields:true}}))
+              const rank = lists.map((c)=>(c.official ? 1e12 : 0) + (c.saves ?? 0))
+              out.push(`${lists.length} at ${Math.round(performance.now()-t)} ms, ${lists.filter((c)=>c.official).length} official, ordered ${rank.every((v,i)=>!i || v <= rank[i-1])}, without a cover ${lists.filter((c)=>!c.art).length}: ${lists.slice(0,3).map((c)=>c.title+' '+(c.saves ?? '')).join(' / ')}`)
+              if (lists.length >= 20) break
+            }
+            return out.join('\\n        ')
+            """,80) as? String ?? "nothing"
+            expect(got.contains("ordered true") && !got.contains("ordered false") && got.contains("cover 0"),query + ": " + got)
+        }
+        ask("go('Search'); return 1"); sleep(1)
+        ask("type('tulus'); return 1")
+        _ = until("document.querySelector('.pageView:not([hidden]):not(.left) .star')",20)
+        ask("[...document.querySelectorAll('.pill')].find((b)=>b.innerText.trim()==='Playlists').click(); return 1")
+        let there = until("document.querySelectorAll('.pageView:not([hidden]):not(.left) .wrap article').length > 9",25); sleep(3)
+        expect(there != nil,"the list is on the page after \(there ?? -1) s"); shot("playlists")
+
+        // 3. The lock screen, song by song.
+        ask("[...document.querySelectorAll('.pill')].find((b)=>b.innerText.trim()==='All').click(); type('travis scott sirens'); return 1")
+        _ = until("[...document.querySelectorAll('.pageView:not([hidden]):not(.left) li strong')].some((e)=>/sirens/i.test(e.innerText))",20); sleep(1)
+        ask("[...document.querySelectorAll('.pageView:not([hidden]):not(.left) li')].find((e)=>/sirens/i.test(e.innerText)).querySelector('button').click(); return 1")
+        for i in 1...3 {
+            sleep(6)
+            say("        lock screen \(i): \(ask("LOCK lock\(i)") ?? "nothing"), the page plays \(ask("return document.querySelector('section.phone h1, .bar strong, footer strong')?.innerText ?? ''") ?? "")")
+            if i < 3 { ask("go('Next'); return 1"); usleep(150_000); say("        right after the change: \(ask("LOCK change\(i)") ?? "nothing")") }
+        }
+        ask("[...document.querySelectorAll('.pageView:not([hidden]):not(.left) li')].find((e)=>/sirens/i.test(e.innerText)).querySelector('button').click(); return 1"); sleep(3)
+        ask("go('Open player'); return 1"); sleep(3); shot("player")
+
+        // 4. The slider: how far the colour is from the finger, at every picture drawn.
+        let wave = ask("const b = document.querySelector('section.phone .wave').getBoundingClientRect(); return [b.left,b.top,b.width,b.height]") as? [Double] ?? []
+        say("        slider \(wave)")
+        if wave.count == 4 {
+            ask("""
+            window.finger = null; window.rows = []
+            const w = document.querySelector('section.phone .wave')
+            for (const kind of ['pointerdown','pointermove']) addEventListener(kind,(e)=>finger = e.clientX,true)
+            addEventListener('pointerup',()=>finger = null,true)
+            const edge = ()=>{ const b = w.getBoundingClientRect(), cut = parseFloat(getComputedStyle(w.querySelector('.done')).clipPath.match(/inset\\(0px ([\\d.]+)%/)?.[1] ?? 0); return b.left + b.width * (1 - cut / 100) }
+            const look = ()=>{ rows.push([Math.round(performance.now()),finger,edge()]); if (rows.length < 900) requestAnimationFrame(look) }
+            look(); return 1
+            """)
+            let y = wave[1] + wave[3] / 2, from = wave[0] + wave[2] * 0.2, to = wave[0] + wave[2] * 0.7
+            drag(from,y,to - from,0,200); usleep(1_800_000)
+            let said = ask("""
+            const held = rows.filter((r)=>r[1] !== null), after = rows.slice(rows.findLastIndex((r)=>r[1] !== null) + 1)
+            const far = held.slice(2).map((r)=>Math.abs(r[1]-r[2]))
+            return {pictures:held.length,worst:Math.max(...far),mean:far.reduce((a,b)=>a+b,0)/far.length,back:Math.max(0,...after.map((r)=>\(to)-r[2])),time:document.querySelector('section.phone .times span').innerText}
+            """) as? [String:Any] ?? [:]
+            func n(_ k: String) -> Double { (said[k] as? NSNumber)?.doubleValue ?? 999 }
+            expect(n("pictures") > 20 && n("worst") < 14 && n("back") < 8,"the slider: \(said)")
+        }
+
+        // 5. The lyrics.
+        ask("go('Lyrics'); return 1")
+        _ = until("document.querySelector('section.phone .lyrics .scroll button')",25); sleep(1); shot("lyrics")
+        let sheet = "const s = document.querySelector('section.phone .lyrics .scroll'); "
+        let area = ask(sheet + "const b = s.getBoundingClientRect(); return [b.left,b.top,b.width,b.height,s.scrollWidth-s.clientWidth,s.querySelectorAll('button').length]") as? [Double] ?? []
+        say("        lyrics \(area)")
+        if area.count == 6 {
+            ask(sheet + "window.side = 0; const look = ()=>{ side = Math.max(side,Math.abs(s.scrollLeft),Math.abs(scrollX),Math.abs(s.getBoundingClientRect().left-\(area[0]))); if (!window.enough) requestAnimationFrame(look) }; look(); return 1")
+            let y = area[1] + area[3] / 2
+            drag(area[0] + area[2] - 40,y,-220,6); drag(area[0] + 60,y,220,6); usleep(500_000)
+            let side = number("return side")
+            expect(area[4] <= 0 && side < 1,"pulled left and right the lyrics moved \(side) px sideways, \(area[4]) px too wide")
+            let before = number(sheet + "return s.scrollTop"); drag(wide / 2,y,4,-150); usleep(500_000)
+            let after = number(sheet + "return s.scrollTop")
+            expect(abs(after - before) > 60,"pulled up they still scroll: \(Int(after - before)) px")
+            shot("lyrics2")
+        }
+        say("errors on the page: \(ask("return JSON.stringify(err)") ?? "")")
+        say("DONE")
+    }
+}

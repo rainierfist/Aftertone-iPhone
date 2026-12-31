@@ -13,7 +13,7 @@
   import { headline, sized } from '../lib/format.js'
   import Pictures from '../parts/Pictures.svelte'
   import { fold, melt, giveWay } from '../lib/motion.js'
-  import { idOf, onSpotify, seen } from '../lib/spotify.js'
+  import { idOf, onSpotify, seen, featuring, listsOf } from '../lib/spotify.js'
   let { id, seed } = $props()
   let picking = $state(false)
   let whole = $state(false)
@@ -35,7 +35,7 @@
   let listed = $state(true) // its answer comes at once, or else after a search
   $effect(() => {
     if (!data) return
-    const { name, art } = data
+    const { name, art, tracks } = data
     const ask = (cmd, args, set) => {
       const had = recall(cmd, args)
       if (had !== undefined) set(had)
@@ -44,10 +44,12 @@
     there = seen.get(name.trim().toLowerCase())
     if (there === undefined) {
       idOf(name).then((id) => { listed = !!id; setTimeout(() => (late = true), id ? 1200 : 0) })
-      onSpotify(name, data.tracks).then((r) => (there = r))
+      onSpotify(name, tracks).then((r) => (there = r))
     }
     ask('about', { name }, (r) => (about = r))
-    ask('featuring', { id, name, art }, (r) => (lists = r))
+    const had = listsOf(id)
+    lists = had
+    if (!had.length) featuring({ id, name, art }, tracks).then((r) => (lists = r), () => {})
     ask('appears', { name }, (r) => (guest = r))
   })
 
@@ -56,8 +58,6 @@
   const songs = $derived(there?.tracks ?? a?.tracks ?? [])
   const place = (c) => { const i = there?.releases.findIndex((title) => plain(title) === plain(c.title)) ?? -1; return i < 0 ? 99 : i }
   const albums = $derived(there ? a.albums.toSorted((x, y) => place(x) - place(y)) : a?.albums)
-  // Its lists for other countries are left out.
-  const featured = $derived(there?.lists.length ? [...lists.slice(0, 1), ...there.lists.filter((c) => !/deutsch|\d0er\b/i.test(c.title))] : lists)
   const story = $derived(there?.story || about?.story)
   const face = $derived(about?.photo || there?.photo)
   const audience = $derived(there ? `${short(there.listeners)} monthly listeners` : about?.audience)
@@ -97,7 +97,7 @@
         <Tracks tracks={whole ? songs : songs.slice(0, 5)} context={a.name} album={false} ranked {note} />
       </section>{/if}
       {#if albums.length}<Releases items={albums} />{/if}
-      {#if featured.length}<div transition:fold><Cards title="Featuring {a.name}" items={featured} /></div>{/if}
+      {#if lists.length}<div transition:fold><Cards title="Featuring {a.name}" items={lists} /></div>{/if}
       {#if about?.videos?.length}<div transition:fold><Videos title="Music videos" items={about.videos} /></div>{/if}
       {#if story}<section transition:fold>
         <h2>About</h2>

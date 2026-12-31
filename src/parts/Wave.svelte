@@ -1,5 +1,6 @@
 <script>
-  import { player, seek } from '../lib/player.svelte.js'
+  import { player } from '../lib/player.svelte.js'
+  import { scrub } from '../lib/scrub.js'
   import { nav } from '../lib/nav.svelte.js'
   import { clock } from '../lib/format.js'
   let hover = $state(null)
@@ -28,7 +29,7 @@
     <i style:left="{hover * 100}%"></i>
     <output style:left="clamp(24px, {hover * 100}%, calc(100% - 24px))">{clock(hover * player.duration)}</output>
   {/if}
-  <input type="range" min="0" max={player.duration || 1} step="1" value={player.time} disabled={!player.media} aria-label="Position in song" aria-valuetext={clock(player.time)} oninput={(e) => seek(+e.target.value)} />
+  <input type="range" min="0" max={player.duration || 1} step="1" value={player.time} disabled={!player.media} aria-label="Position in song" aria-valuetext={clock(player.time)} {@attach scrub} />
 </div>
 
 <style>
@@ -37,7 +38,7 @@
   path { stroke: color-mix(in oklch, var(--text) 26%, transparent); stroke-width: 2.4; stroke-linecap: round; vector-effect: non-scaling-stroke; transform-box: view-box; }
   .done { stroke: var(--accent); }
   .busy svg { animation: breathe 1.2s ease-in-out infinite alternate; }
-  input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; touch-action: none; }
   .wave:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
   i { position: absolute; inset: 4px auto 4px; width: 1px; background: var(--text); }
   output { position: absolute; top: -26px; transform: translateX(-50%); padding: 3px 8px; border-radius: 6px; background: var(--text); color: var(--bg); font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }

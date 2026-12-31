@@ -5,7 +5,7 @@
 <script>
   import { iphone } from '../lib/iphone.js'
   import { untrack } from 'svelte'
-  import { invoke, desktop, page, recall } from '../lib/api.svelte.js'
+  import { invoke, page } from '../lib/api.svelte.js'
   import Art from '../parts/Art.svelte'
   import Icon from '../parts/Icon.svelte'
   import Recent from '../parts/Recent.svelte'
@@ -16,6 +16,7 @@
   import { afterglow, tapLight } from '../lib/afterglow.js'
   import { giveWay, fold } from '../lib/motion.js'
   import { nav, go } from '../lib/nav.svelte.js'
+  import { featuring, listsOf } from '../lib/spotify.js'
   import { playList } from '../lib/player.svelte.js'
   import { local, library, searched, toast, recents, keepRecent } from '../lib/library.svelte.js'
   let { q, source } = $props()
@@ -38,14 +39,14 @@
   })
   const others = $derived((result?.artists ?? []).filter((a) => a !== star))
   const about = $derived(star && { id: star.id, name: star.title, art: star.art })
-  let lists = $state.raw(untrack(() => (about && recall('featuring', about)) ?? [])) // playlists with that artist
+  let lists = $state.raw(untrack(() => (about ? listsOf(about.id) : []))) // playlists with that artist
   $effect(() => {
     const who = about
-    const had = who && recall('featuring', who)
-    lists = had ?? []
-    if (!who || had) return
+    const had = who ? listsOf(who.id) : []
+    lists = had
+    if (!who || had.length) return
     let live = true
-    page('featuring', who).then((found) => live && (lists = found), () => {})
+    featuring(who, untrack(() => result.tracks)).then((found) => live && (lists = found), () => {})
     return () => (live = false)
   })
 
@@ -64,6 +65,17 @@
     return [...new Map(all.map((t) => [`${t.title}|${t.artist}`.toLowerCase(), t])).values()]
   }
 
+  /** Playlists from Spotify, which leaves out some at random: with few there it is asked again, and the list grows. */
+  async function* listsFor(query) {
+    let had = []
+    for (let i = 0; i < 4 && had.length < 20; i++) {
+      const playlists = await invoke('playlists', { query, yields: true }).catch((e) => { if (i) return []; throw e })
+      if (i && !(playlists[0]?.url && playlists.length > had.length)) continue
+      yield { tracks: [], playlists: (had = playlists) }
+      if (!had[0]?.url) return
+    }
+  }
+
   $effect(() => {
     const id = ++run
     const query = q
@@ -79,10 +91,13 @@
     if (near.length) result = { tracks: near.slice(0, 5) }
     else if (place !== last) result = null
     last = place
-    const ask = place === 'playlists' ? invoke('playlists', {query}).then(playlists=>({tracks:[],playlists})) : place === 'files'
+    const keep = (r) => { if (place !== 'files' && (place !== 'playlists' || r.playlists[0]?.url)) known.set(key, r); if (id === run) result = r }
+    const failed = (e) => id === run && (error = e)
+    if (place === 'playlists') return void (async () => { for await (const r of listsFor(query)) { keep(r); if (id !== run) return known.delete(key) } })().catch(failed)
+    const ask = place === 'files'
       ? Promise.resolve({ tracks: local.tracks.filter(fits) })
       : place === 'all' ? invoke('search', { query }) : invoke('search_source', { source: place, query }).then((tracks) => ({ tracks }))
-    ask.then((r) => { if (place !== 'files') known.set(key, r); if (id === run) result = r }, (e) => id === run && (error = e))
+    ask.then(keep, failed)
   })
   const nothing = $derived(source === 'playlists' ? !result?.playlists?.length : source === 'artists' ? !result?.artists?.length : source === 'albums' ? !result?.albums?.length
     : !result?.tracks.length && (source !== 'all' || (!result?.albums?.length && !result?.artists?.length)))
@@ -102,12 +117,8 @@
     {/each}
   </div>{/if}
   {#if q && nav.typing && source === 'all'}<div transition:fold={{ ms: 240 }}><Suggest {q} /></div>{/if}
-  {#if q && source === 'playlists'}
-    <button class="pill" onclick={() => {
-      if (desktop || iphone) invoke('spotify_search',{query:q}).catch(e=>toast(String(e)))
-      else window.open('https://open.spotify.com/search/'+encodeURIComponent(q)+'/playlists','_blank','noopener')
-    }}>Search Spotify ↗</button>
-    <p class="note" out:giveWay>{iphone ? 'Deezer playlists · YouTube Music fallback' : 'Deezer playlists · Paste a public Spotify playlist link in Search to open it here.'}</p>
+  {#if q && source === 'playlists' && result?.playlists?.length && !result.playlists[0].url}
+    <p class="note" out:giveWay>Spotify did not answer, so these playlists are from {typeof result.playlists[0].id === 'number' ? 'Deezer' : 'YouTube Music'}.</p>
   {/if}
   {#if !q}
     {#if recents().length}<div out:giveWay><Recent /></div>
@@ -115,7 +126,7 @@
   {:else if error}
     <p class="note" out:giveWay>That search did not go through. {error}</p>
   {:else if !result}
-    <p class="note" out:giveWay>Searching…</p>
+    <p class="note" out:giveWay>{source === 'playlists' ? 'Searching Spotify…' : 'Searching…'}</p>
   {:else if nothing}
     <p class="note" out:giveWay>Nothing matches “{q}” here. Try another choice above.</p>
   {:else if ['playlists', 'artists', 'albums'].includes(source)}

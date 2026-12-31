@@ -380,10 +380,22 @@ export function previous() {
   else start(player.index - 1)
 }
 
+let held = false // the listener moves the song by hand, so its own clock does not count
+let wanted = null // where a skip on the iPhone leads; what the player says until it is there does not count either
+/** Shows another moment of the song while a finger is on it. `seek` goes there, `release` forgets it. */
+export function hold(t) { held = true; player.time = t }
+export function release() { held = false; tick() }
+export const playhead = () => (held ? player.time : audio.currentTime)
+export const tick = () => { if (!held && !player.loading) player.time = audio.currentTime }
+
 export function seek(t) {
+  held = false
   if (!player.media) return
-  if (iphone) return native('seek', {time:t}).catch(toast)
-  audio.currentTime = player.time = Math.min(Math.max(0, t), player.duration || 0)
+  player.time = t = Math.min(Math.max(0, t), player.duration || 0)
+  if (!iphone) return void (audio.currentTime = t)
+  wanted = { t, until: performance.now() + 8000 }
+  nativeClock = { time: t, rate: 0, received: performance.now() }
+  return native('seek', {time:t}).catch(toast)
 }
 
 export function toggleShuffle() {
@@ -439,7 +451,7 @@ export function useVersion(page) {
 // Safari counts YouTube's files twice (see ios/Length.swift), so there the length the source states ends the song.
 const doubled = () => player.media?.duration > 0 && audio.duration > player.media.duration * 1.8
 audio.addEventListener('timeupdate', () => {
-  player.time = audio.currentTime
+  tick()
   if (!doubled() || audio.currentTime < player.media.duration) return
   audio.pause()
   audio.currentTime = 0
@@ -489,11 +501,12 @@ if (iphone) window.aftertoneBeat = (serial, hits) => {
 }
 if (iphone) window.aftertoneState = s => {
   if (s.generation !== run || player.queue[s.index]?.id !== s.id) return
-  nativeClock = { time: s.time, rate: s.playing && !s.loading && !s.error ? Number(s.rate) || 0 : 0, received: performance.now() }
+  if (wanted && (s.serial !== lastStart || Math.abs(s.time - wanted.t) < 1.5 || performance.now() > wanted.until)) wanted = null
+  if (!wanted) nativeClock = { time: s.time, rate: s.playing && !s.loading && !s.error ? Number(s.rate) || 0 : 0, received: performance.now() }
   player.index = s.index
   player.playing = s.playing
   player.loading = s.loading
-  player.time = s.time
+  if (!held && !wanted) player.time = s.time
   player.duration = s.duration || current().duration
   if (s.error) { toast(s.error); return }
   if (s.serial === lastStart) {

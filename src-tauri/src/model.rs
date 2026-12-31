@@ -48,6 +48,11 @@ pub struct Card {
     pub url: Option<String>,
     #[serde(skip)]
     pub fans: u64,
+    /// How many saved a playlist on Spotify, and whether Spotify made it itself.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub saves: Option<u64>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub official: bool,
 }
 
 #[derive(Serialize, Clone, Default, Debug)]

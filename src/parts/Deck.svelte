@@ -8,7 +8,7 @@
   import Art from './Art.svelte'
   import { makeTone, tones } from '../lib/tone.js'
   import { isLiked } from '../lib/library.svelte.js'
-  import { player, current, energy, seek, toggle, next, previous, audio } from '../lib/player.svelte.js'
+  import { player, current, energy, seek, toggle, next, previous, hold, release, audio } from '../lib/player.svelte.js'
   import { sized, clock } from '../lib/format.js'
   import { tint } from '../lib/color.js'
   import { made } from '../lib/sound.svelte.js'
@@ -393,7 +393,9 @@
     }
     function down(e) {
       if (!e.isPrimary || drag) return
-      const what = hit(e) ?? (touch ? body : null)
+      // On Home a finger scrolls the page wherever it is not on an object, and always at the screen's sides.
+      const side = onplay && e.pointerType !== 'mouse' && Math.min(e.clientX, innerWidth - e.clientX) < 44
+      const what = side ? null : hit(e) ?? (touch && !onplay ? body : null)
       if (!what) return
       vYaw = 0
       e.preventDefault()
@@ -417,7 +419,7 @@
           drag.a = a
           spin.rotation.z -= d
           drag.to = Math.min(player.duration, Math.max(0, drag.to + (d / (Math.PI * 2)) * 12)) // one turn is 12 seconds
-          player.time = drag.to
+          hold(drag.to)
         } else if (!drag.button) {
           const gain = touch ? 0.013 : 0.009
           yaw = Math.min(1.1, Math.max(-1.1, yaw + dx * gain))
@@ -442,6 +444,7 @@
         button.held = false
         if (tap && e.type === 'pointerup' && track && hit(e) === what) button.act()
       } else if (drag.disc && far > 4) seek(drag.to)
+      else if (drag.disc) release()
       else if (tap && what === jewel && track) flip++
       drag = null
       wake()
@@ -584,6 +587,7 @@
     size.observe(host)
     const events = { pointerdown: down, pointermove: move, pointerup: up, pointercancel: up }
     for (const [n, f] of Object.entries(events)) host.addEventListener(n, f)
+    host.addEventListener('touchstart', (e) => { if (drag) e.preventDefault() }, { passive: false }) // or the page would scroll with it
     addEventListener('pointermove', lean)
     document.documentElement.addEventListener('pointerleave', leave)
     document.addEventListener('visibilitychange', wake)
@@ -625,10 +629,11 @@
 {#if failed}
   <Art {track} size="100%" />
 {:else}
-  <div class="deck" {@attach build} role="img" aria-label={track ? `CD player with ${track.title} by ${track.artist}` : 'CD player, no disc'}></div>
+  <div class={['deck', { scrolls: onplay }]} {@attach build} role="img" aria-label={track ? `CD player with ${track.title} by ${track.artist}` : 'CD player, no disc'}></div>
 {/if}
 
 <style>
   .deck { position: relative; width: 100%; height: 100%; touch-action: none; }
+  .scrolls { touch-action: pan-y; }
   .deck :global(canvas) { position: absolute; left: 0; display: block; pointer-events: none; mask: linear-gradient(90deg, transparent, #000 2% 95%, transparent), linear-gradient(#000 93%, transparent); mask-composite: intersect; }
 </style>

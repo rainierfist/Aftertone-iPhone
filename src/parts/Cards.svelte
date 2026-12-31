@@ -8,6 +8,7 @@
   import { afterglow } from '../lib/afterglow.js'
   import { nav, go } from '../lib/nav.svelte.js'
   let { title, items, wrap = false, tall = false, opened = null } = $props()
+  const short = (n) => Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n)
 
   // A row is drawn as far as it was scrolled, and a window's width beyond. Sixty covers at once were more than an
   // iPhone could hold, and it ended the page.
@@ -82,6 +83,7 @@
             <Art url={c.art} size="100%" round={c.kind === 'artist'} artist={c.kind === 'artist' ? c.title : ''} lean={!tall} />
             <strong class="clip">{c.title}</strong>
             <span class="clip dim">{c.subtitle}</span>
+            {#if c.saves}<small class="clip dim">{short(c.saves)} saves</small>{/if}
           </button>
           <button class="play" onclick={(e) => { afterglow(e.currentTarget.parentElement, e); play(c) }} aria-label="Play {c.title}"><Icon name="play" /></button>
         </article>

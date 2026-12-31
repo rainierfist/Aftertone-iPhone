@@ -1,0 +1,32 @@
+name: The whole app, touched
+on: { push: { branches: [opus-check] } }
+permissions: { contents: write }
+jobs:
+  whole:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with: { repository: PabloSoage/Rustify, ref: dfe67e5c9d74fc5686acca15fa1b419a3b04c7f0, path: rustify, persist-credentials: false }
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: aarch64-apple-ios-sim }
+      - run: |
+          set +e; mkdir -p /tmp/ask; touch /tmp/ask/out.txt
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(k for k in d if 'iOS' in k) for x in d[k] if x['name'].startswith('iPhone') and 'Pro' in x['name']][-1])")
+          (xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b) > boot.txt 2>&1 &
+          (
+          npm ci --silent && npm run build --silent && node phone-core/integrate.mjs && python3 proof/whole.py && cp proof/Touch.swift ios/
+          date; IOS_TARGETS=iosSimulatorArm64 bash rustify/tools/ios/build-core.sh 2>&1 | tail -15; date
+          which xcodegen || brew install --quiet xcodegen; cd ios; xcodegen generate
+          node ../proof/serve.mjs &
+          xcrun simctl bootstatus $ID -b | tail -1
+          xcodebuild test -project Aftertone.xcodeproj -scheme Touch -destination id=$ID -derivedDataPath build CODE_SIGNING_ALLOWED=NO > ../xcode.txt 2>&1; date
+          grep -E "error:|failed|Executed|TEST" -A2 ../xcode.txt | head -60
+          ) > build.txt 2>&1
+          cat build.txt /tmp/ask/out.txt
+          git checkout -q --orphan whole-log; git rm -rfq --cached .
+          mkdir -p found; cp /tmp/ask/*.txt /tmp/ask/*.png found/; tail -c 60000 xcode.txt > found/xcode.txt; cp build.txt found/; git add -f found
+          git -c user.name=Aftertone -c user.email=aftertone@localhost commit -qm log; git push -fq origin whole-log

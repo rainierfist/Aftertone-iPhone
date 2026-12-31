@@ -91,7 +91,7 @@ export function searched(artist) {
   save('searched')
 }
 
-const same = (a, b) => a.kind === b.kind && (a.track ? a.track.id === b.track.id : a.id === b.id)
+const same = (a, b) => a.kind === b.kind && (a.track ? a.track.id === b.track.id : (a.url ?? a.id) === (b.url ?? b.id))
 /** Recent searches. Artists looked for before the app kept them make the start. */
 export const recents = () => library.recent ?? library.searched.map(({ id, name }) => ({ kind: 'artist', id, title: name, subtitle: 'Artist', art: '' }))
 export function keepRecent(item) {
