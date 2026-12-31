@@ -5,7 +5,7 @@ This is source for a standalone iOS 17+ app. The Windows build does not produce 
 ## Build from Windows
 
 1. Extract Aftertone-iPhone-source.zip into a new folder. Open that folder in Windows Terminal. It should contain package.json, ios, public, src, tests and .github. Keep the hidden .github directory.
-2. On GitHub create an empty **private** repository called Aftertone-iPhone without a README. GitHub-hosted macOS jobs consume Actions minutes, so check your account's allowance before running.
+2. On GitHub create an empty repository called Aftertone-iPhone without a README. Builds on GitHub's Macs are free without a limit while the repository is public; in a private one they use up the account's Actions minutes. Never commit credentials, signing files, music or personal data.
 3. In PowerShell, replace YOURNAME with your GitHub username and run these commands inside the extracted folder.
 
 ```powershell
@@ -36,7 +36,7 @@ Sign in to GitHub when prompted. If Git asks for a name and email, set git confi
 
 ## Implementation and limits
 
-The Swift host bundles the Svelte interface and uses AVPlayer, AVAudioSession and MPRemoteCommandCenter. The workflow links the GPL-3.0-only Rust engine from [Rustify](https://github.com/PabloSoage/Rustify/tree/dfe67e5c9d74fc5686acca15fa1b419a3b04c7f0), built with its iOS script. Keep this personal build private. Review Rustify's license and corresponding source requirements before redistributing a linked build.
+The Swift host bundles the Svelte interface and uses AVPlayer, AVAudioSession and MPRemoteCommandCenter. The workflow links the GPL-3.0-only Rust engine from [Rustify](https://github.com/PabloSoage/Rustify/tree/dfe67e5c9d74fc5686acca15fa1b419a3b04c7f0), built with its iOS script. The repository is public since 31 December 2026. Review Rustify's license and corresponding source requirements before redistributing a linked build.
 
 Search and AAC playback depend on YouTube Music and YouTube availability. Regional restrictions, unavailable formats, service changes and rate limits can prevent playback or downloads. LRCLIB supplies timed lyrics where available. Desktop video, external service link imports, the local word timing model, audio-derived waveform and beat analysis are not ported. Lock-screen commands operate the native queue. Additional radio batches require the interface to be active.
 

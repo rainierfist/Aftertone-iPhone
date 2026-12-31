@@ -317,7 +317,7 @@ mod tests {
                 assert_eq!(out.len(), song["size"].as_u64().unwrap() as usize);
                 println!("{} {} parts, {} s", file.display(), song["parts"].as_array().unwrap().len(), song["seconds"]);
                 std::fs::write(file.with_extension("mp4"), out).unwrap();
-                std::fs::write(file.with_extension("json"), song.to_string()).unwrap(); // for tests/opus.swift
+                std::fs::write(file.with_extension("json"), song.to_string()).unwrap(); // for tests/pieces.swift
             }
         }
     }
