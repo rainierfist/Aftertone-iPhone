@@ -1,6 +1,6 @@
 // The iPhone's player with an Opus song that comes in pieces, in the simulator on GitHub's Mac (see CLAUDE-HANDOFF.md).
 // The song is ten seconds of each tone in `tones`, so what is heard says where in the song the player is.
-// song.webm, song.json and song.mp4 come from the test `real_songs` in phone-core/src/opus.rs, plain.m4a is the same as AAC.
+// song.webm, .json, .mp4 (played) and .m4a (saved) come from the test `real_songs` in phone-core/src/opus.rs, plain.m4a is AAC.
 import UIKit
 import AVFoundation
 import WebKit
@@ -14,7 +14,7 @@ struct JSONValue: @unchecked Sendable { let value: Any }
 
 let tones: [Double] = [125,250,500,1000,2000,4000,8000,16000,64,500]
 func given(_ name: String) -> Data { try! Data(contentsOf:Bundle.main.url(forResource:name,withExtension:nil)!) }
-let webm = given("song.webm"), mp4 = given("song.mp4"), facts = try! JSONSerialization.jsonObject(with:given("song.json")) as! JSON
+let webm = given("song.webm"), played = given("song.mp4"), kept = given("song.m4a"), facts = try! JSONSerialization.jsonObject(with:given("song.json")) as! JSON
 let saved = files.temporaryDirectory.appendingPathComponent("saved.m4a")
 let files = FileManager.default
 var broken = false // hands the player a file it cannot play
@@ -31,10 +31,17 @@ func engine(_ method: String,_ args: JSON) async throws -> JSONValue {
         song["head"] = head.base64EncodedString()
         return JSONValue(value:song)
     }
-    let nth = args["nth"] as! Int, part = (facts["parts"] as! [[Int]])[nth - 1]
-    guard data == webm[part[0]..<part[1]] else { throw Problem.message("wrong bytes for piece \(nth)") }
-    lock.withLock { made.append(nth) }
-    return JSONValue(value:mp4[part[2]..<part[2] + part[3]].base64EncodedString())
+    let parts = facts["parts"] as! [[Int]]
+    guard let i = parts.firstIndex(where:{ data == webm[$0[0]..<$0[1]] }) else { throw Problem.message("not a piece") }
+    if let nth = args["nth"] as? Int {
+        guard nth == i + 1, args["packet"] as? Int == parts[i][2], args["size"] as? Int == parts[i][4] else { throw Problem.message("wrong facts") }
+        let at = Data(base64Encoded:facts["savedHead"] as! String)!.count + parts[..<i].reduce(0) { $0 + $1[4] }
+        return JSONValue(value:kept[at..<at + parts[i][4]].base64EncodedString())
+    }
+    guard args["count"] as? Int == parts[i][3] else { throw Problem.message("wrong facts") }
+    lock.withLock { made.append(i + 1) }
+    let even = facts["even"] as! Int, at = Data(base64Encoded:facts["head"] as! String)!.count + parts[i][2] * even
+    return JSONValue(value:played[at..<at + parts[i][3] * even].base64EncodedString())
 }
 /// As in App.swift.
 func openSource(_ track: JSON, saver: Bool) async throws -> (String,URL,Int,Opus?) {
@@ -83,10 +90,11 @@ func openSource(_ track: JSON, saver: Bool) async throws -> (String,URL,Int,Opus
     func playing(_ id: String,_ limit: Double = 15) async -> Double? {
         await wait(limit) { $0.id == id && $0.sounding }
     }
+    /// Skips there and listens once the song really goes on from there.
     func seekAndHear(_ at: Double,_ name: String) async {
         try! music.command("seek",["time":at])
-        let took = await wait(10) { abs($0.time - at) < 1.5 && $0.sounding }
-        let heard = await tone(), wanted = tones[Int(at / 10)]
+        let took = await wait(10) { $0.time > at + 0.2 && $0.time < at + 3 && $0.sounding }
+        let heard = await tone(), wanted = tones[Int((at + 1) / 10)]
         if took == nil { say("        state: \(await now()), pieces \(lock.withLock { made })") }
         expect(took != nil && heard == wanted,"\(name): at \(Int(at)) s sounds \(Int(heard)) Hz, wanted \(Int(wanted)), after \(took.map { String(format:"%.2f",$0) } ?? "-") s")
     }
@@ -111,7 +119,29 @@ func openSource(_ track: JSON, saver: Bool) async throws -> (String,URL,Int,Opus
         return true
     }
 
+    /// A song left alone from beginning to end, and one that stays paused for long.
+    func checkLong() async {
+        try! music.command("sound",["gains":[Double](repeating:0,count:10),"quiet":-2.0,"watch":true])
+        play(["one","two","three"],1)
+        _ = await playing("one",30)
+        for (i,wanted) in tones.enumerated() where i < 9 {
+            _ = await wait(12) { $0.id == "one" && $0.time > Double(i) * 10 + 2 }
+            let at = await now().time, heard = await tone()
+            expect(heard == wanted && at < Double(i) * 10 + 4,"played on to \(Int(at)) s: \(Int(heard)) Hz, wanted \(Int(wanted)), \(lock.withLock { made.count }) pieces")
+        }
+        let next = await playing("two",20)
+        expect(next != nil,"the next song follows")
+        try! music.command("toggle",[:])
+        try? await Task.sleep(nanoseconds:45_000_000_000)
+        try! music.command("toggle",[:])
+        let on = await playing("two",10), heard = await tone()
+        expect(on != nil && heard == 125,"after 45 s of silence it goes on, after \(on ?? -1) s, with \(Int(heard)) Hz")
+        await seekAndHear(73,"and skips far")
+        await seekAndHear(5,"and back")
+    }
+
     func check() async {
+        if CommandLine.arguments.count > 2 { return await checkLong() }
         try! music.command("sound",["gains":[Double](repeating:0,count:10),"quiet":-2.0,"watch":true])
         play(["plain"],0) // the first sound of all takes the simulator long
         let ready = await playing("plain",30)
@@ -132,8 +162,18 @@ func openSource(_ track: JSON, saver: Bool) async throws -> (String,URL,Int,Opus
         expect(pieces.count <= 7,"only what is near is fetched: pieces \(pieces.sorted())")
 
         await seekAndHear(33,"skip on")
+        play(["early"],4)
+        _ = await playing("early")
+        await seekAndHear(83,"skip far, right after the start")
+        play(["gone"],5)
+        _ = await playing("gone")
+        _ = try? await URLSession.shared.data(from:URL(string:"http://127.0.0.1:8125/gap")!)
+        await seekAndHear(83,"skip far while the connection is gone for 3 s")
+        play(["again","two"],6)
+        _ = await playing("again")
         await seekAndHear(73,"skip far, highest treble")
         await seekAndHear(13,"skip back")
+        await seekAndHear(69.9,"skip to the last moment of a piece")
         await seekAndHear(63,"skip on again")
         // A gap in the connection: the server says nothing useful for three seconds.
         _ = try? await URLSession.shared.data(from:URL(string:"http://127.0.0.1:8125/gap")!)
@@ -147,20 +187,20 @@ func openSource(_ track: JSON, saver: Bool) async throws -> (String,URL,Int,Opus
 
         do {
             let whole = try await Opus(URL(string:"http://127.0.0.1:8125/song.webm?mime=audio%2Fwebm")!).whole()
-            expect(whole == mp4,"a download has every byte: \(whole.count)")
+            expect(whole == kept,"a download has every byte: \(whole.count)")
             try whole.write(to:saved)
             let asset = AVURLAsset(url:saved)
             expect((try? await asset.load(.isPlayable)) == true,"the saved .m4a can be played")
             let length = await songLength(saved) ?? -1
             expect(abs(length - 94.94) < 0.1,"its length is read as \(length) s; iOS says \((try? await asset.load(.duration).seconds) ?? -1)")
         } catch { expect(false,"a download: \(error)") }
-        play(["saved"],2)
-        let kept = await playing("saved")
-        expect(kept != nil,"a saved song starts, after \(kept ?? -1) s")
+        play(["saved"],7)
+        let own = await playing("saved")
+        expect(own != nil,"a saved song starts, after \(own ?? -1) s")
         await seekAndHear(73,"skip in a saved song")
 
         broken = true
-        play(["three"],3)
+        play(["three"],8)
         let other = await playing("three",20)
         try? await Task.sleep(nanoseconds:500_000_000)
         let codec = await now().sound["codec"] as? String ?? "nothing"

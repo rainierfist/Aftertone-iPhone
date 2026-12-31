@@ -161,7 +161,6 @@ final class Music: NSObject {
         return (video,url,await songLength(url),nil)
     }
     private var opus: Opus? // the song playing, when it comes in pieces
-    private var skip: Double? // where a skip goes, until the player is there
 
     private var seconds: Double {
         let t = player.currentTime().seconds
@@ -201,9 +200,7 @@ final class Music: NSObject {
         NotificationCenter.default.addObserver(self,selector:#selector(refresh),name:UIApplication.didBecomeActiveNotification,object:nil)
     }
     private func tick() {
-        // Until a skip has arrived the player tells the old place, and the pieces it needs would be held back.
-        if let to = skip, abs(seconds - to) < 1.5 { skip = nil }
-        opus?.heard = skip ?? seconds
+        opus?.heard = seconds
         let hits = meter?.take() ?? []
         if !hits.isEmpty, UIApplication.shared.applicationState == .active {
             web?.callAsyncJavaScript("window.aftertoneBeat?.(serial, hits)",
@@ -250,11 +247,8 @@ final class Music: NSObject {
     }
     private func seek(_ t:Double) {
         let target = effectiveEnd.map { min(t, $0 - 0.2) } ?? t // so the end is always played into
-        skip = target
         opus?.heard = target
-        player.seek(to:CMTime(seconds:max(0,target),preferredTimescale:600)) { [weak self] done in
-            Task { @MainActor in if done, self?.skip == target { self?.skip = nil } }
-        }
+        player.seek(to:CMTime(seconds:max(0,target),preferredTimescale:600))
     }
     private func next(_ auto:Bool) {
         if auto && mode == "one" { open(index); return }
@@ -299,7 +293,6 @@ final class Music: NSObject {
         if let boundary { player.removeTimeObserver(boundary) }
         boundary = nil
         effectiveEnd = nil
-        skip = nil
         meter = nil
         sound = nil
         status = nil
@@ -367,8 +360,10 @@ final class Music: NSObject {
                     // Without the decoder it would not fail but play silence.
                     if self.opus != nil, (try? await first.load(.isDecodable)) == false, self.serial == token { self.refuse(i); return }
                     item.audioMix = beat.mix(for: first)
-                    let made = await describe(first)
-                    if self.serial == token { self.sound = made }
+                    var made = await describe(first)
+                    guard self.serial == token else { return }
+                    if let opus = self.opus { made?["kbps"] = opus.kbps } // as it was sent, without what fills it up
+                    self.sound = made
                 }
                 if wantsPlay { player.play() }
             } catch { if token == serial { fail(error.localizedDescription) } }
