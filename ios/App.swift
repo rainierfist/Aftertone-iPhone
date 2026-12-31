@@ -14,17 +14,24 @@ enum Problem: LocalizedError {
     }
 }
 
+/// The engine holds its thread until it has the answer. Swift has only as many threads for tasks as the phone has
+/// cores, and web pages wait for them too, so the engine works on threads of its own.
+private let engineRoom = DispatchQueue(label:"engine",qos:.userInitiated,attributes:.concurrent)
 func engine(_ method: String, _ args: JSON) async throws -> JSONValue {
-    try await Task.detached(priority: .userInitiated) {
-        let input = String(decoding: try JSONSerialization.data(withJSONObject: args), as: UTF8.self)
-        guard let ptr = rustify_call(method,input) else { throw Problem.message("Engine unavailable") }
-        defer { rustify_free(ptr) }
-        let value = try JSONSerialization.jsonObject(with: Data(String(cString:ptr).utf8), options:.fragmentsAllowed)
-        if let obj = value as? JSON, obj["success"] as? Bool == false {
-            throw Problem.message("Music service unavailable. Try another track.")
+    let input = String(decoding: try JSONSerialization.data(withJSONObject: args), as: UTF8.self)
+    return try await withCheckedThrowingContinuation { done in
+        engineRoom.async {
+            done.resume(with:Result {
+                guard let ptr = rustify_call(method,input) else { throw Problem.message("Engine unavailable") }
+                defer { rustify_free(ptr) }
+                let value = try JSONSerialization.jsonObject(with: Data(String(cString:ptr).utf8), options:.fragmentsAllowed)
+                if let obj = value as? JSON, obj["success"] as? Bool == false {
+                    throw Problem.message("Music service unavailable. Try another track.")
+                }
+                return JSONValue(value: value)
+            })
         }
-        return JSONValue(value: value)
-    }.value
+    }
 }
 struct JSONValue: @unchecked Sendable { let value: Any }
 

@@ -38,7 +38,9 @@ try {
     const reply = async (cmd,args)=>{
       asked.push([cmd,args])
       if (cmd==='official') { await new Promise(r=>setTimeout(r,slow)); return [{id:'1'}] }
-      if (cmd==='official_cards') return /cintailah/i.test(args.query) ? [{kind:'album',id:ID.love,title:'Cintailah Cinta',by:'Dewa'}] : [{}]
+      if (cmd==='search' && args.query==='pupus') return {...answer.search,artists:[{...artist,id:5,title:'Pupus'}]}
+      if (cmd==='spotify_cards' && !args.found.length) return []
+      if (cmd==='official_cards') return args.query==='pupus' ? [] : /cintailah/i.test(args.query) ? [{kind:'album',id:ID.love,title:'Cintailah Cinta',by:'Dewa'}] : [{}]
       if (cmd==='official_songs') return /panjang/.test(args.query) ? long.map(({id})=>({id})) : []
       if (cmd==='settle' && args.rows.length>1) return {tracks:[...long,...quick],people:{}}
       if (cmd==='spotify_page') throw new Error('no answer')
@@ -97,6 +99,10 @@ try {
     // A long official list leaves out what only others know, and is asked for again when it gave way to another search.
     await page.locator('#search').fill('panjang'); await shown.locator('li',{hasText:'Panjang 24'}).waitFor(); await page.waitForTimeout(600)
     check(!(await titles()).some(t=>/Pupus|Milikmu/.test(t)) && (await titles()).length===25,on+'a long list is official down to its end: '+(await titles()).length)
+
+    // Someone unknown who has the name of the song asked for does not stand on top of it.
+    await page.locator('#search').fill('pupus'); await shown.locator('li',{hasText:'Pupus'}).first().waitFor(); await page.waitForTimeout(700)
+    check(await shown.locator('.star').count()===0,on+'an artist who only shares the song\'s name is not on top')
 
     // A song was started before the official order came: nothing moves under the pointer.
     slow = 2500

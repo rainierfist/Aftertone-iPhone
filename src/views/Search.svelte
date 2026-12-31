@@ -48,7 +48,10 @@
   const star = $derived.by(() => {
     const top = result?.artists?.[0]
     const [asked, name] = [plain(q), plain(top?.title ?? '')]
-    return name && asked && (asked.includes(name) || name.startsWith(asked)) ? top : null
+    if (!name || !asked || !(asked.includes(name) || name.startsWith(asked))) return null
+    // Someone who only shares a name with the song asked for does not.
+    const first = result.tracks.slice(0, 5)
+    return first.some((t) => plain(t.title) === name) && !first.some((t) => plain(t.artist).includes(name)) ? null : top
   })
   const others = $derived((result?.artists ?? []).filter((a) => a !== star))
   const home = $derived(star?.url)

@@ -1,7 +1,7 @@
 name: The whole app, touched
-on: { push: { branches: [opus-check] } }
+on: { push: { branches: [opus-final] } }
 permissions: { contents: write }
-concurrency: { group: whole, cancel-in-progress: true }
+concurrency: { group: final, cancel-in-progress: true }
 jobs:
   whole:
     runs-on: macos-latest
@@ -39,6 +39,7 @@ jobs:
           nohup node proof/serve.mjs > /dev/null 2>&1 &
           nohup xcrun simctl spawn $ID log stream --level info --style compact --predicate 'subsystem == "com.apple.WebKit" AND (eventMessage CONTAINS "rovisional" OR eventMessage CONTAINS "loadRequest" OR eventMessage CONTAINS "SafeBrowsing" OR eventMessage CONTAINS[c] "policy" OR eventMessage CONTAINS "main frame" OR eventMessage CONTAINS "InterceptNavigation" OR eventMessage CONTAINS "NetworkProcess" OR eventMessage CONTAINS "suspend")' > /tmp/ask/web.txt 2>&1 &
           (N=0; while [ $N -lt 4 ]; do sleep 1; [ -f /tmp/ask/alive ] || continue; AGE=$(( $(date +%s) - $(stat -f %m /tmp/ask/alive) )); [ $AGE -lt 4 ] && continue; P=$(cat /tmp/ask/alive); N=$((N+1)); echo "        the app has not moved for $AGE s, $(ps -p $P -o pid=,%cpu=,state= || echo it is gone)" >> /tmp/ask/out.txt; sample $P 2 -file /tmp/ask/sample$N.txt > /dev/null 2>&1; sleep 8; done) &
+          (while true; do sleep 0.5; [ -f /tmp/ask/sampleme ] || continue; N=$(cat /tmp/ask/sampleme); rm /tmp/ask/sampleme; sample $(cat /tmp/ask/alive) 2 -file /tmp/ask/stuck$N.txt > /dev/null 2>&1; ps aux | sort -rnk3 | head -25 > /tmp/ask/busy$N.txt; done) &
           tail -f /tmp/ask/out.txt & (cd ios; xcodebuild test-without-building -project Aftertone.xcodeproj -scheme Touch -destination id=$ID -derivedDataPath build > /tmp/ask/test.txt 2>&1); grep -E "error:|failed|Executed|TEST" /tmp/ask/test.txt | head -40
       - name: Send what it found
         if: always()
@@ -47,5 +48,5 @@ jobs:
           xcrun simctl spawn $ID log show --last 12m --predicate '(process == "Aftertone" && messageType >= error) || eventMessage CONTAINS "com.aftertone.iphone"' --style compact 2>/dev/null | tail -400 > found/log.txt || true
           gzip -9 -c found/web.txt | head -c 8000000 > found/web.gz; rm -f found/web.txt
           for f in xcode test; do tail -c 60000 found/$f.txt > x && mv x found/$f.txt || true; done
-          git checkout -q --orphan whole-log; git rm -rfq --cached .; git add -f found
-          git -c user.name=Aftertone -c user.email=aftertone@localhost commit -qm log; git push -fq origin whole-log
+          git checkout -q --orphan final-log; git rm -rfq --cached .; git add -f found
+          git -c user.name=Aftertone -c user.email=aftertone@localhost commit -qm log; git push -fq origin final-log

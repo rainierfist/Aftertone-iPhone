@@ -227,7 +227,9 @@ final class Touch: XCTestCase {
         // 5. The same once more, with the player open and a song playing.
         say("        it is \(Date())")
         playlists(["tulus"])
-        say("        " + (ask("TRY",90) as? String ?? "no answer"))
+        let new = ask("TRY",60) as? String ?? "no answer"
+        expect(!new.contains("then nothing") && new != "no answer","new web pages still open: " + new)
+        if new.contains("then nothing") { try? "1".write(toFile:dir + "/sampleme",atomically:true,encoding:.utf8); sleep(9) } // whole.yml writes down what every thread does
         playlists(["rainy day"])
         official([("risalah hati","Risalah Hati","Bintang Lima"),("tulus monokrom","Monokrom","Monokrom")])
         say("        songs settled: \(ask("return localStorage.getItem('releases')") ?? "")")
