@@ -28,7 +28,8 @@ extension Screen {
                     } else {
                         do { said = try await web.callAsyncJavaScript(text,arguments:[:],in:nil,contentWorld:.page) ?? NSNull() } catch { said = "ERROR \(error)" }
                     }
-                    let data = (try? JSONSerialization.data(withJSONObject:["said":said])) ?? Data("{\"said\":\"?\"}".utf8)
+                    // A number that is none ends the whole app here, past any `try`.
+                    let whole = ["said":said], data = (JSONSerialization.isValidJSONObject(whole) ? try? JSONSerialization.data(withJSONObject:whole) : nil) ?? Data("{\"said\":\"?\"}".utf8)
                     try? data.write(to:URL(fileURLWithPath:dir + "/said.json"),options:.atomic)
                 }
                 try? await Task.sleep(nanoseconds:20_000_000)

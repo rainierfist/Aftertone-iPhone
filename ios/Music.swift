@@ -134,8 +134,9 @@ private final class BeatMeter {
     }
 }
 
-/// A song's cover, from the listener's own photos or from its address, which names the size.
-private func picture(_ track: JSON,_ px: Int) async -> UIImage? {
+/// A song's cover, from the listener's own photos or from its address, which names the size. A connection that hangs is
+/// given up soon, and `again` does not go through it once more.
+private func picture(_ track: JSON,_ px: Int,again: Bool) async -> UIImage? {
     var url = track["art"] as? String ?? ""
     if url.isEmpty, let id = track["id"] as? String, id.hasPrefix("sp:") {
         url = (try? await engine("aftertone",["cmd":"spotify_art","id":String(id.dropFirst(3))]))?.value as? String ?? ""
@@ -144,7 +145,10 @@ private func picture(_ track: JSON,_ px: Int) async -> UIImage? {
     for (size,wanted) in [("/\\d+x\\d+(-|bb)","/\(px)x\(px)$1"),("=w\\d+-h\\d+","=w\(px)-h\(px)")] {
         url = url.replacingOccurrences(of:size,with:wanted,options:.regularExpression)
     }
-    guard let place = URL(string:url), place.scheme == "https", let (data,_) = try? await URLSession.shared.data(from:place) else { return nil }
+    let session = again ? URLSession(configuration:.ephemeral) : .shared
+    defer { if again { session.finishTasksAndInvalidate() } }
+    guard let place = URL(string:url), place.scheme == "https",
+          let (data,_) = try? await session.data(for:URLRequest(url:place,timeoutInterval:8)) else { return nil }
     return UIImage(data:data)
 }
 /// Out here because the lock screen asks for the picture on a thread of its own.
@@ -420,7 +424,7 @@ final class Music: NSObject {
             for wait: UInt64 in [0,3,10,30] {
                 try? await Task.sleep(nanoseconds:wait * 1_000_000_000)
                 guard cover?.song == id else { return }
-                let image = await picture(track,ahead.saver ? 400 : 800)
+                let image = await picture(track,ahead.saver ? 400 : 800,again:wait > 0)
                 guard cover?.song == id else { return }
                 if let image {
                     cover = (id,artwork(image))

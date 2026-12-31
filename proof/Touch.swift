@@ -101,17 +101,18 @@ final class Touch: XCTestCase {
             ask("""
             window.finger = null; window.rows = []
             const w = document.querySelector('section.phone .wave')
-            for (const kind of ['pointerdown','pointermove']) addEventListener(kind,(e)=>finger = e.clientX,true)
+            for (const kind of ['pointerdown','pointermove']) addEventListener(kind,(e)=>{ finger = e.clientX; if (!rows.length) look() },true)
             addEventListener('pointerup',()=>finger = null,true)
             const edge = ()=>{ const b = w.getBoundingClientRect(), cut = parseFloat(getComputedStyle(w.querySelector('.done')).clipPath.match(/inset\\(0px ([\\d.]+)%/)?.[1] ?? 0); return b.left + b.width * (1 - cut / 100) }
-            const look = ()=>{ rows.push([Math.round(performance.now()),finger,edge()]); if (rows.length < 900) requestAnimationFrame(look) }
-            look(); return 1
+            function look() { rows.push([Math.round(performance.now()),finger,edge()]); if (rows.length < 900) requestAnimationFrame(look) }
+            return 1
             """)
             let y = wave[1] + wave[3] / 2, from = wave[0] + wave[2] * 0.2, to = wave[0] + wave[2] * 0.7
             drag(from,y,to - from,0,200); usleep(1_800_000)
             let said = ask("""
             const held = rows.filter((r)=>r[1] !== null), after = rows.slice(rows.findLastIndex((r)=>r[1] !== null) + 1)
             const far = held.slice(2).map((r)=>Math.abs(r[1]-r[2]))
+            if (!far.length) return {pictures:0,rows:rows.length}
             return {pictures:held.length,worst:Math.max(...far),mean:far.reduce((a,b)=>a+b,0)/far.length,back:Math.max(0,...after.map((r)=>\(to)-r[2])),time:document.querySelector('section.phone .times span').innerText}
             """) as? [String:Any] ?? [:]
             func n(_ k: String) -> Double { (said[k] as? NSNumber)?.doubleValue ?? 999 }
