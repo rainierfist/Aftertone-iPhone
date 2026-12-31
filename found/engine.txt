@@ -1,0 +1,381 @@
+> 2026-12-31 21:04:40 +0000 initCacheDir {"dir":"\/Users\/runner\/Library\/Developer\/CoreSimulator\/Devices\/5BE88E82-DDE6-4997-8300-42700B0FD914\/dat
+< 173 ms initCacheDir {"dir":"\/Users\/runner\/Library\/Developer\/CoreSimulator\/Devices\/5BE88E82-DDE6-4997-8300-42700B0FD914\/dat
+> 2026-12-31 21:04:54 +0000 aftertone {"cmd":"home","seeds":[]}
+< 1823 ms aftertone {"cmd":"home","seeds":[]}
+> 2026-12-31 21:04:56 +0000 aftertone {"cmd":"portrait","id":null,"name":"Raim Laode"}
+< 373 ms aftertone {"cmd":"portrait","id":null,"name":"Raim Laode"}
+> 2026-12-31 21:05:07 +0000 aftertone {"name":"Raim Laode","cmd":"more_photos"}
+< 1006 ms aftertone {"name":"Raim Laode","cmd":"more_photos"}
+> 2026-12-31 21:05:12 +0000 aftertone {"kind":"playlists","query":"travis scott","cmd":"finder"}
+< 2 ms aftertone {"kind":"playlists","query":"travis scott","cmd":"finder"}
+> 2026-12-31 21:05:13 +0000 faces 40615
+> 2026-12-31 21:05:20 +0000 aftertone {"cmd":"spotify_lists","found":[{"title":"FE!N - Travis Scott","id":"622V7kCkd3Fsg4Zj9rI2AW"},{"title":"BEST O
+< 2721 ms aftertone {"cmd":"spotify_lists","found":[{"title":"FE!N - Travis Scott","id":"622V7kCkd3Fsg4Zj9rI2AW"},{"title":"BEST O
+> 2026-12-31 21:05:23 +0000 aftertone {"query":"dewa 19","kind":"playlists","cmd":"finder"}
+< 0 ms aftertone {"query":"dewa 19","kind":"playlists","cmd":"finder"}
+> 2026-12-31 21:05:50 +0000 aftertone {"cmd":"spotify_lists","found":[{"id":"6rTsjfDM7S0Ivn95NScbn0","title":"DEWA 19 HITS Full Album ✨"},{"id":"2Sc
+< 3017 ms aftertone {"cmd":"spotify_lists","found":[{"id":"6rTsjfDM7S0Ivn95NScbn0","title":"DEWA 19 HITS Full Album ✨"},{"id":"2Sc
+> 2026-12-31 21:05:53 +0000 aftertone {"query":"aku milikmu","cmd":"search"}
+> 2026-12-31 21:05:53 +0000 aftertone {"kind":"tracks","cmd":"finder","query":"aku milikmu"}
+< 0 ms aftertone {"kind":"tracks","cmd":"finder","query":"aku milikmu"}
+< 557 ms aftertone {"query":"aku milikmu","cmd":"search"}
+> 2026-12-31 21:05:55 +0000 aftertone {"query":"aku milikmu","cmd":"settle","tracks":[{"isrc":"IDA049456201","artist":"Dewa 19","artistId":12799,"id
+< 6 ms aftertone {"query":"aku milikmu","cmd":"settle","tracks":[{"isrc":"IDA049456201","artist":"Dewa 19","artistId":12799,"id
+> 2026-12-31 21:05:55 +0000 aftertone {"query":"sicko mode","cmd":"search"}
+> 2026-12-31 21:05:55 +0000 aftertone {"kind":"tracks","cmd":"finder","query":"sicko mode"}
+< 0 ms aftertone {"kind":"tracks","cmd":"finder","query":"sicko mode"}
+< 352 ms aftertone {"query":"sicko mode","cmd":"search"}
+> 2026-12-31 21:05:57 +0000 aftertone {"query":"sicko mode","cmd":"settle","tracks":[{"isrc":"USSM11806660","artistId":4495513,"albumId":69804312,"a
+< 3 ms aftertone {"query":"sicko mode","cmd":"settle","tracks":[{"isrc":"USSM11806660","artistId":4495513,"albumId":69804312,"a
+> 2026-12-31 21:06:06 +0000 aftertone {"cmd":"search","query":"format masa depan dewa 19"}
+< 463 ms aftertone {"cmd":"search","query":"format masa depan dewa 19"}
+> 2026-12-31 21:06:06 +0000 aftertone {"cmd":"finder","query":"format masa depan dewa 19","kind":"tracks"}
+< 2 ms aftertone {"cmd":"finder","query":"format masa depan dewa 19","kind":"tracks"}
+> 2026-12-31 21:06:06 +0000 aftertone {"id":12799,"cmd":"portrait","name":"Dewa 19"}
+< 318 ms aftertone {"id":12799,"cmd":"portrait","name":"Dewa 19"}
+> 2026-12-31 21:06:07 +0000 aftertone {"album":"Format Masa Depan","title":"","artist":"Dewa 19","cmd":"full_covers"}
+< 185 ms aftertone {"album":"Format Masa Depan","title":"","artist":"Dewa 19","cmd":"full_covers"}
+> 2026-12-31 21:06:07 +0000 aftertone {"cmd":"more_photos","name":"Dewa 19"}
+< 935 ms aftertone {"cmd":"more_photos","name":"Dewa 19"}
+> 2026-12-31 21:06:08 +0000 aftertone {"tracks":[{"artist":"Dewa 19","artistId":12799,"albumId":7538464,"id":"dz:76056792","isrc":"IDA049456205","ti
+< 5 ms aftertone {"tracks":[{"artist":"Dewa 19","artistId":12799,"albumId":7538464,"id":"dz:76056792","isrc":"IDA049456205","ti
+> 2026-12-31 21:06:08 +0000 aftertone {"kind":"all","cmd":"finder","query":"format masa depan dewa 19"}
+< 0 ms aftertone {"kind":"all","cmd":"finder","query":"format masa depan dewa 19"}
+> 2026-12-31 21:06:08 +0000 aftertone {"name":"Dewa 19","id":12799,"cmd":"portrait"}
+< 323 ms aftertone {"name":"Dewa 19","id":12799,"cmd":"portrait"}
+> 2026-12-31 21:06:14 +0000 aftertone {"cmd":"more_photos","name":"Dewa 19"}
+> 2026-12-31 21:06:15 +0000 aftertone {"id":12799,"cmd":"portrait","name":"Dewa 19"}
+< 691 ms aftertone {"id":12799,"cmd":"portrait","name":"Dewa 19"}
+> 2026-12-31 21:06:15 +0000 aftertone {"cmd":"more_photos","name":"Dewa 19"}
+> 2026-12-31 21:06:16 +0000 aftertone {"kind":"tracks","query":"format masa depan dewa 19","cmd":"finder"}
+< 0 ms aftertone {"kind":"tracks","query":"format masa depan dewa 19","cmd":"finder"}
+< 792 ms aftertone {"cmd":"more_photos","name":"Dewa 19"}
+> 2026-12-31 21:06:16 +0000 aftertone {"cmd":"spotify_cards","found":[{"id":"48bKH1ugFBhERC1rdojP9d","by":"","title":"Dewa 19","year":"","kind":"art
+< 2004 ms aftertone {"cmd":"more_photos","name":"Dewa 19"}
+> 2026-12-31 21:06:17 +0000 aftertone {"query":"Aku Milikmu Dewa 19","kind":"tracks","cmd":"finder"}
+< 2 ms aftertone {"query":"Aku Milikmu Dewa 19","kind":"tracks","cmd":"finder"}
+> 2026-12-31 21:06:17 +0000 aftertone {"query":"format masa depan dewa 19","cmd":"settle","rows":[{"length":"4:09","album_id":"4eEU7HKuOnfbovQM9mISB
+< 11 ms aftertone {"query":"format masa depan dewa 19","cmd":"settle","rows":[{"length":"4:09","album_id":"4eEU7HKuOnfbovQM9mISB
+> 2026-12-31 21:06:17 +0000 aftertone {"cmd":"portrait","name":"Dewa 19","id":12799}
+> 2026-12-31 21:06:17 +0000 aftertone {"cmd":"finder","query":"format masa depan dewa 19","kind":"all"}
+< 0 ms aftertone {"cmd":"finder","query":"format masa depan dewa 19","kind":"all"}
+< 409 ms aftertone {"cmd":"portrait","name":"Dewa 19","id":12799}
+> 2026-12-31 21:06:17 +0000 aftertone {"cmd":"more_photos","name":"Dewa 19"}
+< 1619 ms aftertone {"cmd":"spotify_cards","found":[{"id":"48bKH1ugFBhERC1rdojP9d","by":"","title":"Dewa 19","year":"","kind":"art
+< 967 ms aftertone {"cmd":"more_photos","name":"Dewa 19"}
+> 2026-12-31 21:06:19 +0000 aftertone {"cmd":"spotify_cards","found":[{"id":"48bKH1ugFBhERC1rdojP9d","title":"Dewa 19","by":"","year":"","kind":"art
+< 9 ms aftertone {"cmd":"spotify_cards","found":[{"id":"48bKH1ugFBhERC1rdojP9d","title":"Dewa 19","by":"","year":"","kind":"art
+> 2026-12-31 21:06:19 +0000 aftertone {"kind":"songs","query":"format masa depan dewa 19","cmd":"finder"}
+< 1 ms aftertone {"kind":"songs","query":"format masa depan dewa 19","cmd":"finder"}
+> 2026-12-31 21:06:19 +0000 aftertone {"cmd":"portrait","name":"Dewa 19","id":null}
+> 2026-12-31 21:06:19 +0000 aftertone {"cmd":"spotify_page","id":"48bKH1ugFBhERC1rdojP9d"}
+< 321 ms aftertone {"cmd":"portrait","name":"Dewa 19","id":null}
+> 2026-12-31 21:06:20 +0000 aftertone {"cmd":"more_photos","name":"Dewa 19"}
+< 463 ms aftertone {"cmd":"spotify_page","id":"48bKH1ugFBhERC1rdojP9d"}
+> 2026-12-31 21:06:20 +0000 aftertone {"cmd":"spotify_lists","found":[{"id":"37i9dQZF1DZ06evO2pFScU","title":"This Is Dewa 19"},{"id":"35JU2ozMKv9Sj
+< 1220 ms aftertone {"cmd":"more_photos","name":"Dewa 19"}
+< 1296 ms aftertone {"cmd":"spotify_lists","found":[{"id":"37i9dQZF1DZ06evO2pFScU","title":"This Is Dewa 19"},{"id":"35JU2ozMKv9Sj
+> 2026-12-31 21:06:22 +0000 aftertone {"query":"fake plastic trees","cmd":"search"}
+< 834 ms aftertone {"query":"fake plastic trees","cmd":"search"}
+> 2026-12-31 21:06:23 +0000 aftertone {"name":"Radiohead","id":null,"cmd":"portrait"}
+> 2026-12-31 21:06:23 +0000 aftertone {"kind":"tracks","cmd":"finder","query":"fake plastic trees"}
+< 0 ms aftertone {"kind":"tracks","cmd":"finder","query":"fake plastic trees"}
+< 328 ms aftertone {"name":"Radiohead","id":null,"cmd":"portrait"}
+> 2026-12-31 21:06:27 +0000 aftertone {"cmd":"finder","query":"format masa depan dewa 19","kind":"songs"}
+< 1 ms aftertone {"cmd":"finder","query":"format masa depan dewa 19","kind":"songs"}
+> 2026-12-31 21:06:28 +0000 aftertone {"rows":[{"length":"4:50","album_id":"35UJLpClj5EDrhpNIi4DFg","id":"73CKjW3vsUXRpy3NnX4H7F","title":"Fake Plas
+< 18 ms aftertone {"rows":[{"length":"4:50","album_id":"35UJLpClj5EDrhpNIi4DFg","id":"73CKjW3vsUXRpy3NnX4H7F","title":"Fake Plas
+> 2026-12-31 21:06:28 +0000 aftertone {"kind":"all","cmd":"finder","query":"fake plastic trees"}
+< 0 ms aftertone {"kind":"all","cmd":"finder","query":"fake plastic trees"}
+> 2026-12-31 21:06:28 +0000 aftertone {"name":"Radiohead","id":null,"cmd":"portrait"}
+> 2026-12-31 21:06:28 +0000 aftertone {"query":"format masa depan dewa 19","tracks":[{"id":"dz:76056792","album":"Format Masa Depan","art":"https:\/
+< 294 ms aftertone {"name":"Radiohead","id":null,"cmd":"portrait"}
+< 246 ms aftertone {"query":"format masa depan dewa 19","tracks":[{"id":"dz:76056792","album":"Format Masa Depan","art":"https:\/
+> 2026-12-31 21:06:30 +0000 aftertone {"cmd":"spotify_cards","found":[{"id":"4Z8W4fKeB5YxbusRsdQVPb","title":"Fake Plastic Trees","by":"Radiohead","
+< 1202 ms aftertone {"cmd":"spotify_cards","found":[{"id":"4Z8W4fKeB5YxbusRsdQVPb","title":"Fake Plastic Trees","by":"Radiohead","
+> 2026-12-31 21:06:31 +0000 aftertone {"cmd":"finder","kind":"songs","query":"fake plastic trees"}
+< 0 ms aftertone {"cmd":"finder","kind":"songs","query":"fake plastic trees"}
+> 2026-12-31 21:06:31 +0000 aftertone {"cmd":"portrait","id":null,"name":"Fake Plastic Trees"}
+< 420 ms aftertone {"cmd":"portrait","id":null,"name":"Fake Plastic Trees"}
+> 2026-12-31 21:06:33 +0000 aftertone {"cmd":"more_photos","name":"Fake Plastic Trees"}
+> 2026-12-31 21:06:33 +0000 aftertone {"query":"fake plastic trees","cmd":"settle","rows":[{"album_id":"35UJLpClj5EDrhpNIi4DFg","length":"4:50","id"
+< 47 ms aftertone {"query":"fake plastic trees","cmd":"settle","rows":[{"album_id":"35UJLpClj5EDrhpNIi4DFg","length":"4:50","id"
+> 2026-12-31 21:06:33 +0000 aftertone {"name":"Fake Plastic Trees","id":null,"cmd":"portrait"}
+< 246 ms aftertone {"name":"Fake Plastic Trees","id":null,"cmd":"portrait"}
+< 648 ms aftertone {"cmd":"more_photos","name":"Fake Plastic Trees"}
+> 2026-12-31 21:06:34 +0000 aftertone {"name":"Fake Plastic Trees","cmd":"more_photos"}
+< 456 ms aftertone {"name":"Fake Plastic Trees","cmd":"more_photos"}
+> 2026-12-31 21:06:45 +0000 aftertone {"cmd":"search","query":"radiohead"}
+> 2026-12-31 21:06:45 +0000 aftertone {"name":"Radiohead","id":399,"cmd":"portrait"}
+< 318 ms aftertone {"name":"Radiohead","id":399,"cmd":"portrait"}
+< 448 ms aftertone {"cmd":"search","query":"radiohead"}
+> 2026-12-31 21:06:46 +0000 aftertone {"query":"radiohead","kind":"tracks","cmd":"finder"}
+< 0 ms aftertone {"query":"radiohead","kind":"tracks","cmd":"finder"}
+> 2026-12-31 21:06:46 +0000 aftertone {"cmd":"spotify_page","id":"4Z8W4fKeB5YxbusRsdQVPb"}
+< 565 ms aftertone {"cmd":"spotify_page","id":"4Z8W4fKeB5YxbusRsdQVPb"}
+> 2026-12-31 21:06:47 +0000 aftertone {"cmd":"spotify_lists","found":[{"id":"37i9dQZF1DZ06evO2VxlyE","title":"This Is Radiohead"},{"id":"37i9dQZF1DW
+> 2026-12-31 21:06:47 +0000 aftertone {"name":"Radiohead","cmd":"more_photos"}
+< 1393 ms aftertone {"cmd":"spotify_lists","found":[{"id":"37i9dQZF1DZ06evO2VxlyE","title":"This Is Radiohead"},{"id":"37i9dQZF1DW
+> 2026-12-31 21:06:48 +0000 aftertone {"query":"radiohead","tracks":[{"artistId":399,"isrc":"GBAYE9200070","albumId":14880711,"id":"yt:9RfVp-GhKfs",
+< 22 ms aftertone {"query":"radiohead","tracks":[{"artistId":399,"isrc":"GBAYE9200070","albumId":14880711,"id":"yt:9RfVp-GhKfs",
+> 2026-12-31 21:06:48 +0000 aftertone {"kind":"all","query":"radiohead","cmd":"finder"}
+< 0 ms aftertone {"kind":"all","query":"radiohead","cmd":"finder"}
+< 855 ms aftertone {"name":"Radiohead","cmd":"more_photos"}
+> 2026-12-31 21:06:49 +0000 aftertone {"cmd":"about","name":"Radiohead"}
+> 2026-12-31 21:06:50 +0000 aftertone {"query":"Radiohead","cmd":"finder","kind":"tracks"}
+< 0 ms aftertone {"query":"Radiohead","cmd":"finder","kind":"tracks"}
+> 2026-12-31 21:06:50 +0000 aftertone {"cmd":"spotify_cards","found":[{"id":"4Z8W4fKeB5YxbusRsdQVPb","title":"Radiohead","by":"","year":"","kind":"a
+< 766 ms aftertone {"cmd":"about","name":"Radiohead"}
+> 2026-12-31 21:06:50 +0000 aftertone {"query":"Radiohead","cmd":"settle","rows":[{"length":"3:58","album_id":"3gBVdu4a1MMJVMy6vwPEb8","id":"70LcF31
+< 215 ms aftertone {"query":"Radiohead","cmd":"settle","rows":[{"length":"3:58","album_id":"3gBVdu4a1MMJVMy6vwPEb8","id":"70LcF31
+> 2026-12-31 21:06:51 +0000 aftertone {"kind":"releases","cmd":"finder","query":"4Z8W4fKeB5YxbusRsdQVPb"}
+< 0 ms aftertone {"kind":"releases","cmd":"finder","query":"4Z8W4fKeB5YxbusRsdQVPb"}
+< 1247 ms aftertone {"cmd":"spotify_cards","found":[{"id":"4Z8W4fKeB5YxbusRsdQVPb","title":"Radiohead","by":"","year":"","kind":"a
+> 2026-12-31 21:06:58 +0000 aftertone {"url":"https:\/\/open.spotify.com\/album\/6dVIqQ8qmQ5GBnJ9shOYGE","cmd":"open_link"}
+< 2765 ms aftertone {"url":"https:\/\/open.spotify.com\/album\/6dVIqQ8qmQ5GBnJ9shOYGE","cmd":"open_link"}
+> 2026-12-31 21:07:06 +0000 aftertone {"kind":"songs","cmd":"finder","query":"radiohead"}
+< 5 ms aftertone {"kind":"songs","cmd":"finder","query":"radiohead"}
+< 121342 ms faces 40615
+> 2026-12-31 21:07:15 +0000 faces 53368
+> 2026-12-31 21:07:16 +0000 aftertone {"query":"radiohead","cmd":"settle","tracks":[{"id":"yt:9RfVp-GhKfs","album":"Pablo Honey","art":"https:\/\/i.
+< 26 ms aftertone {"query":"radiohead","cmd":"settle","tracks":[{"id":"yt:9RfVp-GhKfs","album":"Pablo Honey","art":"https:\/\/i.
+< 2123 ms faces 53368
+> 2026-12-31 21:07:17 +0000 faces 53368
+< 409 ms faces 53368
+> 2026-12-31 21:07:17 +0000 faces 53368
+< 1121 ms faces 53368
+> 2026-12-31 21:07:18 +0000 faces 53368
+< 392 ms faces 53368
+> 2026-12-31 21:07:19 +0000 faces 53368
+< 384 ms faces 53368
+> 2026-12-31 21:07:19 +0000 faces 90727
+< 285 ms faces 90727
+> 2026-12-31 21:07:19 +0000 faces 47160
+< 350 ms faces 47160
+> 2026-12-31 21:07:20 +0000 faces 47160
+< 422 ms faces 47160
+> 2026-12-31 21:07:28 +0000 aftertone {"cmd":"search","query":"travis scott sirens"}
+< 366 ms aftertone {"cmd":"search","query":"travis scott sirens"}
+> 2026-12-31 21:07:29 +0000 aftertone {"cmd":"finder","query":"travis scott sirens","kind":"tracks"}
+< 0 ms aftertone {"cmd":"finder","query":"travis scott sirens","kind":"tracks"}
+> 2026-12-31 21:07:29 +0000 aftertone {"id":"0Y5tJX1MQlPlqiwlOH1tJY","cmd":"spotify_page"}
+> 2026-12-31 21:07:29 +0000 aftertone {"cmd":"portrait","id":null,"name":"Travis Scott"}
+< 368 ms aftertone {"cmd":"portrait","id":null,"name":"Travis Scott"}
+< 394 ms aftertone {"id":"0Y5tJX1MQlPlqiwlOH1tJY","cmd":"spotify_page"}
+> 2026-12-31 21:07:29 +0000 aftertone {"found":[{"title":"This Is Travis Scott","id":"37i9dQZF1DZ06evO0vGf4I"},{"title":"Today’s Top Hits","id":"37i
+< 1609 ms aftertone {"found":[{"title":"This Is Travis Scott","id":"37i9dQZF1DZ06evO0vGf4I"},{"title":"Today’s Top Hits","id":"37i
+> 2026-12-31 21:07:31 +0000 aftertone {"cmd":"portrait","id":4495513,"name":"Travis Scott"}
+> 2026-12-31 21:07:31 +0000 aftertone {"track":{"artist":"Travis Scott","artistId":null,"albumId":null,"id":"dz:2386586065","isrc":"USSM12305009","t
+> 2026-12-31 21:07:31 +0000 searchYtMusic {"query":"Travis Scott SIRENS"}
+< 259 ms aftertone {"cmd":"portrait","id":4495513,"name":"Travis Scott"}
+> 2026-12-31 21:07:33 +0000 faces 95754
+< 2453 ms aftertone {"track":{"artist":"Travis Scott","artistId":null,"albumId":null,"id":"dz:2386586065","isrc":"USSM12305009","t
+< 2565 ms searchYtMusic {"query":"Travis Scott SIRENS"}
+< 2122 ms faces 95754
+> 2026-12-31 21:07:35 +0000 getYtmHome {"seeds":["cW4cpK5XYVs"]}
+< 713 ms getYtmHome {"seeds":["cW4cpK5XYVs"]}
+> 2026-12-31 21:07:39 +0000 aftertone {"cmd":"lookup","track":{"artist":"Travis Scott","artistId":null,"albumId":null,"id":"yt:qS6ozdhzSVQ","title":
+> 2026-12-31 21:07:39 +0000 aftertone {"cmd":"lyrics","captions":null,"track":{"artist":"Travis Scott","artistId":null,"albumId":null,"id":"yt:qS6oz
+< 423 ms aftertone {"cmd":"lookup","track":{"artist":"Travis Scott","artistId":null,"albumId":null,"id":"yt:qS6ozdhzSVQ","title":
+< 1120 ms aftertone {"cmd":"lyrics","captions":null,"track":{"artist":"Travis Scott","artistId":null,"albumId":null,"id":"yt:qS6oz
+> 2026-12-31 21:07:44 +0000 aftertone {"cmd":"finder","kind":"tracks","query":"SIRENS Travis Scott"}
+< 1 ms aftertone {"cmd":"finder","kind":"tracks","query":"SIRENS Travis Scott"}
+> 2026-12-31 21:07:44 +0000 aftertone {"cmd":"finder","query":"travis scott sirens","kind":"all"}
+< 0 ms aftertone {"cmd":"finder","query":"travis scott sirens","kind":"all"}
+> 2026-12-31 21:07:46 +0000 aftertone {"id":null,"cmd":"portrait","name":"Don Toliver"}
+> 2026-12-31 21:07:46 +0000 aftertone {"cmd":"lookup","track":{"artist":"Don Toliver","artistId":null,"albumId":null,"id":"yt:2vySRN3VQDs","title":"
+> 2026-12-31 21:07:46 +0000 aftertone {"captions":null,"cmd":"lyrics","track":{"artist":"Don Toliver","artistId":null,"albumId":null,"id":"yt:2vySRN
+< 289 ms aftertone {"id":null,"cmd":"portrait","name":"Don Toliver"}
+< 286 ms aftertone {"cmd":"lookup","track":{"artist":"Don Toliver","artistId":null,"albumId":null,"id":"yt:2vySRN3VQDs","title":"
+> 2026-12-31 21:07:46 +0000 aftertone {"cmd":"portrait","name":"Don Toliver","id":13631667}
+< 276 ms aftertone {"cmd":"portrait","name":"Don Toliver","id":13631667}
+< 1264 ms aftertone {"captions":null,"cmd":"lyrics","track":{"artist":"Don Toliver","artistId":null,"albumId":null,"id":"yt:2vySRN
+> 2026-12-31 21:07:47 +0000 aftertone {"cmd":"more_photos","name":"Don Toliver"}
+> 2026-12-31 21:07:47 +0000 aftertone {"cmd":"more_photos","name":"Don Toliver"}
+< 690 ms aftertone {"cmd":"more_photos","name":"Don Toliver"}
+> 2026-12-31 21:07:48 +0000 faces 38155
+< 898 ms aftertone {"cmd":"more_photos","name":"Don Toliver"}
+> 2026-12-31 21:07:53 +0000 aftertone {"videoId":null,"track":{"artist":"Travis Scott","artistId":null,"albumId":null,"id":"dz:2386586065","isrc":"U
+> 2026-12-31 21:07:53 +0000 searchYtMusic {"query":"Travis Scott SIRENS"}
+< 657 ms aftertone {"videoId":null,"track":{"artist":"Travis Scott","artistId":null,"albumId":null,"id":"dz:2386586065","isrc":"U
+< 1421 ms searchYtMusic {"query":"Travis Scott SIRENS"}
+> 2026-12-31 21:07:54 +0000 getYtmHome {"seeds":["cW4cpK5XYVs"]}
+< 840 ms getYtmHome {"seeds":["cW4cpK5XYVs"]}
+< 10101 ms faces 38155
+> 2026-12-31 21:07:58 +0000 faces 38155
+< 576 ms faces 38155
+> 2026-12-31 21:07:59 +0000 faces 80652
+< 7424 ms faces 80652
+> 2026-12-31 21:08:06 +0000 faces 80652
+> 2026-12-31 21:08:14 +0000 aftertone {"cmd":"finder","query":"Count Me Out Kendrick Lamar","kind":"tracks"}
+< 31 ms aftertone {"cmd":"finder","query":"Count Me Out Kendrick Lamar","kind":"tracks"}
+> 2026-12-31 21:08:14 +0000 aftertone {"cmd":"spotify_cards","found":[]}
+< 2 ms aftertone {"cmd":"spotify_cards","found":[]}
+> 2026-12-31 21:08:22 +0000 aftertone {"captions":null,"track":{"artist":"Travis Scott","artistId":null,"albumId":null,"id":"yt:qS6ozdhzSVQ","title"
+> 2026-12-31 21:08:22 +0000 aftertone {"cmd":"lookup","track":{"artist":"Travis Scott","artistId":null,"albumId":null,"id":"yt:qS6ozdhzSVQ","title":
+< 1052 ms aftertone {"cmd":"lookup","track":{"artist":"Travis Scott","artistId":null,"albumId":null,"id":"yt:qS6ozdhzSVQ","title":
+< 2034 ms aftertone {"captions":null,"track":{"artist":"Travis Scott","artistId":null,"albumId":null,"id":"yt:qS6ozdhzSVQ","title"
+> 2026-12-31 21:08:26 +0000 aftertone {"cmd":"finder","query":"travis scott sirens","kind":"songs"}
+< 0 ms aftertone {"cmd":"finder","query":"travis scott sirens","kind":"songs"}
+> 2026-12-31 21:08:26 +0000 aftertone {"track":{"artist":"Kendrick Lamar","artistId":null,"albumId":null,"id":"yt:NXi9scTzyxM","title":"Count Me Out
+< 1 ms aftertone {"track":{"artist":"Kendrick Lamar","artistId":null,"albumId":null,"id":"yt:NXi9scTzyxM","title":"Count Me Out
+> 2026-12-31 21:08:31 +0000 aftertone {"kind":"tracks","query":"THANK GOD Travis Scott","cmd":"finder"}
+> 2026-12-31 21:08:31 +0000 aftertone {"cmd":"settle","query":"travis scott sirens","tracks":[{"artist":"Travis Scott","artistId":4495513,"albumId":
+< 79 ms aftertone {"kind":"tracks","query":"THANK GOD Travis Scott","cmd":"finder"}
+< 67 ms aftertone {"cmd":"settle","query":"travis scott sirens","tracks":[{"artist":"Travis Scott","artistId":4495513,"albumId":
+> 2026-12-31 21:08:33 +0000 aftertone {"cmd":"release","rows":[{"album_id":"18NOKLkZETa4sWwLMIm0UZ","length":"3:04","id":"1PH2MDbcBAU094DlgTIND1","t
+< 37 ms aftertone {"cmd":"release","rows":[{"album_id":"18NOKLkZETa4sWwLMIm0UZ","length":"3:04","id":"1PH2MDbcBAU094DlgTIND1","t
+> 2026-12-31 21:08:36 +0000 aftertone {"cmd":"finder","query":"If We Being Rëal Yeat","kind":"tracks"}
+< 3 ms aftertone {"cmd":"finder","query":"If We Being Rëal Yeat","kind":"tracks"}
+> 2026-12-31 21:08:40 +0000 aftertone {"cmd":"release","rows":[{"length":"2:52","album_id":"1jXYc5gip5tqCTDOotfY5L","id":"0YThXX1dqUpYBLyJNAsF9N","b
+< 184 ms aftertone {"cmd":"release","rows":[{"length":"2:52","album_id":"1jXYc5gip5tqCTDOotfY5L","id":"0YThXX1dqUpYBLyJNAsF9N","b
+> 2026-12-31 21:08:43 +0000 aftertone {"kind":"tracks","cmd":"finder","query":"What You Saying Lil Uzi Vert"}
+< 1 ms aftertone {"kind":"tracks","cmd":"finder","query":"What You Saying Lil Uzi Vert"}
+> 2026-12-31 21:08:47 +0000 aftertone {"cmd":"release","rows":[{"length":"2:11","album_id":"6c7wNxBe71RHzHlY1uqxgR","id":"3DjMtj3Q1gUm1wIVnVekPC","b
+< 30 ms aftertone {"cmd":"release","rows":[{"length":"2:11","album_id":"6c7wNxBe71RHzHlY1uqxgR","id":"3DjMtj3Q1gUm1wIVnVekPC","b
+> 2026-12-31 21:08:50 +0000 aftertone {"cmd":"finder","query":"NIGHTS LIKE THIS The Kid LAROI","kind":"tracks"}
+< 1 ms aftertone {"cmd":"finder","query":"NIGHTS LIKE THIS The Kid LAROI","kind":"tracks"}
+> 2026-12-31 21:08:51 +0000 aftertone {"track":{"artist":"The Kid LAROI","artistId":null,"albumId":null,"id":"yt:pmjWakakUCU","title":"NIGHTS LIKE T
+< 1 ms aftertone {"track":{"artist":"The Kid LAROI","artistId":null,"albumId":null,"id":"yt:pmjWakakUCU","title":"NIGHTS LIKE T
+> 2026-12-31 21:08:54 +0000 aftertone {"kind":"tracks","query":"LOOOVE Travis Scott","cmd":"finder"}
+< 1 ms aftertone {"kind":"tracks","query":"LOOOVE Travis Scott","cmd":"finder"}
+> 2026-12-31 21:08:56 +0000 aftertone {"track":{"artist":"Travis Scott","artistId":null,"albumId":null,"id":"yt:LpmC9WbZXI4","title":"LOOOVE (feat. 
+< 1 ms aftertone {"track":{"artist":"Travis Scott","artistId":null,"albumId":null,"id":"yt:LpmC9WbZXI4","title":"LOOOVE (feat. 
+> 2026-12-31 21:08:58 +0000 aftertone {"cmd":"finder","kind":"tracks","query":"Hope XXXTENTACION"}
+< 0 ms aftertone {"cmd":"finder","kind":"tracks","query":"Hope XXXTENTACION"}
+> 2026-12-31 21:08:59 +0000 aftertone {"cmd":"finder","kind":"playlists","query":"tulus"}
+< 0 ms aftertone {"cmd":"finder","kind":"playlists","query":"tulus"}
+> 2026-12-31 21:09:00 +0000 aftertone {"cmd":"spotify_lists","found":[{"id":"5894QcHWVIi0nnXs0kzZw3","title":"TULUS FULL ALBUM TERBARU TERBAIK 2027"
+> 2026-12-31 21:09:01 +0000 aftertone {"cmd":"finder","kind":"tracks","query":"11.11 Quavo"}
+< 1 ms aftertone {"cmd":"finder","kind":"tracks","query":"11.11 Quavo"}
+> 2026-12-31 21:09:03 +0000 aftertone {"rows":[{"album_id":"0HRZ0CldV3tp7U2sTomtIf","length":"2:30","id":"1C5Eq55pLvw7DCqAGHC9Uu","title":"11.11","e
+< 1 ms aftertone {"rows":[{"album_id":"0HRZ0CldV3tp7U2sTomtIf","length":"2:30","id":"1C5Eq55pLvw7DCqAGHC9Uu","title":"11.11","e
+< 3875 ms aftertone {"cmd":"spotify_lists","found":[{"id":"5894QcHWVIi0nnXs0kzZw3","title":"TULUS FULL ALBUM TERBARU TERBAIK 2027"
+> 2026-12-31 21:09:05 +0000 aftertone {"cmd":"finder","kind":"tracks","query":"Love It or Hate It The Game"}
+< 0 ms aftertone {"cmd":"finder","kind":"tracks","query":"Love It or Hate It The Game"}
+> 2026-12-31 21:09:07 +0000 aftertone {"rows":[{"album_id":"4wAuas56CfyAbNVR3GIRVo","length":"3:23","id":"3K5uSjRcqHXY3Xi1SkSIjt","by":[["The Game",
+< 1 ms aftertone {"rows":[{"album_id":"4wAuas56CfyAbNVR3GIRVo","length":"3:23","id":"3K5uSjRcqHXY3Xi1SkSIjt","by":[["The Game",
+> 2026-12-31 21:09:11 +0000 aftertone {"cmd":"finder","query":"rainy day","kind":"playlists"}
+< 0 ms aftertone {"cmd":"finder","query":"rainy day","kind":"playlists"}
+< 65047 ms faces 80652
+> 2026-12-31 21:09:12 +0000 aftertone {"cmd":"spotify_lists","found":[{"title":"Love It or Hate It - The Game, Snoop Dogg, Sela V, Cool & Dre","id":
+< 2670 ms aftertone {"cmd":"spotify_lists","found":[{"title":"Love It or Hate It - The Game, Snoop Dogg, Sela V, Cool & Dre","id":
+> 2026-12-31 21:09:14 +0000 aftertone {"cmd":"search","query":"risalah hati"}
+> 2026-12-31 21:09:14 +0000 aftertone {"cmd":"finder","kind":"tracks","query":"risalah hati"}
+< 0 ms aftertone {"cmd":"finder","kind":"tracks","query":"risalah hati"}
+< 507 ms aftertone {"cmd":"search","query":"risalah hati"}
+> 2026-12-31 21:09:16 +0000 aftertone {"rows":[{"album_id":"3LRdN6TlxSk6DJqpSWwdFQ","length":"4:52","id":"0cc9lgdfHqeS8t9BzbFFmj","by":[["Dewa","35d
+< 3 ms aftertone {"rows":[{"album_id":"3LRdN6TlxSk6DJqpSWwdFQ","length":"4:52","id":"0cc9lgdfHqeS8t9BzbFFmj","by":[["Dewa","35d
+> 2026-12-31 21:09:16 +0000 aftertone {"query":"tulus monokrom","cmd":"search"}
+> 2026-12-31 21:09:16 +0000 aftertone {"query":"tulus monokrom","cmd":"finder","kind":"tracks"}
+< 0 ms aftertone {"query":"tulus monokrom","cmd":"finder","kind":"tracks"}
+< 512 ms aftertone {"query":"tulus monokrom","cmd":"search"}
+> 2026-12-31 21:09:18 +0000 aftertone {"rows":[{"length":"3:34","album_id":"4szhn3xPmOJklFAcqNvTnQ","id":"4GfK1qOF3uBWidbPlTCQRL","title":"Monokrom"
+< 4 ms aftertone {"rows":[{"length":"3:34","album_id":"4szhn3xPmOJklFAcqNvTnQ","id":"4GfK1qOF3uBWidbPlTCQRL","title":"Monokrom"
+> 2026-12-31 21:09:21 +0000 aftertone {"cmd":"search","query":"untungnya bernadya"}
+< 512 ms aftertone {"cmd":"search","query":"untungnya bernadya"}
+> 2026-12-31 21:09:21 +0000 aftertone {"cmd":"finder","query":"untungnya bernadya","kind":"tracks"}
+< 0 ms aftertone {"cmd":"finder","query":"untungnya bernadya","kind":"tracks"}
+> 2026-12-31 21:09:22 +0000 aftertone {"cmd":"portrait","name":"Bernadya","id":183486337}
+< 300 ms aftertone {"cmd":"portrait","name":"Bernadya","id":183486337}
+> 2026-12-31 21:09:23 +0000 aftertone {"rows":[{"length":"3:02","album_id":"5agEAxt8vks5Xk0NfEbI5D","id":"2gcMYiZzzmzoF8PPAfL3IO","title":"Untungnya
+< 7 ms aftertone {"rows":[{"length":"3:02","album_id":"5agEAxt8vks5Xk0NfEbI5D","id":"2gcMYiZzzmzoF8PPAfL3IO","title":"Untungnya
+> 2026-12-31 21:09:23 +0000 aftertone {"cmd":"finder","query":"untungnya bernadya","kind":"all"}
+< 0 ms aftertone {"cmd":"finder","query":"untungnya bernadya","kind":"all"}
+> 2026-12-31 21:09:23 +0000 aftertone {"cmd":"portrait","id":183486337,"name":"Bernadya"}
+< 357 ms aftertone {"cmd":"portrait","id":183486337,"name":"Bernadya"}
+> 2026-12-31 21:09:24 +0000 aftertone {"cmd":"spotify_cards","found":[{"id":"47z98pKd71yIbgXwe9LPVC","title":"Untungnya, Hidup Harus Tetap Berjalan"
+< 3475 ms aftertone {"cmd":"spotify_cards","found":[{"id":"47z98pKd71yIbgXwe9LPVC","title":"Untungnya, Hidup Harus Tetap Berjalan"
+> 2026-12-31 21:09:28 +0000 aftertone {"cmd":"portrait","id":null,"name":"Untungnya, Hidup Harus Tetap Berjalan"}
+> 2026-12-31 21:09:28 +0000 aftertone {"kind":"songs","query":"untungnya bernadya","cmd":"finder"}
+< 2 ms aftertone {"kind":"songs","query":"untungnya bernadya","cmd":"finder"}
+< 509 ms aftertone {"cmd":"portrait","id":null,"name":"Untungnya, Hidup Harus Tetap Berjalan"}
+> 2026-12-31 21:09:28 +0000 aftertone {"cmd":"more_photos","name":"Untungnya, Hidup Harus Tetap Berjalan"}
+< 578 ms aftertone {"cmd":"more_photos","name":"Untungnya, Hidup Harus Tetap Berjalan"}
+> 2026-12-31 21:09:29 +0000 aftertone {"id":null,"cmd":"portrait","name":"Untungnya, Hidup Harus Tetap Berjalan"}
+< 401 ms aftertone {"id":null,"cmd":"portrait","name":"Untungnya, Hidup Harus Tetap Berjalan"}
+> 2026-12-31 21:09:30 +0000 aftertone {"name":"Untungnya, Hidup Harus Tetap Berjalan","cmd":"more_photos"}
+< 316 ms aftertone {"name":"Untungnya, Hidup Harus Tetap Berjalan","cmd":"more_photos"}
+> 2026-12-31 21:09:31 +0000 aftertone {"cmd":"settle","query":"untungnya bernadya","tracks":[{"id":"yt:hc-8aB0Dkkw","album":"Sialnya, Hidup Harus Te
+< 117 ms aftertone {"cmd":"settle","query":"untungnya bernadya","tracks":[{"id":"yt:hc-8aB0Dkkw","album":"Sialnya, Hidup Harus Te
+> 2026-12-31 21:09:31 +0000 aftertone {"track":{"artist":"Don Toliver","artistId":null,"albumId":null,"id":"yt:2vySRN3VQDs","title":"TORE UP","expli
+> 2026-12-31 21:09:31 +0000 aftertone {"cmd":"lyrics","track":{"artist":"Don Toliver","artistId":null,"albumId":null,"id":"yt:2vySRN3VQDs","title":"
+< 445 ms aftertone {"track":{"artist":"Don Toliver","artistId":null,"albumId":null,"id":"yt:2vySRN3VQDs","title":"TORE UP","expli
+< 1006 ms aftertone {"cmd":"lyrics","track":{"artist":"Don Toliver","artistId":null,"albumId":null,"id":"yt:2vySRN3VQDs","title":"
+> 2026-12-31 21:09:33 +0000 faces 89220
+> 2026-12-31 21:09:35 +0000 aftertone {"query":"bernadya","cmd":"search"}
+< 651 ms aftertone {"query":"bernadya","cmd":"search"}
+> 2026-12-31 21:09:36 +0000 aftertone {"query":"bernadya","kind":"tracks","cmd":"finder"}
+< 0 ms aftertone {"query":"bernadya","kind":"tracks","cmd":"finder"}
+> 2026-12-31 21:09:36 +0000 aftertone {"cmd":"portrait","name":"Bernadya","id":null}
+> 2026-12-31 21:09:36 +0000 aftertone {"cmd":"spotify_page","id":"47z98pKd71yIbgXwe9LPVC"}
+< 490 ms aftertone {"cmd":"portrait","name":"Bernadya","id":null}
+< 937 ms aftertone {"cmd":"spotify_page","id":"47z98pKd71yIbgXwe9LPVC"}
+> 2026-12-31 21:09:37 +0000 aftertone {"found":[{"id":"37i9dQZF1DZ06evO2piv3d","title":"This Is Bernadya"},{"id":"40sNn0bHB6bd0AnogyHoXd","title":"b
+> 2026-12-31 21:09:38 +0000 aftertone {"name":"Float","cmd":"more_photos"}
+< 1147 ms aftertone {"found":[{"id":"37i9dQZF1DZ06evO2piv3d","title":"This Is Bernadya"},{"id":"40sNn0bHB6bd0AnogyHoXd","title":"b
+> 2026-12-31 21:09:39 +0000 aftertone {"cmd":"settle","tracks":[{"artistId":183486337,"isrc":"IDA682600127","albumId":1114663412,"id":"yt:FmvuL8dYer
+< 18 ms aftertone {"cmd":"settle","tracks":[{"artistId":183486337,"isrc":"IDA682600127","albumId":1114663412,"id":"yt:FmvuL8dYer
+> 2026-12-31 21:09:39 +0000 aftertone {"cmd":"finder","query":"bernadya","kind":"all"}
+< 7 ms aftertone {"cmd":"finder","query":"bernadya","kind":"all"}
+< 1626 ms aftertone {"name":"Float","cmd":"more_photos"}
+> 2026-12-31 21:09:40 +0000 aftertone {"name":"Bernadya","cmd":"about"}
+< 656 ms aftertone {"name":"Bernadya","cmd":"about"}
+> 2026-12-31 21:09:42 +0000 aftertone {"query":"Bernadya","kind":"tracks","cmd":"finder"}
+< 0 ms aftertone {"query":"Bernadya","kind":"tracks","cmd":"finder"}
+> 2026-12-31 21:09:42 +0000 aftertone {"found":[{"id":"47z98pKd71yIbgXwe9LPVC","title":"Bernadya","by":"","year":"","kind":"artist","art":"","form":
+> 2026-12-31 21:09:42 +0000 aftertone {"tracks":[{"id":"sp:7zOVh5fGpEwSbZd0g9z80B","album":"Terlintas","art":"https:\/\/i.scdn.co\/image\/ab67616d00
+< 2 ms aftertone {"tracks":[{"id":"sp:7zOVh5fGpEwSbZd0g9z80B","album":"Terlintas","art":"https:\/\/i.scdn.co\/image\/ab67616d00
+> 2026-12-31 21:09:42 +0000 aftertone {"kind":"releases","query":"47z98pKd71yIbgXwe9LPVC","cmd":"finder"}
+< 0 ms aftertone {"kind":"releases","query":"47z98pKd71yIbgXwe9LPVC","cmd":"finder"}
+< 1694 ms aftertone {"found":[{"id":"47z98pKd71yIbgXwe9LPVC","title":"Bernadya","by":"","year":"","kind":"artist","art":"","form":
+> 2026-12-31 21:09:44 +0000 aftertone {"kind":"songs","cmd":"finder","query":"bernadya"}
+< 0 ms aftertone {"kind":"songs","cmd":"finder","query":"bernadya"}
+> 2026-12-31 21:09:44 +0000 aftertone {"cmd":"spotify_cards","found":[{"id":"264G53YN0qa679J5JEDtkg","title":"Masa Sepi","by":"Bernadya","year":"202
+< 897 ms aftertone {"cmd":"spotify_cards","found":[{"id":"264G53YN0qa679J5JEDtkg","title":"Masa Sepi","by":"Bernadya","year":"202
+> 2026-12-31 21:09:47 +0000 aftertone {"cmd":"settle","tracks":[{"id":"yt:z-XHpftdXEE","album":"Terlintas","art":"https:\/\/i.scdn.co\/image\/ab6761
+< 95 ms aftertone {"cmd":"settle","tracks":[{"id":"yt:z-XHpftdXEE","album":"Terlintas","art":"https:\/\/i.scdn.co\/image\/ab6761
+> 2026-12-31 21:09:47 +0000 aftertone {"cmd":"open_link","url":"https:\/\/open.spotify.com\/album\/5agEAxt8vks5Xk0NfEbI5D"}
+< 360 ms aftertone {"cmd":"open_link","url":"https:\/\/open.spotify.com\/album\/5agEAxt8vks5Xk0NfEbI5D"}
+> 2026-12-31 21:09:53 +0000 aftertone {"cmd":"search","query":"tulus"}
+> 2026-12-31 21:09:53 +0000 aftertone {"name":"Tulus","cmd":"portrait","id":1619043}
+< 458 ms aftertone {"cmd":"search","query":"tulus"}
+< 377 ms aftertone {"name":"Tulus","cmd":"portrait","id":1619043}
+> 2026-12-31 21:09:53 +0000 aftertone {"query":"tulus","kind":"tracks","cmd":"finder"}
+< 0 ms aftertone {"query":"tulus","kind":"tracks","cmd":"finder"}
+> 2026-12-31 21:09:53 +0000 aftertone {"id":null,"cmd":"portrait","name":"Tulus"}
+> 2026-12-31 21:09:53 +0000 aftertone {"cmd":"spotify_page","id":"2iDVt6mFbtbDEZG5ax0dTi"}
+< 214 ms aftertone {"id":null,"cmd":"portrait","name":"Tulus"}
+< 621 ms aftertone {"cmd":"spotify_page","id":"2iDVt6mFbtbDEZG5ax0dTi"}
+> 2026-12-31 21:09:54 +0000 aftertone {"cmd":"spotify_lists","found":[{"title":"This Is Tulus","id":"37i9dQZF1DZ06evO1jm2Q1"},{"title":"Tur Sewindu 
+> 2026-12-31 21:09:54 +0000 aftertone {"rows":[{"album_id":"7A38wbAswxuZGB5aFvK9Qn","length":"3:32","id":"4R9G7azXaZe93KTX65P9fU","title":"Teh Hijau
+< 14 ms aftertone {"rows":[{"album_id":"7A38wbAswxuZGB5aFvK9Qn","length":"3:32","id":"4R9G7azXaZe93KTX65P9fU","title":"Teh Hijau
+> 2026-12-31 21:09:54 +0000 aftertone {"query":"tulus","cmd":"finder","kind":"all"}
+< 0 ms aftertone {"query":"tulus","cmd":"finder","kind":"all"}
+> 2026-12-31 21:09:54 +0000 aftertone {"cmd":"portrait","name":"Tulus","id":null}
+< 274 ms aftertone {"cmd":"portrait","name":"Tulus","id":null}
+> 2026-12-31 21:09:56 +0000 aftertone {"artist":"Tulus","cmd":"full_covers","title":"","album":"Pure Black Energy (Bonus Edition)"}
+> 2026-12-31 21:09:56 +0000 aftertone {"name":"Tulus","cmd":"more_photos"}
+> 2026-12-31 21:09:56 +0000 aftertone {"name":"Tulus","cmd":"more_photos"}
+> 2026-12-31 21:09:56 +0000 aftertone {"cmd":"more_photos","name":"Tulus"}
+> 2026-12-31 21:09:56 +0000 aftertone {"cmd":"more_photos","name":"Tulus"}
+> 2026-12-31 21:09:56 +0000 aftertone {"cmd":"spotify_cards","found":[{"id":"2iDVt6mFbtbDEZG5ax0dTi","by":"","title":"Tulus","year":"","kind":"artis
+< 332 ms aftertone {"artist":"Tulus","cmd":"full_covers","title":"","album":"Pure Black Energy (Bonus Edition)"}
+< 1673 ms aftertone {"cmd":"spotify_lists","found":[{"title":"This Is Tulus","id":"37i9dQZF1DZ06evO1jm2Q1"},{"title":"Tur Sewindu 
+< 677 ms aftertone {"name":"Tulus","cmd":"more_photos"}
+< 720 ms aftertone {"cmd":"more_photos","name":"Tulus"}
+< 781 ms aftertone {"name":"Tulus","cmd":"more_photos"}
+< 960 ms aftertone {"cmd":"more_photos","name":"Tulus"}
+> 2026-12-31 21:09:57 +0000 aftertone {"query":"tulus","cmd":"finder","kind":"playlists"}
+< 0 ms aftertone {"query":"tulus","cmd":"finder","kind":"playlists"}
+> 2026-12-31 21:09:58 +0000 aftertone {"cmd":"spotify_lists","found":[{"title":"TULUS FULL ALBUM TERBARU TERBAIK 2027","id":"5894QcHWVIi0nnXs0kzZw3"
+< 2449 ms aftertone {"cmd":"spotify_cards","found":[{"id":"2iDVt6mFbtbDEZG5ax0dTi","by":"","title":"Tulus","year":"","kind":"artis
+< 1457 ms aftertone {"cmd":"spotify_lists","found":[{"title":"TULUS FULL ALBUM TERBARU TERBAIK 2027","id":"5894QcHWVIi0nnXs0kzZw3"
+> 2026-12-31 21:11:23 +0000 aftertone {"cmd":"lookup","track":{"artist":"Metro Boomin, Future, Chris Brown","artistId":null,"albumId":null,"id":"yt:
+> 2026-12-31 21:11:23 +0000 aftertone {"captions":null,"cmd":"lyrics","track":{"artist":"Metro Boomin, Future, Chris Brown","artistId":null,"albumId
+> 2026-12-31 21:11:23 +0000 aftertone {"cmd":"portrait","name":"Metro Boomin","id":null}
+< 258 ms aftertone {"cmd":"lookup","track":{"artist":"Metro Boomin, Future, Chris Brown","artistId":null,"albumId":null,"id":"yt:
+> 2026-12-31 21:11:23 +0000 aftertone {"cmd":"portrait","name":"Metro Boomin","id":4968870}
+< 287 ms aftertone {"cmd":"portrait","name":"Metro Boomin","id":null}
+< 129 ms aftertone {"cmd":"portrait","name":"Metro Boomin","id":4968870}
+< 1751 ms aftertone {"captions":null,"cmd":"lyrics","track":{"artist":"Metro Boomin, Future, Chris Brown","artistId":null,"albumId

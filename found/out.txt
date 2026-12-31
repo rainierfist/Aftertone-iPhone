@@ -1,0 +1,76 @@
+   5          no waitForQuiescenceIncludingAnimationsIdle:isPreEvent:
+  36  the page is there after 16.59929597377777 s
+  47          it is 2026-12-31 21:05:07 +0000
+  63  ok      travis scott: 30 at 11204 ms, 15 official, ordered true, without a cover 0: Hot Rhythmic 2340735 / This Is Travis Scott 1635206 / Travis Scott Mix 0
+  93  ok      dewa 19: 30 at 30171 ms, 3 official, ordered true, without a cover 0: This Is Dewa 19 40760 / Dewa 19 Mix 0 / Dewa 19 Radio 0
+  95  ok      aku milikmu: right: 20 rows at 1945 ms, settled at 1967 ms, found 0; Aku Milikmu | Dewa 19 | Format Masa Depan | 333 | i.scdn.co/image/ab67616d0000b273 / Aku Milikmu | Judika | Hati & Cinta | 249 | i.scdn.co/image/ab67616d0000b273 / Aku Milikmu | Myra Band | Aku Milikmu | 296 | i.scdn.co/image/ab67616d0000b273; artists 
+  97  ok      sicko mode: right: 20 rows at 1317 ms, settled at 1329 ms, found 0; SICKO MODE | Travis Scott | ASTROWORLD | 312 | i.scdn.co/image/ab67616d0000b273 / Dicko Mode | WE KRAZY | Dicko Mode | 300 | i.scdn.co/image/ab67616d0000b273 / FE!N (feat. Playboi Carti) | Travis Scott, Playboi Carti | UTOPIA | 191 | i.scdn.co/image/ab67616d0000b273; artists Travis Scott, Sickmode, SICKO MODE, Sicko Mobb, Sicko Myers, Sick Made The Capitalist, Micky Modelle, Nick Modern, SICKCODE, SICK MOVE
+        the app has not moved for 4 s, 41150   0.0 Us  
+ 116  ok      a framed cover gave way to the released one after 0.3363940715789795 s: {"df262df4511ba8eb66382f8c6922b637":"https://is1-ssl.mzstatic.com/image/thumb/Music/v4/fc/58/c3/fc58c343-0dbc-b9db-7777-658f9df01ee8/Dewa_19_Format_Masa_Depan.jpg/1000x1000bb.jpg"}
+ 117  FAILED  its song moves to the album: 0 rows, undefined undefined undefined
+ 135  ok      fake plastic trees: songs after 1.7644119262695312 s, all official after 12.332154989242554 s; 50 songs, others: []
+ 151  ok      radiohead: the page after 0.17959809303283691 s: 47.5M Monthly listeners 18M Followers , headings POPULAR, POPULAR RELEASES, FEATURING RADIOHEAD, MUSIC VIDEOS, ABOUT, FANS ALSO LIKE, APPEARS ON
+ 158  ok      radiohead: 20 releases, others: []
+ 162  ok      radiohead: an album after 2.510283946990967 s: OK
+COMPUTER
+, 12 songs, others: []
+ 164          player [0.0, 280.0, 440.0, 457.59375, 440.0, 956.0]
+ 166          42.0 pictures a second
+ 176  ok      a finger at left edge: Home moved 142 px at try 2, the 3D player stayed, touched [[8,509],"down 2142","cancel 2407","scrolls 2614"]
+ 179  ok      a finger at right side: Home moved 146 px at try 1, the 3D player stayed, touched [[416,509],"down 514","cancel 603","scrolls 636"]
+ 182  ok      a finger at the text below: Home moved 146 px at try 1, the 3D player stayed, touched [[220,798],"down 552","cancel 660","scrolls 764"]
+ 186  ok      a finger at the player itself: Home moved 0 px at try 1, the 3D player turned, touched [[220,509],"down 643","up 1401"]
+ 198          lock screen 1: {
+    art = "800.0x800.0";
+    rate = 1;
+    title = SIRENS;
+}, the page plays SIRENS
+
+ 199          right after the change: {
+    art = none;
+    rate = 0;
+    title = HYAENA;
+}
+ 205          lock screen 2: {
+    art = "800.0x800.0";
+    rate = 0;
+    title = HYAENA;
+}, the page plays HYAENA
+
+ 206          right after the change: {
+    art = "800.0x800.0";
+    rate = 1;
+    title = "TORE UP";
+}
+ 212          lock screen 3: {
+    art = "800.0x800.0";
+    rate = 1;
+    title = "TORE UP";
+}, the page plays TORE UP
+
+ 219          slider [22.0, 707.0, 396.0, 40.0]
+ 232  ok      the slider: ["pictures": 19, "time": 0:30, "back": 0, "mean": 3.813333339554875e-06, "worst": 8.893333358628297e-06]
+ 234          lyrics [8.0, 114.0, 424.0, 482.0, 0.0, 56.0]
+ 274  ok      pulled left and right the lyrics moved 0.0 px sideways, 0.0 px too wide
+ 278  ok      pulled up they still scroll: 136 px
+ 279          it is 2026-12-31 21:08:59 +0000
+ 284  ok      tulus: 30 at 5625 ms, 7 official, ordered true, without a cover 0: Hot Hits Indonesia 2413985 / Top 50 - Indonesia 994624 / This Is Tulus 224243
+ 291  ok      new web pages still open: plain: asked 2123, began 3265, came 3517
+        plain, no apps: asked 826, began 1213, came 1587
+        all of it, no apps: asked 837, began 1191, came 1320
+ 294  ok      rainy day: 30 at 3503 ms, 7 official, ordered true, without a cover 0: This Is The Game 84789 / The Game Awards Official Playlist 1762 / Hate It Or Love It Radio 0
+ 296  ok      risalah hati: right: 20 rows at 1464 ms, settled at 1473 ms, found 0; Risalah Hati | Dewa | Bintang Lima | 294 | cdn-images.dzcdn.net/images/cove / Risalah Hati | Pamungkas | Pupus / Risalah Hati | 302 | i.scdn.co/image/ab67616d0000b273 / Risalah Hati | Dewa 19, Yura Yunita | Risalah Hati | 345 | i.scdn.co/image/ab67616d0000b273; artists 
+ 298  ok      tulus monokrom: right: 20 rows at 2057 ms, settled at 2077 ms, found 0; Monokrom | Tulus | Monokrom | 214 | i.scdn.co/image/ab67616d0000b273 / Monokrom - (Langsung Dari Konser Monokrom Jakarta) | Tulus | Monokrom (Langsung Dari Konser Monokrom Jakarta) | 397 | i.scdn.co/image/ab6742d3000052b7 / Monokrom - Live | Tulus | Langsung Dari Konser Monokrom Jakarta (Live) | 392 | i.scdn.co/image/ab67616d0000b273; artists 
+ 298          songs settled: {"yt:NXi9scTzyxM":{"album":"Mr. Morale & The Big Steppers","albumId":null,"albumUrl":"https://open.spotify.com/album/79ONNoS4M9tfIA1mYLBYVX","art":"https://i.scdn.co/image/ab67616d0000b2732e02117d76426a08ac7c174f","artistUrl":"https://open.spotify.com/artist/2YZyLoL8N0Wb9xBt1NhZWg"},"yt:kPpm2p_xQ40":{"album":"UTOPIA","albumId":null,"albumUrl":"https://open.spotify.com/album/18NOKLkZETa4sWwLMIm0UZ","art":"https://i.scdn.co/image/ab67616d0000b27304481c826dd292e5e4983b3f","artistUrl":"https://open.spotify.com/artist/0Y5tJX1MQlPlqiwlOH1tJY"},"yt:0CxacijBc8s":{"album":"2093","albumId":null,"albumUrl":"https://open.spotify.com/album/1jXYc5gip5tqCTDOotfY5L","art":"https://i.scdn.co/image/ab67616d0000b27303e3ce4b238512cfb42dbc95","artistUrl":"https://open.spotify.com/artist/3qiHUAX7zY4Qnjx8TNUzVx"},"yt:pwVEpinyTTQ":{"album":"What You Saying","albumId":null,"albumUrl":"https://open.spotify.com/album/6c7wNxBe71RHzHlY1uqxgR","art":"https://i.scdn.co/image/ab67616d0000b27322e541a121e1c2fee630dbf3","artistUrl":"https://open.spotify.com/artist/4O15NlyKLIASxsJ0PrXPfz"},"yt:pmjWakakUCU":{"album":"THE FIRST TIME","albumId":null,"albumUrl":"https://open.spotify.com/album/6qzsoMD2QnN9IZbPv5lOsy","art":"https://i.scdn.co/image/ab67616d0000b273f1c781567b8ba35f5312e2cd","artistUrl":"https://open.spotify.com/artist/2tIP7SsRs7vjIcLrU85W8J"},"yt:LpmC9WbZXI4":{"album":"UTOPIA","albumId":null,"albumUrl":"https://open.spotify.com/album/18NOKLkZETa4sWwLMIm0UZ","art":"https://i.scdn.co/image/ab67616d0000b27304481c826dd292e5e4983b3f","artistUrl":"https://open.spotify.com/artist/0Y5tJX1MQlPlqiwlOH1tJY"},"yt:67jgKD7nuRM":{"album":"Rocket Power","albumId":null,"albumUrl":"https://open.spotify.com/album/0HRZ0CldV3tp7U2sTomtIf","art":"https://i.scdn.co/image/ab67616d0000b27308af4a3bef56947c7b4ae707","artistUrl":"https://open.spotify.com/artist/0VRj0yCOv2FXJNP47XQnx5"},"yt:cGvllzkcIfY":{"album":"The Documentary III","albumId":null,"albumUrl":"https://open.spotify.com/album/4wAuas56CfyAbNVR3GIRVo","art":"https://i.scdn.co/image/ab67616d0000b2730fb595c856c48ea4687cd8a3","artistUrl":"https://open.spotify.com/artist/0NbfKEOTQCcwd6o7wSDOHI"}}
+ 313  ok      untungnya bernadya: songs after 0.04237091541290283 s, all official after 12.368183016777039 s; 49 songs, others: []
+ 323  ok      bernadya: the page after 0.34691107273101807 s: 6.1M Monthly listeners 8.2M Followers , headings POPULAR, POPULAR RELEASES, FEATURING BERNADYA, MUSIC VIDEOS, ABOUT, FANS ALSO LIKE, APPEARS ON
+ 327  ok      bernadya: 14 releases, others: []
+ 329  ok      bernadya: an album after 0.6157400608062744 s: SIALNYA, HIDUP
+HARUS TETAP
+BERJALAN
+, 8 songs, others: []
+ 337          the choices: All, Songs, Artists, Albums, Playlists, Videos, Dig deeper, Live and covers, Downloads
+ 343  ok      the list is on the page after 3.0136009454727173 s
+ 345  errors on the page: []
+ 345  DONE
+        the app has not moved for 16 s, it is gone

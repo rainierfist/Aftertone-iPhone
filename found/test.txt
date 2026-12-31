@@ -1,0 +1,120 @@
+Command line invocation:
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project Aftertone.xcodeproj -scheme Touch -destination id=5BE88E82-DDE6-4997-8300-42700B0FD914 -derivedDataPath build
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:5BE88E82-DDE6-4997-8300-42700B0FD914, OS:26.5, name:iPhone 17 Pro Max }
+{ platform:iOS Simulator, arch:x86_64, id:5BE88E82-DDE6-4997-8300-42700B0FD914, OS:26.5, name:iPhone 17 Pro Max }
+2026-12-31 21:04:06.928294+0000 Touch-Runner[39225:104195] [Default] Running tests...
+objc[39225]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x10a62c310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x10a660398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'All tests' started at 2026-12-31 21:04:20.696.
+Test Suite 'Touch.xctest' started at 2026-12-31 21:04:20.701.
+Test Suite 'Touch' started at 2026-12-31 21:04:20.702.
+Test Case '-[Touch.Touch testApp]' started.
+    t =     0.00s Start Test at 2026-12-31 21:04:20.705
+    t =     5.31s Set Up
+    t =     5.38s Open com.aftertone.iphone
+    t =     5.38s     Launch com.aftertone.iphone
+2026-12-31 21:04:26.958 xcodebuild[37612:100115] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-12-31 21:04:26.958 xcodebuild[37612:100115] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =    15.84s         Setting up automation session
+    t =   167.17s Press Application 'com.apple.springboard'[0.00, 0.00] -> (8.0, 508.8) for 0.0 seconds, then drag to Application 'com.apple.springboard'[0.00, 0.00] -> (8.0, 348.8) with velocity of 250.00 pixels per second, and then hold for 0.1 seconds 
+    t =   167.18s     Find the Application 'com.apple.springboard'
+    t =   168.43s     Check for interrupting elements affecting " " Application
+    t =   168.87s     Synthesize event
+    t =   168.88s         Find the Application 'com.apple.springboard'
+    t =   168.91s         Find the Application 'com.apple.springboard'
+    t =   168.95s         Find the Application 'com.apple.springboard'
+    t =   168.98s         Find the Application 'com.apple.springboard'
+    t =   169.04s         Find the Application 'com.apple.springboard'
+    t =   172.24s Press Application 'com.apple.springboard'[0.00, 0.00] -> (8.0, 508.8) for 0.0 seconds, then drag to Application 'com.apple.springboard'[0.00, 0.00] -> (8.0, 348.8) with velocity of 250.00 pixels per second, and then hold for 0.1 seconds 
+    t =   172.24s     Find the Application 'com.apple.springboard'
+    t =   172.32s     Check for interrupting elements affecting " " Application
+    t =   174.12s     Synthesize event
+    t =   174.14s         Find the Application 'com.apple.springboard'
+    t =   174.18s         Find the Application 'com.apple.springboard'
+    t =   174.23s         Find the Application 'com.apple.springboard'
+    t =   174.26s         Find the Application 'com.apple.springboard'
+    t =   174.31s         Find the Application 'com.apple.springboard'
+    t =   176.86s Press Application 'com.apple.springboard'[0.00, 0.00] -> (416.0, 508.8) for 0.0 seconds, then drag to Application 'com.apple.springboard'[0.00, 0.00] -> (416.0, 348.8) with velocity of 250.00 pixels per second, and then hold for 0.1 seconds 
+    t =   176.86s     Find the Application 'com.apple.springboard'
+    t =   176.94s     Check for interrupting elements affecting " " Application
+    t =   177.15s     Synthesize event
+    t =   177.15s         Find the Application 'com.apple.springboard'
+    t =   177.18s         Find the Application 'com.apple.springboard'
+    t =   177.21s         Find the Application 'com.apple.springboard'
+    t =   177.25s         Find the Application 'com.apple.springboard'
+    t =   177.29s         Find the Application 'com.apple.springboard'
+    t =   179.75s Press Application 'com.apple.springboard'[0.00, 0.00] -> (220.0, 797.6) for 0.0 seconds, then drag to Application 'com.apple.springboard'[0.00, 0.00] -> (220.0, 637.6) with velocity of 250.00 pixels per second, and then hold for 0.1 seconds 
+    t =   179.75s     Find the Application 'com.apple.springboard'
+    t =   179.80s     Check for interrupting elements affecting " " Application
+    t =   180.10s     Synthesize event
+    t =   180.10s         Find the Application 'com.apple.springboard'
+    t =   180.13s         Find the Application 'com.apple.springboard'
+    t =   180.16s         Find the Application 'com.apple.springboard'
+    t =   180.19s         Find the Application 'com.apple.springboard'
+    t =   180.23s         Find the Application 'com.apple.springboard'
+    t =   182.90s Press Application 'com.apple.springboard'[0.00, 0.00] -> (220.0, 508.8) for 0.0 seconds, then drag to Application 'com.apple.springboard'[0.00, 0.00] -> (220.0, 348.8) with velocity of 250.00 pixels per second, and then hold for 0.1 seconds 
+    t =   182.90s     Find the Application 'com.apple.springboard'
+    t =   182.96s     Check for interrupting elements affecting " " Application
+    t =   183.23s     Synthesize event
+    t =   183.23s         Find the Application 'com.apple.springboard'
+    t =   183.27s         Find the Application 'com.apple.springboard'
+    t =   183.32s         Find the Application 'com.apple.springboard'
+    t =   183.37s         Find the Application 'com.apple.springboard'
+    t =   183.40s         Find the Application 'com.apple.springboard'
+    t =   219.07s Press Application 'com.apple.springboard'[0.00, 0.00] -> (101.2, 727.0) for 0.0 seconds, then drag to Application 'com.apple.springboard'[0.00, 0.00] -> (299.2, 727.0) with velocity of 200.00 pixels per second, and then hold for 0.1 seconds 
+    t =   219.07s     Find the Application 'com.apple.springboard'
+    t =   219.25s     Check for interrupting elements affecting " " Application
+    t =   227.46s     Synthesize event
+    t =   227.51s         Find the Application 'com.apple.springboard'
+    t =   227.63s         Find the Application 'com.apple.springboard'
+    t =   227.75s         Find the Application 'com.apple.springboard'
+    t =   227.87s         Find the Application 'com.apple.springboard'
+    t =   228.15s         Find the Application 'com.apple.springboard'
+    t =   233.83s Press Application 'com.apple.springboard'[0.00, 0.00] -> (392.0, 355.0) for 0.0 seconds, then drag to Application 'com.apple.springboard'[0.00, 0.00] -> (172.0, 361.0) with velocity of 250.00 pixels per second, and then hold for 0.1 seconds 
+    t =   233.84s     Find the Application 'com.apple.springboard'
+    t =   234.08s     Check for interrupting elements affecting " " Application
+    t =   240.31s     Synthesize event
+    t =   240.37s         Find the Application 'com.apple.springboard'
+    t =   240.87s         Find the Application 'com.apple.springboard'
+    t =   241.12s         Find the Application 'com.apple.springboard'
+    t =   241.48s         Find the Application 'com.apple.springboard'
+    t =   243.01s         Find the Application 'com.apple.springboard'
+    t =   245.06s Press Application 'com.apple.springboard'[0.00, 0.00] -> (68.0, 355.0) for 0.0 seconds, then drag to Application 'com.apple.springboard'[0.00, 0.00] -> (288.0, 361.0) with velocity of 250.00 pixels per second, and then hold for 0.1 seconds 
+    t =   245.07s     Find the Application 'com.apple.springboard'
+    t =   246.72s     Check for interrupting elements affecting " " Application
+    t =   270.13s     Synthesize event
+    t =   270.19s         Find the Application 'com.apple.springboard'
+    t =   270.57s         Find the Application 'com.apple.springboard'
+    t =   270.73s         Find the Application 'com.apple.springboard'
+    t =   270.87s         Find the Application 'com.apple.springboard'
+    t =   270.99s         Find the Application 'com.apple.springboard'
+    t =   273.65s Press Application 'com.apple.springboard'[0.00, 0.00] -> (220.0, 355.0) for 0.0 seconds, then drag to Application 'com.apple.springboard'[0.00, 0.00] -> (224.0, 205.0) with velocity of 250.00 pixels per second, and then hold for 0.1 seconds 
+    t =   273.65s     Find the Application 'com.apple.springboard'
+    t =   273.73s     Check for interrupting elements affecting " " Application
+    t =   276.07s     Synthesize event
+    t =   276.09s         Find the Application 'com.apple.springboard'
+    t =   276.18s         Find the Application 'com.apple.springboard'
+    t =   276.25s         Find the Application 'com.apple.springboard'
+    t =   276.30s         Find the Application 'com.apple.springboard'
+    t =   276.37s         Find the Application 'com.apple.springboard'
+    t =   345.91s Tear Down
+Test Case '-[Touch.Touch testApp]' passed (350.017 seconds).
+Test Suite 'Touch' passed at 2026-12-31 21:10:10.738.
+	 Executed 1 test, with 0 failures (0 unexpected) in 350.017 (350.037) seconds
+Test Suite 'Touch.xctest' passed at 2026-12-31 21:10:10.749.
+	 Executed 1 test, with 0 failures (0 unexpected) in 350.017 (350.048) seconds
+Test Suite 'All tests' passed at 2026-12-31 21:10:10.751.
+	 Executed 1 test, with 0 failures (0 unexpected) in 350.017 (350.055) seconds
+2026-12-31 21:11:33.142463+0000 Touch-Runner[39225:123792] [Default] Xcode took 80.37 seconds to acknowledge that testing finished.
+2026-12-31 21:11:33.819 xcodebuild[37612:100115] [MT] IDETestOperationsObserverDebug: 484.670 elapsed -- Testing started completed.
+2026-12-31 21:11:33.819 xcodebuild[37612:100115] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-31 21:11:33.819 xcodebuild[37612:100115] [MT] IDETestOperationsObserverDebug: 484.670 sec, +484.670 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/Aftertone-iPhone/Aftertone-iPhone/ios/build/Logs/Test/Test-Touch-2026.12.31_21-03-23-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
