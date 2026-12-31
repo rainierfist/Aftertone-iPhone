@@ -1,0 +1,67 @@
+> 2026-12-31 21:08:13 +0000 initCacheDir {"dir":"\/Users\/runner\/Library\/Developer\/CoreSimulator\/Devices\/5BE88E82-DDE6-4997-8300-42700B0FD914\/dat
+< 409 ms initCacheDir {"dir":"\/Users\/runner\/Library\/Developer\/CoreSimulator\/Devices\/5BE88E82-DDE6-4997-8300-42700B0FD914\/dat
+> 2026-12-31 21:08:25 +0000 aftertone {"seeds":[],"cmd":"home"}
+< 3894 ms aftertone {"seeds":[],"cmd":"home"}
+> 2026-12-31 21:08:29 +0000 aftertone {"cmd":"portrait","id":null,"name":"Raim Laode"}
+< 430 ms aftertone {"cmd":"portrait","id":null,"name":"Raim Laode"}
+> 2026-12-31 21:08:36 +0000 aftertone {"name":"Raim Laode","cmd":"more_photos"}
+< 1052 ms aftertone {"name":"Raim Laode","cmd":"more_photos"}
+> 2026-12-31 21:08:38 +0000 aftertone {"kind":"playlists","query":"travis scott","cmd":"finder"}
+< 3 ms aftertone {"kind":"playlists","query":"travis scott","cmd":"finder"}
+> 2026-12-31 21:08:39 +0000 faces 40615
+> 2026-12-31 21:08:46 +0000 aftertone {"found":[{"title":"FE!N - Travis Scott","id":"622V7kCkd3Fsg4Zj9rI2AW"},{"title":"BEST OF TRAVIS SCOTT","id":"
+< 9249 ms faces 40615
+< 2953 ms aftertone {"found":[{"title":"FE!N - Travis Scott","id":"622V7kCkd3Fsg4Zj9rI2AW"},{"title":"BEST OF TRAVIS SCOTT","id":"
+> 2026-12-31 21:08:49 +0000 aftertone {"cmd":"finder","kind":"playlists","query":"dewa 19"}
+< 0 ms aftertone {"cmd":"finder","kind":"playlists","query":"dewa 19"}
+> 2026-12-31 21:08:51 +0000 aftertone {"cmd":"spotify_lists","found":[{"id":"6rTsjfDM7S0Ivn95NScbn0","title":"DEWA 19 HITS Full Album ✨"},{"title":"
+< 3164 ms aftertone {"cmd":"spotify_lists","found":[{"id":"6rTsjfDM7S0Ivn95NScbn0","title":"DEWA 19 HITS Full Album ✨"},{"title":"
+> 2026-12-31 21:08:55 +0000 aftertone {"query":"aku milikmu","cmd":"search"}
+> 2026-12-31 21:08:55 +0000 aftertone {"query":"aku milikmu","kind":"tracks","cmd":"finder"}
+< 0 ms aftertone {"query":"aku milikmu","kind":"tracks","cmd":"finder"}
+< 498 ms aftertone {"query":"aku milikmu","cmd":"search"}
+> 2026-12-31 21:08:56 +0000 aftertone {"tracks":[{"artist":"Dewa 19","isrc":"IDA049456201","albumId":7538464,"id":"dz:76056788","artistId":12799,"ti
+< 8 ms aftertone {"tracks":[{"artist":"Dewa 19","isrc":"IDA049456201","albumId":7538464,"id":"dz:76056788","artistId":12799,"ti
+> 2026-12-31 21:08:56 +0000 aftertone {"query":"sicko mode","cmd":"search"}
+> 2026-12-31 21:08:56 +0000 aftertone {"query":"sicko mode","kind":"tracks","cmd":"finder"}
+< 0 ms aftertone {"query":"sicko mode","kind":"tracks","cmd":"finder"}
+< 458 ms aftertone {"query":"sicko mode","cmd":"search"}
+> 2026-12-31 21:08:58 +0000 aftertone {"rows":[{"length":"5:12","album_id":"41GuZcammIkupMPKH2OJ6I","id":"2xLMifQCjDGFmkHkpNLD9h","by":[["Travis Sco
+< 5 ms aftertone {"rows":[{"length":"5:12","album_id":"41GuZcammIkupMPKH2OJ6I","id":"2xLMifQCjDGFmkHkpNLD9h","by":[["Travis Sco
+> 2026-12-31 21:08:59 +0000 aftertone {"cmd":"search","query":"format masa depan dewa 19"}
+< 539 ms aftertone {"cmd":"search","query":"format masa depan dewa 19"}
+> 2026-12-31 21:09:00 +0000 aftertone {"query":"format masa depan dewa 19","cmd":"finder","kind":"tracks"}
+< 0 ms aftertone {"query":"format masa depan dewa 19","cmd":"finder","kind":"tracks"}
+> 2026-12-31 21:09:00 +0000 aftertone {"cmd":"portrait","name":"Dewa 19","id":12799}
+< 430 ms aftertone {"cmd":"portrait","name":"Dewa 19","id":12799}
+> 2026-12-31 21:09:01 +0000 aftertone {"album":"Format Masa Depan","title":"","artist":"Dewa 19","cmd":"full_covers"}
+< 87 ms aftertone {"album":"Format Masa Depan","title":"","artist":"Dewa 19","cmd":"full_covers"}
+> 2026-12-31 21:09:01 +0000 aftertone {"cmd":"more_photos","name":"Dewa 19"}
+< 786 ms aftertone {"cmd":"more_photos","name":"Dewa 19"}
+> 2026-12-31 21:09:02 +0000 aftertone {"tracks":[{"artistId":12799,"artist":"Dewa 19","albumId":7538464,"id":"dz:76056792","isrc":"IDA049456205","ti
+< 10 ms aftertone {"tracks":[{"artistId":12799,"artist":"Dewa 19","albumId":7538464,"id":"dz:76056792","isrc":"IDA049456205","ti
+> 2026-12-31 21:09:02 +0000 aftertone {"cmd":"finder","query":"format masa depan dewa 19","kind":"all"}
+< 0 ms aftertone {"cmd":"finder","query":"format masa depan dewa 19","kind":"all"}
+> 2026-12-31 21:09:02 +0000 aftertone {"id":12799,"name":"Dewa 19","cmd":"portrait"}
+< 179 ms aftertone {"id":12799,"name":"Dewa 19","cmd":"portrait"}
+> 2026-12-31 21:09:03 +0000 aftertone {"name":"Dewa 19","cmd":"more_photos"}
+> 2026-12-31 21:09:03 +0000 aftertone {"name":"Dewa 19","id":12799,"cmd":"portrait"}
+< 196 ms aftertone {"name":"Dewa 19","id":12799,"cmd":"portrait"}
+< 926 ms aftertone {"name":"Dewa 19","cmd":"more_photos"}
+> 2026-12-31 21:09:03 +0000 aftertone {"name":"Dewa 19","cmd":"more_photos"}
+> 2026-12-31 21:09:03 +0000 aftertone {"query":"format masa depan dewa 19","kind":"tracks","cmd":"finder"}
+< 0 ms aftertone {"query":"format masa depan dewa 19","kind":"tracks","cmd":"finder"}
+> 2026-12-31 21:09:04 +0000 aftertone {"cmd":"spotify_cards","found":[{"id":"48bKH1ugFBhERC1rdojP9d","title":"Dewa 19","by":"","year":"","kind":"art
+> 2026-12-31 21:09:04 +0000 faces 53368
+> 2026-12-31 21:09:04 +0000 faces 53368
+< 960 ms aftertone {"name":"Dewa 19","cmd":"more_photos"}
+> 2026-12-31 21:09:04 +0000 aftertone {"rows":[{"album_id":"4eEU7HKuOnfbovQM9mISBy","length":"4:09","id":"50cNeNf1YUu5bUHvygB8Na","title":"Format Ma
+< 8 ms aftertone {"rows":[{"album_id":"4eEU7HKuOnfbovQM9mISBy","length":"4:09","id":"50cNeNf1YUu5bUHvygB8Na","title":"Format Ma
+> 2026-12-31 21:09:05 +0000 aftertone {"cmd":"finder","kind":"all","query":"format masa depan dewa 19"}
+< 0 ms aftertone {"cmd":"finder","kind":"all","query":"format masa depan dewa 19"}
+> 2026-12-31 21:09:05 +0000 aftertone {"name":"Dewa 19","id":12799,"cmd":"portrait"}
+> 2026-12-31 21:09:05 +0000 faces 53368
+< 174 ms aftertone {"name":"Dewa 19","id":12799,"cmd":"portrait"}
+< 5359 ms aftertone {"cmd":"spotify_cards","found":[{"id":"48bKH1ugFBhERC1rdojP9d","title":"Dewa 19","by":"","year":"","kind":"art
+> 2026-12-31 21:09:09 +0000 aftertone {"name":"Dewa 19","cmd":"more_photos"}
+< 729 ms aftertone {"name":"Dewa 19","cmd":"more_photos"}

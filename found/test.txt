@@ -1,0 +1,38 @@
+Command line invocation:
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project Aftertone.xcodeproj -scheme Touch -destination id=5BE88E82-DDE6-4997-8300-42700B0FD914 -derivedDataPath build
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:5BE88E82-DDE6-4997-8300-42700B0FD914, OS:26.5, name:iPhone 17 Pro Max }
+{ platform:iOS Simulator, arch:x86_64, id:5BE88E82-DDE6-4997-8300-42700B0FD914, OS:26.5, name:iPhone 17 Pro Max }
+2026-12-31 21:07:50.705203+0000 Touch-Runner[29440:80811] [Default] Running tests...
+objc[29440]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x108c18310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x108cc0398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'All tests' started at 2026-12-31 21:08:01.304.
+Test Suite 'Touch.xctest' started at 2026-12-31 21:08:01.304.
+Test Suite 'Touch' started at 2026-12-31 21:08:01.304.
+Test Case '-[Touch.Touch testApp]' started.
+    t =     0.00s Start Test at 2026-12-31 21:08:01.306
+    t =     1.40s Set Up
+    t =     1.41s Open com.aftertone.iphone
+    t =     1.41s     Launch com.aftertone.iphone
+2026-12-31 21:08:03.226 xcodebuild[28469:78030] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-12-31 21:08:03.226 xcodebuild[28469:78030] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     5.93s         Setting up automation session
+    t =   668.72s Tear Down
+Test Case '-[Touch.Touch testApp]' passed (669.605 seconds).
+Test Suite 'Touch' passed at 2026-12-31 21:19:10.914.
+	 Executed 1 test, with 0 failures (0 unexpected) in 669.605 (669.610) seconds
+Test Suite 'Touch.xctest' passed at 2026-12-31 21:19:10.915.
+	 Executed 1 test, with 0 failures (0 unexpected) in 669.605 (669.611) seconds
+Test Suite 'All tests' passed at 2026-12-31 21:19:10.915.
+	 Executed 1 test, with 0 failures (0 unexpected) in 669.605 (669.612) seconds
+2026-12-31 21:19:13.902 xcodebuild[28469:78030] [MT] IDETestOperationsObserverDebug: 708.887 elapsed -- Testing started completed.
+2026-12-31 21:19:13.903 xcodebuild[28469:78030] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-31 21:19:13.903 xcodebuild[28469:78030] [MT] IDETestOperationsObserverDebug: 708.887 sec, +708.887 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/Aftertone-iPhone/Aftertone-iPhone/ios/build/Logs/Test/Test-Touch-2026.12.31_21-07-20-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started

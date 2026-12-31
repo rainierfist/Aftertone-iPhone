@@ -1,0 +1,38 @@
+   2          no waitForQuiescenceIncludingAnimationsIdle:isPreEvent:
+  29  the page is there after 17.125293016433716 s
+  36          it is 2026-12-31 21:08:36 +0000
+  49  ok      travis scott: 30 at 11159 ms, 14 official, ordered true, without a cover 0: Hot Rhythmic 2340734 / This Is Travis Scott 1635206 / Travis Scott Mix 0
+  54  ok      dewa 19: 30 at 5210 ms, 3 official, ordered true, without a cover 0: This Is Dewa 19 40761 / Dewa 19 Mix 0 / Dewa 19 Radio 0
+  56  ok      aku milikmu: right: 20 rows at 1691 ms, settled at 1712 ms, found 0; Aku Milikmu | Dewa 19 | Format Masa Depan | 333 | i.scdn.co/image/ab67616d0000b273 / Aku Milikmu | Judika | Hati & Cinta | 249 | i.scdn.co/image/ab67616d0000b273 / Aku Milikmu | Myra Band | Aku Milikmu | 296 | i.scdn.co/image/ab67616d0000b273; artists 
+  57  ok      sicko mode: right: 20 rows at 1150 ms, settled at 1162 ms, found 0; SICKO MODE | Travis Scott | ASTROWORLD | 312 | i.scdn.co/image/ab67616d0000b273 / Dicko Mode | WE KRAZY | Dicko Mode | 300 | i.scdn.co/image/ab67616d0000b273 / FE!N (feat. Playboi Carti) | Travis Scott, Playboi Carti | UTOPIA | 191 | i.scdn.co/image/ab67616d0000b273; artists Travis Scott, Sickmode, SICKO MODE, Sicko Mobb, Sicko Myers, Sick Made The Capitalist, Micky Modelle, Nick Modern, SICKCODE, SICK MOVE
+  63  ok      a framed cover gave way to the released one after 0.6416599750518799 s: {"df262df4511ba8eb66382f8c6922b637":"https://is1-ssl.mzstatic.com/image/thumb/Music/v4/fc/58/c3/fc58c343-0dbc-b9db-7777-658f9df01ee8/Dewa_19_Format_Masa_Depan.jpg/1000x1000bb.jpg"}
+ 104          no answer to const say = (cmd,args) => webkit.messageHandlers.aftertone.postMessage(JSON.stri
+ 116  FAILED  its song moves to the album: nothing
+ 141          no answer to go('Home'); return 1
+ 180          no answer to go('Search'); return 1
+ 206          no answer to window.fine = null; type('fake plastic trees'); return 1
+ 231          no answer to return !!(document.querySelector('.pageView:not([hidden]):not(.left)').querySele
+ 256          no answer to return !!(document.querySelector('.pageView:not([hidden]):not(.left)').querySele
+ 281          no answer to return !!(document.querySelector('.pageView:not([hidden]):not(.left)').querySele
+ 306          no answer to return document.querySelector('.pageView:not([hidden]):not(.left)').querySelecto
+ 306  FAILED  fake plastic trees: songs after -1.0 s, all official after -1.0 s; 
+ 332          no answer to FINDER
+ 332          
+ 357          no answer to type('radiohead'); return 1
+ 382          no answer to return !!(document.querySelector('.pageView:not([hidden]):not(.left)').querySele
+ 409          no answer to document.querySelector('.pageView:not([hidden]):not(.left)').querySelector('.sta
+ 434          no answer to return !!(/monthly listeners/i.test(document.querySelector('.pageView:not([hidde
+ 460          no answer to return document.querySelector('.pageView:not([hidden]):not(.left)').querySelecto
+ 460  FAILED  radiohead: the page after -1.0 s: 
+ 485          no answer to go('See discography'); return 1
+ 514          no answer to return !!(![...document.querySelector('.pageView:not([hidden]):not(.left)').quer
+ 540          no answer to return document.querySelector('.pageView:not([hidden]):not(.left)').querySelecto
+ 540  FAILED  radiohead: 
+ 565          no answer to document.querySelector('.pageView:not([hidden]):not(.left)').querySelectorAll('s
+ 591          no answer to return !!(document.querySelector('.pageView:not([hidden]):not(.left)').querySele
+ 616          no answer to return document.querySelector('.pageView:not([hidden]):not(.left)').querySelecto
+ 616  FAILED  radiohead: an album after -1.0 s: 
+ 641          no answer to go('Home'); return 1
+ 668          no answer to const b = document.querySelector('.deck').getBoundingClientRect(); return [b.lef
+ 668          player []
+        the app has not moved for 4 s, it is gone
