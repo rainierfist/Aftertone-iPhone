@@ -110,13 +110,13 @@ a="        if Date().timeIntervalSince(start) >= 15 { close() }"; assert s.count
 s=s.replace(a,"        if Date().timeIntervalSince(start) >= 15 { gone += \"\\n        after 15 s: \" + (await state()); close() }")
 s=s.replace("        guard let page else { return \"no page\" }","        guard let page else { return \"no page\" + gone }").replace("    private var turn = 0, waiting = 0\n","    private var turn = 0, waiting = 0, gone = \"\"\n")
 open(p,'w',encoding='utf-8').write(s)
-# What the engine is busy with, and for how long.
+# What the engine and the face finder are busy with, and for how long.
 p='ios/App.swift'; s=open(p,encoding='utf-8').read()
-a="                guard let ptr = rustify_call(method,input) else"; assert s.count(a)==1
-s=s.replace(a,'''                let mark = method + " " + input.prefix(110), since = Date()
-                func note(_ t: String) { if let d = ProcessInfo.processInfo.environment["ASK"] { let f = open(d + "/engine.txt",O_WRONLY|O_CREAT|O_APPEND,0o644); let l = t + "\\n"; _ = l.withCString { write(f,$0,strlen($0)) }; Darwin.close(f) } }
-                note("> \\(Date()) " + mark); defer { note("< \\(Int(Date().timeIntervalSince(since) * 1000)) ms " + mark) }
-'''+a)
+s=s.replace("private let engineRoom",'''func note(_ t: String) { if let d = ProcessInfo.processInfo.environment["ASK"] { let f = open(d + "/engine.txt",O_WRONLY|O_CREAT|O_APPEND,0o644); let l = t + "\\n"; _ = l.withCString { write(f,$0,strlen($0)) }; Darwin.close(f) } }
+func timed<T>(_ mark: String,_ work: () throws -> T) rethrows -> T { let since = Date(); note("> \\(since) " + mark); defer { note("< \\(Int(Date().timeIntervalSince(since) * 1000)) ms " + mark) }; return try work() }
+private let engineRoom''',1)
+s,n=re.subn(r"guard let ptr = rustify_call\(method,input\) else",'guard let ptr = timed(method + " " + input.prefix(110),{ rustify_call(method,input) }) else',s); assert n==1
+s,n=re.subn(r"\{ try faces\(in:photo\) \}",'{ try timed("faces \\(photo.count)") { try faces(in:photo) } }',s); assert n==1
 open(p,'w',encoding='utf-8').write(s)
 p='ios/project.yml'; s=open(p,encoding='utf-8').read()
 s=s.replace("target/ios/iosArm64","target/ios/iosSimulatorArm64").replace("        UIUserInterfaceStyle: Dark\n","        UIUserInterfaceStyle: Dark\n        NSAppTransportSecurity: {NSAllowsArbitraryLoads: true}\n")

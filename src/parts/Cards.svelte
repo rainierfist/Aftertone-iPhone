@@ -6,6 +6,7 @@
   import { toast } from '../lib/library.svelte.js'
   import { sized } from '../lib/format.js'
   import { afterglow } from '../lib/afterglow.js'
+  import { dragRow } from '../lib/drag.js'
   import { nav, go } from '../lib/nav.svelte.js'
   let { title, items, wrap = false, tall = false, opened = null } = $props()
   const short = (n) => Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n)
@@ -22,46 +23,6 @@
     return () => size.disconnect()
   }
 
-  // Touch and trackpad use native scrolling. Capture the mouse only after a drag.
-  function dragRow(row) {
-    let drag
-    let blockClick = false
-    function down(e) {
-      blockClick = false
-      if (e.pointerType !== 'mouse' || e.button !== 0 || wrap || row.scrollWidth <= row.clientWidth) return
-      drag = { id: e.pointerId, x: e.clientX, left: row.scrollLeft }
-    }
-    function move(e) {
-      if (drag?.id !== e.pointerId || !(e.buttons & 1)) return
-      const dx = e.clientX - drag.x
-      if (!blockClick && Math.abs(dx) < 5) return
-      if (!blockClick) {
-        row.setPointerCapture(e.pointerId)
-        row.classList.add('dragging')
-        blockClick = true
-      }
-      row.scrollLeft = drag.left - dx
-    }
-    function end(e) {
-      if (drag?.id !== e.pointerId) return
-      drag = null
-      row.classList.remove('dragging')
-    }
-    function click(e) {
-      if (blockClick && e.detail) {
-        e.preventDefault()
-        e.stopImmediatePropagation()
-      }
-      blockClick = false
-    }
-    const prevent = e => e.preventDefault()
-    const handlers = { pointerdown: down, pointermove: move, pointerup: end, pointercancel: end, lostpointercapture: end, click, dragstart: prevent }
-    for (const [type, fn] of Object.entries(handlers)) row.addEventListener(type, fn, true)
-    return () => {
-      for (const [type, fn] of Object.entries(handlers)) row.removeEventListener(type, fn, true)
-    }
-  }
-
   async function play(c) {
     try {
       playList((await load(viewOf(c))).tracks, 0, c.title)
@@ -74,7 +35,7 @@
 {#if items?.length}
   <section>
     {#if title}<h2>{title}</h2>{/if}
-    <div class={{ wrap, tall }} {@attach dragRow} {@attach reach}>
+    <div class={{ wrap, tall }} {@attach !wrap && dragRow} {@attach reach}>
       {#each wrap ? items : items.slice(0, ready) as c (c.url ?? c.kind + c.id)}
         <article class={{ melt: tall }}>
           <button class="open" onclick={(e) => { opened?.(c); go(c.kind, viewOf(c), e.currentTarget.querySelector('span')) }}>

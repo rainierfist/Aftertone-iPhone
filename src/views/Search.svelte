@@ -16,6 +16,7 @@
   import { afterglow, tapLight } from '../lib/afterglow.js'
   import { giveWay, fold, melt, calm } from '../lib/motion.js'
   import { nav, go } from '../lib/nav.svelte.js'
+  import { dragRow } from '../lib/drag.js'
   import { featuring, idOf, listsOf, load, meet, viewOf } from '../lib/spotify.js'
   import { findRelease } from '../lib/releases.js'
   import { playList } from '../lib/player.svelte.js'
@@ -180,7 +181,7 @@
 
 <div class="page">
   {#if !q}<Backdrop look={{ hue: 300 }} figure={1} tag="Louder than you." low={recents().length > 0} />{:else if result}<Backdrop spare={result.artists?.[0]?.art || ''} artist={result.artists?.[0] ? { name: result.artists[0].title } : null} tracks={result.tracks.slice(0, 1)} look={{ key: `search ${q}`, art: result.tracks[0]?.art }} low />{/if}
-  {#if q || !recents().length}<div class="tabs" bind:this={tabs} out:fold>
+  {#if q || !recents().length}<div class="tabs" bind:this={tabs} {@attach nav.phone && dragRow} out:fold>
     {#each Object.entries(sources) as [id, name]}
       <button class={['pill', { on: source === id }]} onclick={(e) => { tapLight(e); choose(id) }}>{name}</button>
     {/each}

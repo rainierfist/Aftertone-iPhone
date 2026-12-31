@@ -18,7 +18,7 @@ const answer = {
   home:{world:[],picked:[],indonesia:[],releases:[],like:[],artists:[],albums:[],playlists:[]},
   search:{tracks:songs,artists:[card('artist',163,'U2'),card('artist',9,'U2 Tribute')],albums:[card('album',20,'Album 1')]},
   search_source:songs.slice(0,3), videos:songs.slice(0,3), playlists:[card('playlist',70,'Rock list')],
-  about:{audience:'15.1M monthly audience',story:'Four people from Dublin.',photo:art,plays:[['Song 2','616M plays']],videos:[{id:'yt:aaaaaaaaaaa',title:'Song 1 (Official Video)',artist:'U2',art}]},
+  about:{audience:'15.1M monthly audience',story:'Four people from Dublin.',photo:art,plays:[['Song 2','616M plays']],videos:[{id:'yt:aaaaaaaaaaa',title:'Song 1 (Official Video)',artist:'U2',art},...Array.from({length:8},(_,i)=>({id:'yt:bbbbbbbbbb'+i,title:'Clip '+i,artist:'U2',art}))]},
   spotify_page:{url:U2,name:'U2',art,followers:46296484,listeners:67096287,tracks:[songs[3],songs[0],...songs.filter((_,i)=>i!==3&&i!==0)],plays:{'dz:4':3307795474,'dz:1':616000000},story:'Four people from Dublin, says Spotify.',
     latest:albums[3].url,albums:[albums[1],...albums.filter((_,i)=>i!==1)],related:[card('artist',300,'Coldplay'),...Array.from({length:30},(_,i)=>card('artist',200+i,'Alike '+i))],
     appears:[card('album',90,'A Very Special Christmas')],lists:[{id:'u2',title:'This Is U2'}]},
@@ -170,8 +170,18 @@ try {
     await button('All',releases).click(); await button('See discography',releases).click()
     await count(releases.locator('li'),9) // and one the page itself does not name
     assert(await shown.locator('section',{hasText:/fans also like/i}).last().locator('article').count()<30,'a long row is drawn as far as it is seen')
-    if (phone) { await shown.locator('.film').click(); await wait(200); assert.equal(await page.evaluate(()=>sessionStorage.watched),'aaaaaaaaaaa') }
+    if (phone) { await shown.locator('.film').first().click(); await wait(200); assert.equal(await page.evaluate(()=>sessionStorage.watched),'aaaaaaaaaaa') }
     say('the artist page has its songs, releases, playlists, videos, story and company')
+    if (!phone) {
+      const films = shown.locator('section',{hasText:'Music videos'}).locator('.row')
+      await films.scrollIntoViewIfNeeded(); await wait(200)
+      const f = await films.boundingBox()
+      await page.mouse.move(f.x+900,f.y+60); await page.mouse.down(); await page.mouse.move(f.x+500,f.y+60,{steps:8}); await page.mouse.up(); await wait(200)
+      assert(await films.evaluate(e=>e.scrollLeft)>=399,'the videos move with the mouse')
+      assert(await page.locator('.app > section').evaluate(e=>getComputedStyle(e).visibility==='hidden'),'and none starts when they are let go')
+      await films.evaluate(e=>e.scrollTo(0,0))
+      say('the videos can be dragged')
+    }
 
     // Going back and forward to pages already seen: whole from the first picture, asked for once.
     await page.evaluate(()=>window.scrollMain=document.querySelector('main').scrollTo(0,900)); await wait(200)
