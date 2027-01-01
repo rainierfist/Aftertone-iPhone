@@ -273,7 +273,10 @@ final class Touch: XCTestCase {
         ask("document.querySelector('main').scrollTo(0,9999); return 1"); sleep(1); shot("quality")
         // 7. In step with a PC: the code opens the app, a yes joins both libraries, photos included.
         let code = String(repeating:"ab",count:16), tell = "webkit.messageHandlers.aftertone.postMessage(JSON.stringify({cmd:'library',args:{}})).then((l)=>l.library)"
-        app.open(URL(string:"aftertone://pair?at=127.0.0.1&host=TEST-PC&key=\(code)")!)
+        // As the Camera does it: the phone opens the link, and may ask first. Through the app itself it would be started anew.
+        XCUIDevice.shared.system.open(URL(string:"aftertone://pair?at=127.0.0.1&host=TEST-PC&key=\(code)")!)
+        let yes = screen.buttons["Open"]
+        if yes.waitForExistence(timeout:6) { say("        the phone asks before it opens the link"); yes.tap() }
         let asked = until("[...document.querySelectorAll('.pill')].some((b)=>b.innerText === 'Connect' && b.getBoundingClientRect().bottom < innerHeight - 60 && b.getBoundingClientRect().top > 60)",15); sleep(1); shot("invited")
         ask("await go('Connect'); return 1")
         let met = until("(await \(tell)).sync?.when",25); sleep(1); shot("synced")

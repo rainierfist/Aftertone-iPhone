@@ -425,12 +425,13 @@ const CARDS: &str = "const cards = [...document.querySelectorAll('main [data-enc
         const go = path => { history.pushState(null, '', path); dispatchEvent(new PopStateEvent('popstate', { state: null })) }
         const now = performance.now(), mark = cards.map(c => c.id).join()";
 
-/// Runs in that page before anything else, and notes for which words the overview of a search has come in, and when.
+/// Runs in that page before anything else, and notes for which words the overview of a search has come in, when, and
+/// which artists and albums are in it.
 pub const ANSWERED: &str = r#"(() => {
-    const ask = window.fetch; window.answered = {}
+    const ask = window.fetch; window.answered = {}; window.holds = {}
     window.fetch = async (...a) => {
         const r = await ask(...a)
-        try { const b = String(a[1]?.body ?? ''), q = b.includes('"searchDesktop"') && JSON.parse(b).variables.searchTerm; if (q && r.ok) answered[q.toLowerCase().trim()] = performance.now() } catch {}
+        try { const b = String(a[1]?.body ?? ''), q = b.includes('"searchDesktop"') && JSON.parse(b).variables.searchTerm; if (q && r.ok) r.clone().text().then(t => { const low = q.toLowerCase().trim(); holds[low] = new Set(Array.from(t.matchAll(/spotify:(?:artist|album):(\w{22})/g), m => m[1])); answered[low] = performance.now() }) } catch {}
         return r
     }
 })()"#;
@@ -454,8 +455,9 @@ fn shelves(query: &str) -> String {
         window.told ??= {{}} // what each search found; one made before is there again at once
         const others = told[low] !== mark && (mark === old || Object.values(told).includes(mark))
         const there = window.answered?.[low.trim()]
-        if (there) {{ // what shows before that, or is known from elsewhere, is not it, unless it stays
-            if (!cards.length || now - since <= 30 || now - begun <= 120 || (others && now - Math.max(there, begun) <= 700)) return []
+        if (there) {{ // what shows before that, or is not in the answer, is from elsewhere: a slow device still draws the last one
+            const its = cards.every(c => holds[low.trim()].has(c.id))
+            if (!cards.length || now - since <= 30 || now - begun <= 120 || (!its && now - Math.max(there, begun) <= 6000)) return []
         }} else {{
             if (window.answered && mark) old = mark
             if (!cards.length || now - since <= 250 || now - begun <= (window.answered ? 8000 : others ? slack : 0)) return []
