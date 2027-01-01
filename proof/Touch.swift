@@ -279,8 +279,8 @@ final class Touch: XCTestCase {
         let met = until("(await \(tell)).sync?.when",25); sleep(1); shot("synced")
         let have = ask("const l = await \(tell), p = l.playlists.find((p)=>p.id === 'frompc'), i = new Image(); i.src = p?.cover ?? ''; const data = await webkit.messageHandlers.aftertone.postMessage(JSON.stringify({cmd:'photo',args:{url:p?.cover ?? ''}})); return [l.liked.some((t)=>t.id === 'dz:901'),p?.tracks.length === 1,data.length === 400004].every(Boolean) + ' ' + data.length + ' ' + p?.cover") as? String ?? "nothing"
         expect(asked != nil && met != nil && have.hasPrefix("true"),"the PC's code was there after \(asked ?? -1) s, both met after \(met ?? -1) s: \(have)")
-        let there = ask("const r = await webkit.messageHandlers.aftertone.postMessage(JSON.stringify({cmd:'pc',args:{at:['10.255.255.1','127.0.0.1'],key:'\(code)',path:'/api/library',body:'{}'}})); return [r.status,r.at,JSON.parse(r.body).library.history.length > 0].join(' ')",20) as? String ?? "nothing"
-        expect(there == "200 1 true","it is found at its second address, and has what was played here: \(there)")
+        let second = ask("const r = await webkit.messageHandlers.aftertone.postMessage(JSON.stringify({cmd:'pc',args:{at:['10.255.255.1','127.0.0.1'],key:'\(code)',path:'/api/library',body:'{}'}})); return [r.status,r.at,JSON.parse(r.body).library.history.length > 0].join(' ')",20) as? String ?? "nothing"
+        expect(second == "200 1 true","it is found at its second address, and has what was played here: \(second)")
         let wrong = ask("const r = await webkit.messageHandlers.aftertone.postMessage(JSON.stringify({cmd:'pc',args:{at:['127.0.0.1'],key:'\(String(repeating:"cd",count:16))',path:'/api/library',body:'{}'}})); return r.status",20) as? NSNumber
         expect(wrong?.intValue == 401,"a wrong key is turned away: \(wrong ?? -1)")
         ask("await go('Disconnect'); return 1"); sleep(1)
