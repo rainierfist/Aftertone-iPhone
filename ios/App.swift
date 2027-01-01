@@ -239,6 +239,9 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
             let found = await finder.find(a["query"] as? String ?? "",kind:"playlists",yields:a["yields"] as? Bool ?? false,beside:view)
             if found.isEmpty { return found }
             return try await engine("aftertone",["cmd":"spotify_lists","found":found]).value
+        case "official_ready":
+            if !music.saves { finder.ready(beside:view) }
+            return true
         case "official","official_cards","official_songs","official_releases":
             let kind = ["official":"tracks","official_cards":"all","official_songs":"songs"][cmd] ?? "releases"
             let later = a["later"] as? Bool ?? ["songs","releases"].contains(kind)

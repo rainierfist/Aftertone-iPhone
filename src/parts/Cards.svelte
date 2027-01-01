@@ -8,7 +8,8 @@
   import { afterglow } from '../lib/afterglow.js'
   import { dragRow } from '../lib/drag.js'
   import { nav, go } from '../lib/nav.svelte.js'
-  let { title, items: given, wrap = false, tall = false, opened = null } = $props()
+  let { title, items: given, wrap = false, tall = false, saves = false, opened = null } = $props()
+  // `saves` keeps the line free that says how many saved a playlist, for a row that fills up later.
   const items = $derived(once(given))
   const short = (n) => Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n)
 
@@ -44,7 +45,7 @@
             <Art url={c.art} size="100%" round={c.kind === 'artist'} artist={c.kind === 'artist' ? c.title : ''} record={c.kind === 'album' ? { artist: c.subtitle, album: c.title } : null} lean={!tall} />
             <strong class="clip">{c.title}</strong>
             <span class="clip dim">{c.subtitle}</span>
-            {#if c.saves}<small class="clip dim">{short(c.saves)} saves</small>{/if}
+            {#if c.saves || saves}<small class="clip dim">{c.saves ? `${short(c.saves)} saves` : '\u00a0'}</small>{/if}
           </button>
           <button class="play" onclick={(e) => { afterglow(e.currentTarget.parentElement, e); play(c) }} aria-label="Play {c.title}"><Icon name="play" /></button>
         </article>

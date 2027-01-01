@@ -34,18 +34,31 @@ final class Finder: NSObject, WKNavigationDelegate {
         last = search
         return await search.value
     }
+    /// Opens the page ahead of a search, so that the first one does not wait for it.
+    func ready(beside view: UIView) {
+        let before = last
+        last = Task { () -> [JSON] in
+            _ = await before?.value
+            if page == nil { page = await open(URL(string:"https://open.spotify.com/search")!,view) }
+            rest()
+            return []
+        }
+    }
+    /// The page goes when nothing was asked of it for a minute.
+    private func rest() {
+        turn += 1
+        let mine = turn
+        Task {
+            try? await Task.sleep(nanoseconds:60_000_000_000)
+            if turn == mine { close() }
+        }
+    }
     private func read(_ query: String,_ kind: String,_ yields: Bool,_ view: UIView) async -> [JSON] {
         guard let script = (try? await engine("aftertone",["cmd":"finder","query":query,"kind":kind]))?.value as? String,
               let words = query.addingPercentEncoding(withAllowedCharacters:.alphanumerics),
               let url = URL(string:"https://open.spotify.com/" + (kind == "releases" ? "artist/" + words : "search/" + words + (["all":"","songs":"/tracks"][kind] ?? "/" + kind))) else { return [] }
-        turn += 1
-        let mine = turn
-        defer {
-            Task {
-                try? await Task.sleep(nanoseconds:60_000_000_000)
-                if turn == mine { close() }
-            }
-        }
+        turn += 1 // not while it is being read
+        defer { rest() }
         if page == nil { page = await open(url,view) }
         let start = Date()
         var fresh = false

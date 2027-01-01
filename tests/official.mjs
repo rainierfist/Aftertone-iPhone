@@ -43,6 +43,7 @@ try {
       if (cmd==='spotify_cards' && !args.found.length) return []
       if (cmd==='official_cards') return /pupus|live/.test(args.query) ? [] : /cintailah/i.test(args.query) ? [{kind:'album',id:ID.love,title:'Cintailah Cinta',by:'Dewa'}] : [{}]
       if (cmd==='official_songs') return /panjang/.test(args.query) ? long.map(({id})=>({id})) : []
+      if (cmd==='settle' && args.rows.length===1 && args.query==='panjang') return {tracks:[...long.slice(0,6),...quick],people:{}}
       if (cmd==='settle' && args.rows.length>1) return {tracks:[...long,...quick],people:{}}
       if (cmd==='spotify_page') throw new Error('no answer')
       return cmd in answer ? answer[cmd] : []
@@ -75,10 +76,11 @@ try {
     const recent = await shown.innerText()
     check(recent.includes('Dewa 19') && !recent.includes('Kodak'),on+'two names listed as one artist are not among the recent searches')
     await page.locator('#search').fill('aku milikmu')
-    await shown.locator('ol .title').nth(1).waitFor()
-    check((await titles()).join()==='Aku Milikmu,Pupus',on+'the songs are there at once')
-    await page.waitForFunction(()=>document.querySelector('.pageView:not([hidden]):not(.left) ol .title')?.innerText==='Pupus')
-    check((await titles()).join()==='Pupus,Aku Milikmu',on+'then in the official order, each once')
+    // A song of one's own with just this title is there at once, and the official ones line up behind it.
+    await shown.locator('ol .title').first().waitFor()
+    check((await titles()).join()==='Aku Milikmu',on+'one\'s own song is there at once')
+    await shown.locator('ol .title').nth(1).waitFor(); await page.waitForTimeout(400)
+    check((await titles()).join()==='Aku Milikmu,Pupus',on+'and stays where it is, each song once')
     if (!phone) check(await shown.locator('ol').innerText().then(t=>t.includes('Format Masa Depan')),on+'with the official album')
     await shown.locator('article',{hasText:'Format Masa Depan'}).waitFor()
     const there = async ()=>(await shown.locator('article strong').allInnerTexts()).join()
@@ -101,6 +103,17 @@ try {
     await page.locator('#search').fill('panjang'); await shown.locator('li',{hasText:'Panjang 24'}).waitFor(); await page.waitForTimeout(600)
     check(!(await titles()).some(t=>/Pupus|Milikmu/.test(t)) && (await titles()).length===25,on+'a long list is official down to its end: '+(await titles()).length)
 
+    // The songs are official when they come, and nothing on show moves from then on, whatever arrives later.
+    await page.locator('#search').fill('lagu dewa'); await page.evaluate(()=>{ window.jumps = []; window.firsts = ''; const was = new Map(); window.watching = true
+      const look = ()=>{ const v = document.querySelector('.pageView:not([hidden]):not(.left)'), on = [...v.querySelectorAll('ol li, section h2')].filter(e=>!e.closest('[inert]') && getComputedStyle(e).position!=='absolute')
+        const fresh = on[0]?.querySelector('.title')?.innerText==='Pupus'
+        if (fresh) { const names = on.map(e=>e.querySelector('.title')?.innerText).filter(Boolean).join(); firsts ||= names; on.forEach((e)=>{ const k = e.querySelector('.title')?.innerText ?? e.innerText, y = e.offsetTop + e.offsetParent.offsetTop; if (was.has(k) && Math.abs(was.get(k)-y)>1) jumps.push(k+' '+(y-was.get(k))); was.set(k,y) }) }
+        if (watching) requestAnimationFrame(look) }; look() })
+    await shown.locator('article',{hasText:'Format Masa Depan'}).first().waitFor(); await page.waitForTimeout(1500)
+    const [firsts,jumps] = await page.evaluate(()=>{ watching = false; return [firsts,jumps] })
+    check(firsts==='Pupus,Aku Milikmu',on+'the songs come in the official order from the start: '+firsts)
+    check(!jumps.length,on+'nothing on show moves once it is there '+jumps.slice(0,3))
+
     // Several artists of one name lead to one page, so one of them is enough. Two would break the row.
     await page.locator('#search').fill('dewa 19 live'); await shown.locator('.star').waitFor(); await page.waitForTimeout(900)
     const alike = await shown.locator('section',{hasText:'Artists'}).last().locator('article strong').allInnerTexts()
@@ -112,9 +125,11 @@ try {
 
     // A song was started before the official order came: nothing moves under the pointer.
     slow = 2500
-    await page.locator('#search').fill('aku milik'); await page.waitForTimeout(700)
-    await shown.locator('ol button.main').first().click(); await page.waitForTimeout(2600)
-    check((await titles()).join()==='Aku Milikmu,Pupus',on+'a list someone has begun to play from stays as it is')
+    await page.locator('#search').fill('aku milik'); await page.waitForTimeout(1700)
+    await page.waitForFunction(()=>document.querySelector('.pageView:not([hidden]):not(.left) ol .title')?.innerText==='Aku Milikmu')
+    await shown.locator('ol button.main').first().click(); await page.waitForTimeout(1600)
+    check((await titles()).join()==='Aku Milikmu,Pupus',on+'when Spotify is slow the quick answer comes first, and its songs stay where they are')
+    if (!phone) check((await shown.locator('ol').first().innerText()).includes('Format Masa Depan'),on+'put right in their place')
     await clean('while a song plays')
 
     // Its album opens where it was released.

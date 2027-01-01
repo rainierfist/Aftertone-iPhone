@@ -193,13 +193,19 @@ final class Touch: XCTestCase {
             return 1
             """)
             let y = wave[1] + wave[3] / 2, from = wave[0] + wave[2] * 0.2, to = wave[0] + wave[2] * 0.7
+            // At times the simulator draws too few pictures meanwhile to tell anything. Then it is pulled once more.
+            var said: [String:Any] = [:]
+            for _ in 1...4 where ((said["pictures"] as? NSNumber)?.intValue ?? 0) <= 5 {
+            ask("rows = []; finger = null; return 1")
             drag(from,y,to - from,0,200); usleep(1_800_000)
-            let said = ask("""
+            said = ask("""
             const held = rows.filter((r)=>r[1] !== null), after = rows.slice(rows.findLastIndex((r)=>r[1] !== null) + 1)
             const far = held.slice(2).map((r)=>Math.abs(r[1]-r[2]))
             if (!far.length) return {pictures:0,rows:rows.length}
             return {pictures:held.length,worst:Math.max(...far),mean:far.reduce((a,b)=>a+b,0)/far.length,back:Math.max(0,...after.map((r)=>\(to)-r[2])),time:document.querySelector('section.phone .times span').innerText}
             """) as? [String:Any] ?? [:]
+            if ((said["pictures"] as? NSNumber)?.intValue ?? 0) <= 5 { say("        too few pictures: \(said)") }
+            }
             func n(_ k: String) -> Double { (said[k] as? NSNumber)?.doubleValue ?? 999 }
             expect(n("pictures") > 5 && n("worst") < 14 && n("back") < 8,"the slider: \(said)")
         }
