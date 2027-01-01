@@ -1,5 +1,5 @@
 // Every song the listener plays or keeps stands on the album it was officially released on, asked about once. A cover
-// that comes with a frame gives way to the released one. `webkit` as the third argument is Safari's engine, for the
+// that comes with a frame gives way to the released one, if that shows the same picture, and bars that belong to one stay. `webkit` as the third argument is Safari's engine, for the
 // phone alone and without the covers: on Windows it loads none that wait to be in sight (tests/mac looks at those).
 import {createRequire} from 'node:module'
 import {preview} from 'vite'
@@ -12,7 +12,7 @@ const server = await preview({preview:{host:'127.0.0.1',port,strictPort:true}})
 const browser = await (engine==='webkit' ? pw.webkit.launch() : pw.chromium.launch({channel:'msedge',headless:true}))
 // Covers by their mark: `f…` have a frame, `a…` have none.
 const cover = (mark)=>`https://cdn-images.dzcdn.net/images/cover/${mark}/500x500-000000-80-0-0.jpg`
-const WHOLE = 'https://i.scdn.co/image/ab67616d0000b2730000000000000000000000aa', BOTH = 'https://i.scdn.co/image/ab67616d0000b2730000000000000000000000ff'
+const WHOLE = 'https://i.scdn.co/image/ab67616d0000b2730000000000000000000000aa', BOTH = 'https://i.scdn.co/image/ab67616d0000b2730000000000000000000000ff', EDITION = 'https://i.scdn.co/image/ab67616d0000b2730000000000000000000000bb', BARRED = 'https://i.scdn.co/image/ab67616d0000b2730000000000000000000000cc'
 const chunk = (name,data)=>{ const body = Buffer.concat([Buffer.from(name),data]), out = Buffer.alloc(body.length+8); out.writeUInt32BE(data.length); body.copy(out,4); out.writeUInt32BE(crc32(body),body.length+4); return out }
 const png = (dot,n=200)=>{
   const rows = Buffer.alloc((n*3+1)*n), head = Buffer.alloc(13)
@@ -21,13 +21,14 @@ const png = (dot,n=200)=>{
   return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',head),chunk('IDAT',deflateSync(rows)),chunk('IEND',Buffer.alloc(0))])
 }
 const inside = (x,y)=>Math.hypot(x-.5,y-.5)<.28?[238,153,68]:x>.6&&y<.25?[119,204,51]:[34,17,68]
-const whole = png(inside), framed = png((x,y)=>Math.min(x,y,1-x,1-y)<.083?[255,255,255]:inside(x,y))
+const whole = png(inside), framed = png((x,y)=>Math.min(x,y,1-x,1-y)<.083?[255,255,255]:inside((x-.083)/.834,(y-.083)/.834))
+const edition = png((x,y)=>x+y<.8?[238,153,68]:[34,17,68]), barred = png((x,y)=>y<.1||y>.9?[200,30,30]:inside(x,(y-.1)/.8))
 const rate = 8000, wav = Buffer.alloc(44+rate*120,128)
 wav.write('RIFF',0); wav.writeUInt32LE(wav.length-8,4); wav.write('WAVEfmt ',8); wav.writeUInt32LE(16,16); wav.writeUInt16LE(1,20); wav.writeUInt16LE(1,22); wav.writeUInt32LE(rate,24); wav.writeUInt32LE(rate,28); wav.writeUInt16LE(1,32); wav.writeUInt16LE(8,34); wav.write('data',36); wav.writeUInt32LE(wav.length-44,40)
 const song = (id,title,album,more={})=>({id,title,artist:'Dewa 19',album,albumId:5,artistId:12799,duration:333,art:cover('a1'),...more})
 const single = song('dz:1','Aku Milikmu','Aku Milikmu'), kept = song('dz:2','Kangen','Kangen'), fine = song('dz:3','Pupus','Cintailah Cinta')
 const album = {kind:'Album',title:'Terbaik',subtitle:'Dewa 19',detail:'1999',art:cover('f1'),tracks:[song('dz:9','Cukup Siti Nurbaya','Terbaik',{art:cover('f1')})]}
-const cards = [['f1','Terbaik'],['f2','Really framed'],['a2','Whole']].map(([m,title],i)=>({kind:'album',id:20+i,title,subtitle:'Dewa 19',art:cover(m)}))
+const cards = [['f1','Terbaik'],['f2','Really framed'],['f3','Another edition'],['b1','Barred'],['b2','Padded'],['a2','Whole']].map(([m,title],i)=>({kind:'album',id:20+i,title,subtitle:'Dewa 19',art:cover(m)}))
 const failed = []
 const check = (ok,what)=>{ if (!ok) failed.push(what); console.log(ok?'  ok ':'  FAILED ',what) }
 try {
@@ -36,7 +37,7 @@ try {
     const context = await browser.newContext({viewport:phone?{width:390,height:844}:{width:1360,height:860},hasTouch:phone,isMobile:phone})
     const page = await context.newPage()
     page.setDefaultTimeout(12000)
-    await page.route(/dzcdn\.net|scdn\.co/,r=>r.fulfill({contentType:'image/png',headers:{'access-control-allow-origin':'*'},body:/cover\/f|ff$/.test(r.request().url())?framed:whole}))
+    await page.route(/dzcdn\.net|scdn\.co/,r=>r.fulfill({contentType:'image/png',headers:{'access-control-allow-origin':'*'},body:/cover\/f|ff$/.test(r.request().url())?framed:/bb$/.test(r.request().url())?edition:/cover\/b|cc$/.test(r.request().url())?barred:whole}))
     await page.route('http://stream.localhost/**',r=>{
       const [,from,to] = /bytes=(\d+)-(\d*)/.exec(r.request().headers().range ?? 'bytes=0-'), end = to ? +to : wav.length-1
       return r.fulfill({status:206,headers:{'Access-Control-Allow-Origin':'*','Content-Type':'audio/wav','Accept-Ranges':'bytes','Content-Range':`bytes ${+from}-${end}/${wav.length}`},body:wav.subarray(+from,end+1)})
@@ -54,7 +55,7 @@ try {
       if (cmd==='library' && args.since) return {rev:args.since}
       if (cmd==='official') return away ? [] : [{id:args.query}]
       if (cmd==='release') return args.track.id==='dz:3' ? args.track : {...args.track,album:'Format Masa Depan',albumId:null,albumUrl:'https://open.spotify.com/album/4eEU7HKuOnfbovQM9mISBy',art:WHOLE}
-      if (cmd==='full_covers') return args.album==='Really framed' ? [BOTH] : [WHOLE]
+      if (cmd==='full_covers') return args.album==='Really framed' ? [BOTH] : args.album==='Another edition' ? [EDITION] : args.album==='Barred' ? [BARRED] : [WHOLE]
       return cmd in answer ? answer[cmd] : []
     })
     if (phone) await page.addInitScript(()=>{ window.webkit={messageHandlers:{aftertone:{postMessage:async raw=>{
@@ -77,6 +78,12 @@ try {
     if (engine!=='webkit') {
       check(await src('Terbaik')===WHOLE.replace('b273','1e02') || await src('Terbaik')===WHOLE,on+'a framed cover gives way to the released one: '+await src('Terbaik'))
       check((await src('Really framed')).includes('/f2/'),on+'one that was released with its frame stays')
+      await shown.getByText('Another edition').first().scrollIntoViewIfNeeded(); await page.waitForTimeout(1500)
+      check((await src('Another edition')).includes('/f3/'),on+'nor does the cover of another edition take its place')
+      await shown.getByText('Barred').first().scrollIntoViewIfNeeded(); await page.waitForTimeout(1200)
+      check((await src('Barred')).includes('/b1/') && await shown.locator('article',{hasText:'Barred'}).locator('img').first().evaluate((i)=>i.style.scale==='' || i.style.scale==='1'),on+'bars that belong to a cover are not cut off')
+      await shown.getByText('Padded').first().scrollIntoViewIfNeeded(); await page.waitForTimeout(1200)
+      check((await src('Padded')).includes('0000aa'),on+'but one that was only padded with them gives way: '+await src('Padded'))
       check(!asked.some(([c,a])=>c==='full_covers' && a.album==='Whole'),on+'one without a frame is not looked up')
       check(asked.filter(([c,a])=>c==='full_covers' && a.album==='Terbaik').length===1,on+'and each is looked up once')
     }

@@ -4,6 +4,11 @@ import re
 p='ios/App.swift'; s=open(p,encoding='utf-8').read()
 at=re.search(r"func openSource\([^\n]*\{\n",s); assert at
 s=s[:at.end()]+'    if ProcessInfo.processInfo.environment["ASK"] != nil { return ("plain",URL(string:"http://127.0.0.1:8125/plain.m4a?dur=40.0")!,0,nil) }\n'+s[at.end():]
+# The film likewise, and what its player shows of it.
+a='let url = URL(string:text), url.scheme == "https"'; assert s.count(a)==1
+s=s.replace(a,'let url = URL(string:ProcessInfo.processInfo.environment["ASK"] != nil ? "http://127.0.0.1:8125/film/film.m3u8" : text)')
+a='guard let found = try await engine("resolveInnertubeVideo",["videoId":id]).value as? JSON,'; assert s.count(a)==1
+s=s.replace(a,'guard let found = ProcessInfo.processInfo.environment["ASK"] != nil ? ["url":"https://" + id] as JSON : try await engine("resolveInnertubeVideo",["videoId":id]).value as? JSON,')
 a="        music.attach(web)\n"; assert s.count(a)==1
 s=s.replace(a,a+"        listen()\n")
 s=s.replace("final class Screen: UIViewController,",r"""import MediaPlayer
@@ -25,6 +30,10 @@ extension Screen {
                         let image = await Task.detached { art?.image(at:CGSize(width:600,height:600)) }.value
                         try? image?.pngData()?.write(to:URL(fileURLWithPath:dir + "/" + text.dropFirst(5) + ".png"))
                         said = ["title":info[MPMediaItemPropertyTitle] ?? "","rate":info[MPNowPlayingInfoPropertyPlaybackRate] ?? 0,"art":image.map { "\($0.size.width)x\($0.size.height)" } ?? "none"]
+                    } else if text == "FILM" {
+                        let film = presentedViewController as? AVPlayerViewController, item = film?.player?.currentItem
+                        said = ["open":film != nil,"tall":Double(item?.presentationSize.height ?? 0),"at":film?.player?.currentTime().seconds ?? -1,"rate":film?.player?.rate ?? 0]
+                    } else if text == "SHUT" { dismiss(animated:false); said = 1
                     } else if text == "FINDER" { said = await finder.state()
                     } else if text == "TRY" { said = await finder.tries(beside:view)
                     } else if text == "NET" {

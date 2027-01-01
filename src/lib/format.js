@@ -11,16 +11,29 @@ export const clock = (s) => {
 // Guests and edition notes are left off big titles.
 export const headline = (t) => t.replace(/\s*[([](feat|ft|with|prod|official|remaster|deluxe|from )[^)\]]*[)\]]/gi, '').replace(/\s+(feat|ft)\. .*$/i, '').trim() || t
 
+/** 20100000 as 20.1M */
+export const short = (n) => Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n)
+
 export const total = (tracks) => {
   const min = Math.round(tracks.reduce((n, t) => n + t.duration, 0) / 60)
   const songs = `${tracks.length} ${tracks.length === 1 ? 'song' : 'songs'}`
   return min ? `${songs}, ${min >= 60 ? `${Math.floor(min / 60)} hr ` : ''}${min % 60} min` : songs
 }
 
+// Where music comes from is not said: lists made by a service itself are official, and its name is left off every kind.
+const SERVICE = '(spotify|apple music|deezer|youtube music|youtube|soundcloud|tidal)'
+export const maker = (by) => (by && new RegExp(`^(by )?${SERVICE}( .*(hits|charts?|editors?|indonesia))?$`, 'i').test(by.trim()) ? 'Official playlist' : by)
+export const kindOf = (kind) => kind?.replace(new RegExp(`^${SERVICE} (.)`, 'i'), (_, s, c) => c.toUpperCase())
+
 // Artwork hosts serve many sizes from the same address, the catalogue's up to 1900 px and Spotify's in three.
 export const ONLY = '#only' // ends an address that is good in this size alone
+// The thumbnail people upload with a video carries a stamp or big words. Pictures out of the film itself do not. Some
+// films have none in large; then a tiny grey one comes, and the small one does.
+const FILM = /^https:\/\/i\d?\.ytimg\.com\/vi(?:_webp)?\/([\w-]{11})\/.*$/, LARGE = 'maxres2'
+export const missing = (img) => img.naturalWidth === 120 && /ytimg/.test(img.src)
+export const smaller = (url) => url.replace(`/${LARGE}.jpg`, '/mq2.jpg')
 export const sized = (url, px) => url?.endsWith(ONLY) ? url :
-  (official(url) || '').replace('http://stream.localhost/', STREAM).replace(/\/\d+x\d+(-|bb)/, (_, end) => { const n = end === '-' ? Math.min(px, 1900) : px; return `/${n}x${n}${end}` }).replace(/=w\d+-h\d+/, `=w${px}-h${px}`)
+  (official(url) || '').replace(FILM, (_, id) => `https://i.ytimg.com/vi/${id}/${px > 330 ? LARGE : 'mq2'}.jpg`).replace('http://stream.localhost/', STREAM).replace(/\/\d+x\d+(-|bb)/, (_, end) => { const n = end === '-' ? Math.min(px, 1900) : px; return `/${n}x${n}${end}` }).replace(/=w\d+-h\d+/, `=w${px}-h${px}`)
     .replace(/\/ab67616d0000(1e02|b273|82c1)/, `/ab67616d0000${px <= 300 ? '1e02' : px <= 640 ? 'b273' : '82c1'}`)
     .replace(/\/ab67616100005174|\/ab6761610000(e5eb|f178)/, `/ab676161${px <= 320 ? '00005174' : '0000e5eb'}`)
 

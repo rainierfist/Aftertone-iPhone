@@ -142,7 +142,8 @@ private func picture(_ track: JSON,_ px: Int,again: Bool) async -> UIImage? {
         url = (try? await engine("aftertone",["cmd":"spotify_art","id":String(id.dropFirst(3))]))?.value as? String ?? ""
     }
     if let file = pictureFile(url) { return UIImage(contentsOfFile:file.path) }
-    for (size,wanted) in [("/\\d+x\\d+(-|bb)","/\(px)x\(px)$1"),("=w\\d+-h\\d+","=w\(px)-h\(px)")] {
+    for (size,wanted) in [("/\\d+x\\d+(-|bb)","/\(px)x\(px)$1"),("=w\\d+-h\\d+","=w\(px)-h\(px)"),
+                          ("^(https://i\\d?\\.ytimg\\.com/vi)(_webp)?/([\\w-]{11})/.*","$1/$3/mq2.jpg")] { // out of the film, not the stamped one
         url = url.replacingOccurrences(of:size,with:wanted,options:.regularExpression)
     }
     let session = again ? URLSession(configuration:.ephemeral) : .shared

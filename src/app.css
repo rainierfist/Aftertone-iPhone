@@ -38,7 +38,7 @@ body {
 }
 h1, h2 { font-family: var(--display); font-weight: 800; line-height: 0.88; letter-spacing: -0.045em; word-spacing: 0.03em; text-wrap: balance; text-transform: uppercase; }
 h1 { color: var(--ink); }
-h2 { font-size: 27px; }
+h2 { font-size: 27px; letter-spacing: -0.035em; word-spacing: 0.11em; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
 button:disabled { cursor: default; opacity: 0.35; }
 input { font: inherit; color: inherit; }
@@ -123,3 +123,9 @@ article:nth-child(-n + 8) > .open { animation: rise 0.5s cubic-bezier(0.16, 1, 0
 /* While something is on its way, the light circles the rim. */
 .pending::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 2px; pointer-events: none; background: conic-gradient(from var(--turn), transparent 55%, var(--g1) 72%, var(--g2) 84%, #fff 92%, transparent 96%); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: circle 1.5s linear infinite; }
 @keyframes circle { to { --turn: 360deg; } }
+
+/* A row in motion, see flowRow in lib/drag.js. Each card trails the hand a little and leans with it, like a sleeve in a
+   rack, and the room's light runs over its face as it turns. None of this is there while the row stands still. */
+.sway { position: relative; }
+.flowing .sway { translate: var(--lag, 0px); transform: perspective(900px) rotateY(var(--lean, 0deg)); will-change: translate, transform; }
+.flowing .sway::after { content: ''; position: absolute; z-index: 2; inset: 0 0 auto; aspect-ratio: var(--shape, 1); border-radius: var(--corner, 5px); background: linear-gradient(104deg, transparent 38%, oklch(from var(--g2) l c h / 0.3) 45%, rgb(255 255 255 / 0.5) 50%, oklch(from var(--g3) l c h / 0.3) 55%, transparent 62%) calc(50% + var(--slip, 0) * 42%) 0 / 300% 100% no-repeat; opacity: var(--wet, 0); pointer-events: none; }

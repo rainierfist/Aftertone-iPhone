@@ -51,5 +51,5 @@
   .line { display: block; white-space: nowrap; clip-path: inset(-0.24em); }
   .line > span { display: inline-block; animation: up 0.8s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i) * 80ms) backwards; }
   .still .line > span { animation: none; }
-  @keyframes up { from { transform: translateY(70%) scaleY(0.2); opacity: 0; } }
+  @keyframes up { from { transform: translateY(70%); opacity: 0; } }
 </style>

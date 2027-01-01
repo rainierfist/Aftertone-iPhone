@@ -32,7 +32,9 @@ pub async fn call(a:&Value)->R<Value>{
         "mix"=>out(match a["known"].as_str() {Some(known)=>links::spotify_radio(ctx,known).await?,None=>deezer::mix(ctx,id).await?}),
         "spotify_page"=>links::spotify_page(ctx,a["id"].as_str().unwrap_or("")).await,
         "spotify_who"=>out(links::spotify_who(ctx,name,serde_json::from_value(a["tracks"].clone()).unwrap_or_default()).await?),
+        "clips"=>out(links::clips(ctx,name).await?),
         "spotify_cards"=>out(links::spotify_cards(ctx,serde_json::from_value(a["found"].clone()).map_err(|e|e.to_string())?).await),
+        "story"=>links::story(ctx,a["title"].as_str().unwrap_or(""),a["artist"].as_str().unwrap_or("")).await,
         "about"=>ytm::about(ctx,name).await,
         "release"=>out(links::spotify_release(ctx,&track()?,serde_json::from_value(a["rows"].clone()).unwrap_or_default()).await),
         "full_covers"=>out(links::full_covers(ctx,a["artist"].as_str().unwrap_or(""),a["album"].as_str().unwrap_or(""),a["title"].as_str().unwrap_or("")).await?),
@@ -46,7 +48,7 @@ pub async fn call(a:&Value)->R<Value>{
         }
         "open_link"=>out(links::open(ctx,a["url"].as_str().unwrap_or("")).await?),
         "spotify_art"=>out(links::spotify_art(ctx,"track",a["id"].as_str().unwrap_or("")).await?),
-        "lyrics"=>out(lyrics::find(ctx,&track()?,a["videoId"].as_str().map(String::from),None).await),
+        "lyrics"=>out(lyrics::find(ctx,&track()?,a["videoId"].as_str().map(String::from),None,a["ahead"]==true,a["all"]==true).await),
         "verified"=>out(matching::verified_sources(&track()?)),
         "opus_head"=>opus::head_call(a),
         "opus_part"=>opus::part_call(a),

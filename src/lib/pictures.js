@@ -50,7 +50,44 @@ async function look(url) {
   return flat / all > 0.75 && light / all > 0.6
 }
 
-// A frame: the whole edge in one colour, and about as wide on every side until the picture begins.
+// Some photos were padded to a square: with a flat bar on two sides facing each other, alike in colour and width, where the picture
+// starts at once. What lies between them is given as fractions of the whole. A logo on its ground is flat all around.
+// This is for photos and stills of videos only. A cover is shown exactly as it was released, as everywhere else: nearly
+// every bar and frame on one belongs to it (see `unframe`).
+const between = new Map()
+/** @returns {Promise<{x: number, y: number, w: number, h: number} | null>} */
+export function barsOf(url, px = 500) {
+  const shown = sized(url, px)
+  if (!between.has(shown)) between.set(shown, load(shown).then(barsIn).catch(() => null))
+  return between.get(shown)
+}
+/** Draws the photo in `img` so much larger that its bars fall outside. */
+export const trim = (url, px) => (img) => {
+  if (/^https?:/.test(url)) barsOf(url, px).then((inner) => { if (inner) img.style.scale = 1 / Math.min(inner.w, inner.h) })
+}
+function barsIn(img) {
+  const N = 100
+  const page = new OffscreenCanvas(N, N).getContext('2d', { willReadFrequently: true })
+  page.drawImage(img, 0, 0, N, N)
+  const p = page.getImageData(0, 0, N, N).data
+  const sides = [(d, k) => k * N + d, (d, k) => k * N + N - 1 - d, (d, k) => d * N + k, (d, k) => (N - 1 - d) * N + k]
+  const [l, r, t, b] = sides.map((at) => {
+    const own = at(0, N / 2) * 4
+    const share = (d, much) => { let n = 0; for (let k = 0; k < N; k++) { const i = at(d, k) * 4; n += Math.max(...[0, 1, 2].map((c) => Math.abs(p[i + c] - p[own + c]))) > much } return n / N }
+    let d = 0
+    while (d <= 30 && share(d, 14) <= 0.01) d++
+    if (d < 2) return -1
+    return d > 30 || Math.max(share(d + 1, 24), share(d + 2, 24)) < 0.3 ? 0 : d + 1 // the line between belongs to neither
+  })
+  const alike = (a, b) => [0, 1, 2].every((c) => Math.abs(p[a * 4 + c] - p[b * 4 + c]) < 30)
+  const pair = (a, b) => a > 0 && b > 0 && Math.abs(a - b) < 4, busy = (a, b) => a < 0 && b < 0
+  const across = pair(l, r) && busy(t, b) && alike(sides[0](0, N / 2), sides[1](0, N / 2))
+  if (!across && !(pair(t, b) && busy(l, r) && alike(sides[2](0, N / 2), sides[3](0, N / 2)))) return null
+  return across ? { x: l / N, y: 0, w: 1 - (l + r) / N, h: 1 } : { x: 0, y: t / N, w: 1, h: 1 - (t + b) / N }
+}
+
+// A frame: the whole edge in one colour, and about as wide on every side until the picture begins. Gives its width at
+// the top, left, bottom and right as shares of the whole.
 function framed(img) {
   const N = 100
   const page = new OffscreenCanvas(N, N).getContext('2d')
@@ -61,20 +98,40 @@ function framed(img) {
   const share = (side, d, much) => { let n = 0; for (let k = 0; k < N; k++) n += side(d, k) > much; return n / N }
   if (sides.some((side) => share(side, 1, 24) > 0.03)) return false
   const wide = sides.map((side) => { let d = 1; while (d < 20 && share(side, d, 40) < 0.3) d++; return d })
-  return Math.min(...wide) > 1 && Math.max(...wide) < 20 && Math.max(...wide) - Math.min(...wide) < 6
+  return Math.min(...wide) > 1 && Math.max(...wide) < 20 && Math.max(...wide) - Math.min(...wide) < 6 && wide.map((d) => d / N)
 }
 
-/** Puts the official cover in the place of `url`, on show in `img`, when that one has a frame which the album does not. */
+/** What lies around the picture of a cover, a frame or two bars, as shares of the whole: top, left, bottom, right. */
+function margin(img) {
+  const bars = framed(img) ? null : barsIn(img)
+  return bars ? [bars.y, bars.x, 1 - bars.y - bars.h, 1 - bars.x - bars.w] : framed(img)
+}
+/** Whether `whole` is the picture in the `frame` of `img`, and not the cover of another edition. */
+function inside(img, frame, whole) {
+  const N = 24, pen = new OffscreenCanvas(N, N).getContext('2d', { willReadFrequently: true })
+  const grey = (i, [t, l, b, r]) => {
+    const { naturalWidth: w, naturalHeight: h } = i
+    pen.drawImage(i, w * l, h * t, w * (1 - l - r), h * (1 - t - b), 0, 0, N, N)
+    const p = pen.getImageData(0, 0, N, N).data, g = Array.from({ length: N * N }, (_, k) => p[k * 4] * 0.3 + p[k * 4 + 1] * 0.6 + p[k * 4 + 2] * 0.1), mean = g.reduce((a, b) => a + b) / g.length
+    return g.map((v) => v - mean)
+  }
+  const a = grey(img, frame), b = grey(whole, [0, 0, 0, 0])
+  return a.reduce((s, v, k) => s + v * b[k], 0) / (Math.hypot(...a) * Math.hypot(...b) || 1) > 0.8
+}
+
+/** Puts the official cover in the place of `url`, on show in `img`, when that one has a frame or bars which the album does not. */
 const looked = new Set()
 export async function unframe(img, url, { artist, album, title = '' }) {
   const mark = markOf(url)
   if (!mark || !artist || !album || settled(mark) || looked.has(mark)) return
   looked.add(mark)
   try {
-    if (!framed(await load(img.src))) return
-    const others = await invoke('full_covers', { artist, album, title })
-    for (const other of others) if (!framed(await load(sized(other, 250)))) return keepCover(mark, other)
-    if (others.length) keepCover(mark, '')
+    const own = await load(img.src), frame = margin(own)
+    if (!frame) return
+    const [other] = await invoke('full_covers', { artist, album, title }) // the first decides
+    if (!other) return
+    const whole = await load(sized(other, 250))
+    keepCover(mark, !margin(whole) && inside(own, frame, whole) ? other : '')
   } catch { looked.delete(mark) }
 }
 

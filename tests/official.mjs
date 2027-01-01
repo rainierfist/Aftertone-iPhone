@@ -1,5 +1,5 @@
 // A search shows the songs as they were officially released, artists one by one, and never says where anything comes
-// from. The equalizer's button closes what it opened. `webkit` as the third argument is Safari's engine.
+// from. `webkit` as the third argument is Safari's engine.
 import {createRequire} from 'node:module'
 import {preview} from 'vite'
 import assert from 'node:assert/strict'
@@ -161,13 +161,8 @@ try {
     await clean('on an artist')
 
     if (!phone) {
-      const sound = page.getByRole('button',{name:'Equalizer and quality'}), here = ()=>shown.innerText()
-      await sound.click(); await page.waitForTimeout(700)
-      check(/plays in|on this pc/i.test(await here()),on+'the equalizer opens'); await clean('beside the equalizer')
-      await sound.click(); await page.waitForTimeout(700)
-      check(await shown.locator('dl').count()===1,on+'and a second press goes back to the page before')
-      await sound.click(); await page.waitForTimeout(500); await sound.click(); await sound.click(); await page.waitForTimeout(800)
-      check(/plays in|on this pc/i.test(await here()),on+'however fast it is pressed')
+      await page.getByRole('button',{name:'Settings',exact:true}).click(); await page.waitForTimeout(700)
+      check(/plays in|on this pc/i.test(await shown.innerText()),on+'the settings open'); await clean('in the settings')
       await page.getByRole('button',{name:'More',exact:true}).click(); await page.waitForTimeout(400); await clean('in a song\'s menu')
       if (engine==='webkit') return void await page.close() // it cannot play what stands in for songs here
       await page.getByRole('menuitem',{name:/Choose another version/}).click(); await page.locator('dialog h3').first().waitFor(); await clean('among a song\'s versions')

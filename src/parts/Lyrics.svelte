@@ -1,60 +1,13 @@
 <script>
-  import { untrack } from 'svelte'
-  import { player, playhead, current, seek } from '../lib/player.svelte.js'
-  import { library, save } from '../lib/library.svelte.js'
-  import { timeWords } from '../lib/words.js'
-  import { iphone } from '../lib/iphone.js'
+  import { player, playhead, seek } from '../lib/player.svelte.js'
+  import { sheet } from '../lib/sheet.svelte.js'
   let { big = false, active: visible = true } = $props()
   let box = $state()
   let touched = -Infinity // when the listener last scrolled by hand
   let near = $state(false), leaving // a finger was just here
   const finger = () => { near = true; clearTimeout(leaving); leaving = setTimeout(() => (near = false), 3500) }
-
-  const track = $derived(current())
-  const pick = $derived(Math.min(library.lyricSource[track?.id] ?? 0, (player.lyrics?.length || 1) - 1))
-  const lyrics = $derived(player.lyrics?.[pick])
-  const offset = $derived(library.offsets[track?.id] ?? 0)
-  const active = $derived.by(() => {
-    if (!lyrics?.synced) return -1
-    const now = player.time + offset + 0.2
-    return lyrics.lines.findLastIndex((l) => l.t !== null && l.t <= now)
-  })
-
-  // Every line as words made of pieces { s, e, text }. Sources that only time whole lines get an
-  // estimate: the line's time shared out by the length of its words, at the pace this song is sung.
-  // The numbers fit 4,400 words with known times; a line's last word is held longer than the rest.
-  const CJK = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/
-  const weigh = (p) => p.trim().length + 1.5
-  const split = (l) => l.text.match(/\S+\s*/g) ?? ['♪']
-  const total = (parts) => parts.reduce((n, p) => n + weigh(p), 0) * (1 + 0.7 / parts.length)
-  const pace = $derived.by(() => {
-    const lines = lyrics?.synced ? lyrics.lines : []
-    const all = lines.map((l, i) => (l.text ? ((lines[i + 1]?.t ?? NaN) - l.t) / total(split(l)) : NaN)).filter((n) => n > 0).sort((a, b) => a - b)
-    return all[all.length >> 1] ?? 0.1
-  })
-  const sung = $derived(!lyrics?.synced ? [] : lyrics.lines.map((l, i) => {
-    let pieces = l.words?.map(([s, e, text]) => ({ s, e, text }))
-    if (!pieces) {
-      const parts = split(l)
-      const all = total(parts)
-      const long = Math.min((lyrics.lines[i + 1]?.t ?? Infinity) - l.t, all * pace * 0.95)
-      const held = (0.7 * all) / (parts.length + 0.7)
-      let at = l.t
-      pieces = parts.map((text, k) => ({ s: at, e: (at += (long * (weigh(text) + (k === parts.length - 1 ? held : 0))) / all), text }))
-    }
-    const words = [[]]
-    for (const p of pieces) {
-      words.at(-1).push(p)
-      if (/\s$/.test(p.text) || CJK.test(p.text)) words.push([])
-    }
-    return { words: words.filter((w) => w.length), end: Math.max(...pieces.map((p) => p.e)) }
-  }))
-  const timed = $derived(!!lyrics?.lines.some((l) => l.words))
-  // While lyrics are on screen, the estimate gives way to times heard in the song itself.
-  $effect(() => {
-    const [sheet, media] = [lyrics, player.media]
-    if (!iphone && visible && sheet?.synced && media && media.duration < 900) return untrack(() => (timed ? undefined : timeWords(sheet, media)))
-  })
+  const words = sheet(() => visible)
+  const { track, pick, lyrics, offset, active, sung, timed } = $derived(words)
 
   // Fills the letters from the audio clock on every frame, so the edge of the light is where the voice is.
   function sing(node) {
@@ -87,9 +40,6 @@
     box.scrollTo({ top: active < 0 ? 0 : line.offsetTop - box.clientHeight * 0.36, behavior: smooth && arrived ? 'smooth' : 'auto' })
     arrived = true
   })
-
-  const nudge = (by) => { library.offsets[track.id] = Math.round((offset + by) * 10) / 10; save() }
-  const choose = () => { library.lyricSource[track.id] = (pick + 1) % player.lyrics.length; save() }
 </script>
 
 <div class={['lyrics', { big, near }]} role="presentation" ontouchstart={finger}>
@@ -105,7 +55,7 @@
     {:else}
       {#each lyrics.lines as l, i}
         {#if lyrics.synced}
-          <button data-i={i} class={{ on: i === active || (i < active && sung[i].end > player.time + offset), past: i < active && sung[i].end <= player.time + offset }} onclick={() => { touched = -Infinity; seek(l.t - offset) }}>{#each sung[i].words as w}<span>{#each w as p}<i>{p.text.trim()}</i>{/each}</span>{' '}{/each}</button>
+          <button data-i={i} style:--away={Math.min(5, Math.abs(i - active))} class={{ on: i === active || (i < active && sung[i].end > player.time + offset), past: i < active && sung[i].end <= player.time + offset }} onclick={() => { touched = -Infinity; seek(l.t - offset) }}>{#each sung[i].words as w}<span>{#each w as p}<i>{p.text.trim()}</i>{/each}</span>{' '}{/each}</button>
         {:else}
           <p>{l.text || '\u00a0'}</p>
         {/if}
@@ -114,12 +64,12 @@
   </div>
   {#if lyrics && !lyrics.instrumental}
     <footer class="dim">
-      <button class="link" disabled={player.lyrics.length < 2} onclick={choose} title="Wrong words? Try the next match">{player.lyrics.length > 1 ? `Version ${pick + 1} of ${player.lyrics.length}` : 'One version'}{lyrics.synced && !timed ? ', words estimated' : ''}</button>
+      <button class="link" disabled={player.lyrics.length < 2} onclick={words.choose} title="Wrong words? Try the next match">{player.lyrics.length > 1 ? `Version ${pick + 1} of ${player.lyrics.length}` : 'One version'}{lyrics.synced && !timed ? ', words estimated' : ''}</button>
       {#if lyrics.synced}
         <span>
-          <button onclick={() => nudge(-0.1)} aria-label="Lyrics later">−</button>
+          <button onclick={() => words.nudge(-0.1)} aria-label="Lyrics later">−</button>
           {offset ? `${offset > 0 ? '+' : ''}${offset}s` : 'In sync'}
-          <button onclick={() => nudge(0.1)} aria-label="Lyrics earlier">+</button>
+          <button onclick={() => words.nudge(0.1)} aria-label="Lyrics earlier">+</button>
         </span>
       {:else}<span>Not timed</span>{/if}
     </footer>
@@ -141,7 +91,11 @@
   .scroll .on i { --at: calc(var(--f, 0) * 130% - 15%); color: transparent; background: linear-gradient(90deg, var(--ink) calc(var(--at) - 15%), oklch(from var(--dim) l c h / 0.6) calc(var(--at) + 15%)); background-clip: text; translate: 0 calc(var(--f, 0) * -0.045em); }
   .big .scroll button { font-size: clamp(32px, 3.9vw, 66px); line-height: 0.96; padding: 10px 0; }
   .big .scroll button { transform: scale(0.94); }
-  .big .scroll .on { transform: none; }
+  /* The camera is on the line being sung: what is further away is out of focus, until someone reads on ahead. */
+  .big .scroll button { filter: blur(calc(var(--away) * 0.8px)); opacity: calc(0.66 - var(--away) * 0.08); transition: opacity 0.5s, filter 0.5s, color 0.35s, transform 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.1); }
+  .big:is(:hover, .near) .scroll button { filter: none; }
+  .big .scroll button:hover { opacity: 1; }
+  .big .scroll .on { transform: none; filter: none; opacity: 1; }
   .big .scroll p { font-size: 26px; }
   .big .scroll .msg { font-size: 18px; }
   /* Source and timing stay out of sight until the pointer, a finger or the keyboard comes near. */

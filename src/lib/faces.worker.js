@@ -5,7 +5,10 @@ import { tf, env, nets, detectAllFaces, TinyFaceDetectorOptions, SsdMobilenetv1O
 class None {}
 const none = () => new None()
 env.setEnv({ Canvas: None, CanvasRenderingContext2D: None, Image: None, Video: None, ImageData, createCanvasElement: none, createImageElement: none, createVideoElement: none, readFile: none, fetch: (...a) => fetch(...a) })
-const ready = tf.setBackend('webgl').then(() => tf.ready())
+// On the processor: the same faces as on the graphics chip, found sooner, without the gigabyte that holds there.
+tf.setWasmPaths('/faces/')
+tf.env().set('WASM_HAS_MULTITHREAD_SUPPORT', false)
+const ready = tf.setBackend('wasm').then(() => tf.ready())
 
 async function look(net, options, photo) {
   if (!net.isLoaded) await net.loadFromUri('/faces')

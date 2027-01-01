@@ -4,16 +4,17 @@
   // of its band, and the music sets the strings swinging: long waves for the bass, ripples for the treble. They stand
   // together as the four parts of the music; holding a part's name lets it be heard alone. See lib/sound.svelte.js.
   import { player, audio } from '../lib/player.svelte.js'
-  import { library } from '../lib/library.svelte.js'
-  import { LIMIT, FLAT, SAYS, PARTS, SIGNATURE, isSignature, turn, shape, pull, solo, levels, watch } from '../lib/sound.svelte.js'
+  import { library, toast } from '../lib/library.svelte.js'
+  import { LIMIT, FLAT, SAYS, PARTS, SIGNATURE, isSignature, turn, shape, pull, solo, levels, watch, trial, toned, heard, retry, undo, keep } from '../lib/sound.svelte.js'
   import { tapLight } from '../lib/afterglow.js'
-  import { calm } from '../lib/motion.js'
+  import { calm, fold } from '../lib/motion.js'
   import Choice from './Choice.svelte'
-  // `active` while it is in sight; `lone` where it has a page's panel to itself.
-  let { active = true, lone = false } = $props()
+  // What is slid is heard at once and stands beside the other choices as `New`, which changes none of them until it is
+  // saved.
+  let { active = true } = $props() // while it is in sight
   const eq = $derived(library.eq)
-  const gains = $derived(eq.on ? eq.bands : FLAT)
-  const chosen = $derived(!eq.on ? 'off' : isSignature(eq.bands) ? 'signature' : 'own')
+  const gains = $derived(heard())
+  const chosen = $derived(trial.on ? 'trial' : !eq.on ? 'off' : isSignature(eq.bands) ? 'signature' : 'own')
   const whole = (gain) => Math.sign(gain) * Math.round(Math.abs(gain))
   const signed = (gain) => { const v = whole(gain); return v ? `${v > 0 ? '+' : '−'}${Math.abs(v)}` : '0' }
   // From the heading's ink to the two beside it, as the logo is printed.
@@ -53,7 +54,7 @@
       const dt = Math.min(0.034, (ms - last) / 1000)
       last = ms
       t += calm.matches ? 0 : dt
-      const hears = (library.eq.on || alone) && player.playing && !player.loading && !calm.matches && levels(loud, audio.currentTime)
+      const hears = (toned() || alone) && player.playing && !player.loading && !calm.matches && levels(loud, audio.currentTime)
       const goal = gainsNow()
       turn = (turn + 1) % 10
       inks[turn] = getComputedStyle(canvases[turn]).color // the song's colours drift, so one is looked up with every frame
@@ -67,7 +68,7 @@
         const to = hears ? 0.1 + 0.9 * loud[i] : 0
         swing[i] += (to - swing[i]) * (1 - Math.exp(-(to > swing[i] ? 22 : 6) * dt))
         const ink = (inks[i] ??= getComputedStyle(canvases[i]).color)
-        const runs = library.eq.on && !calm.matches
+        const runs = toned() && !calm.matches
         const look = !runs && !hears && swing[i] < 0.004 && !speed[i] ? ink + tall : ''
         if (!look || look !== drawn[i]) strings(pens[i], i, tall, look ? 0 : swing[i], t, ink)
         drawn[i] = look
@@ -146,7 +147,7 @@
     }
     return () => { cancelAnimationFrame(frame); size.disconnect(); stop() }
   }
-  const gainsNow = () => (library.eq.on ? [...library.eq.bands] : [...FLAT])
+  const gainsNow = () => [...heard()]
 
   // Light runs through the glass that is slid, the way it goes, between its foot and its bead.
   const lights = []
@@ -218,14 +219,19 @@
   const release = () => { if (alone || waiting) hear(null); waiting = null }
   $effect(() => { if (active) return release })
 
+  function save() {
+    keep()
+    toast('Saved as Yours')
+  }
   function choose(e, key) {
     tapLight(e, e.currentTarget.parentElement)
     if (key === 'off') turn(false)
+    else if (key === 'trial') retry()
     else shape(key === 'signature' ? SIGNATURE : eq.own ?? FLAT)
   }
 </script>
 
-<div class={['equalizer', { lone, off: !eq.on }]}>
+<div class={['equalizer', { off: !toned() }]}>
   <div class="glasses" bind:this={room}>
     {#each PARTS as part (part.name)}
       <div class={['part', { back: alone && alone !== part }]} style:flex={part.to - part.from + 1}>
@@ -248,7 +254,12 @@
     {/each}
   </div>
   <p class="dim">{#if about >= 0}<strong style:color={hue(about)}>{SAYS[about][0]}</strong> {SAYS[about][1]}{:else}Higher is more. Hold a name to hear only that part.{/if}</p>
-  <Choice label="Shape of the sound" options={{ off: 'Off', signature: 'Signature', own: 'Yours' }} value={chosen} rim="signature" pick={choose} />
+  <Choice label="Shape of the sound" options={{ off: 'Off', signature: 'Signature', own: 'Yours', ...(trial.bands && { trial: 'New' }) }} value={chosen} rim="signature" pick={choose} />
+  {#if trial.on}<div class="keep" transition:fold>
+    <span class="dim">Not saved yet</span>
+    <button class="pill" onclick={undo}>Undo</button>
+    <button class="pill on" onclick={save}>{eq.own ? 'Replace Yours' : 'Save as Yours'}</button>
+  </div>{/if}
 </div>
 
 <style>
@@ -276,8 +287,7 @@
   .name.lit { scale: 1.12; }
   p { margin: 0 0 4px; font-size: 14px; text-align: center; }
   p strong { margin-right: 3px; }
-
-  /* In the player the glasses take what room the panel leaves above the choices. */
-  .lone { height: 100%; grid-template-rows: minmax(0, 1fr) auto auto; gap: 10px; padding: 4px 14px 12px; }
-  .lone .glasses { height: auto; min-height: 0; }
+  .keep { display: flex; align-items: center; gap: 8px; }
+  .keep span { flex: 1; padding-left: 4px; font-size: 14px; }
+  .keep .pill { min-height: 44px; }
 </style>

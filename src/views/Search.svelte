@@ -18,7 +18,8 @@
   import { nav, go } from '../lib/nav.svelte.js'
   import { dragRow } from '../lib/drag.js'
   import { once } from '../lib/format.js'
-  import { featuring, idOf, leadOf, load, meet, viewOf } from '../lib/spotify.js'
+  import { ahead, featuring, idOf, leadOf, load, meet, overview, viewOf } from '../lib/spotify.js'
+  import { costly } from '../lib/films.js'
   import { findRelease } from '../lib/releases.js'
   import { playList } from '../lib/player.svelte.js'
   import { local, library, searched, toast, recents, keepRecent } from '../lib/library.svelte.js'
@@ -58,6 +59,11 @@
     const timer = setTimeout(() => searched({ id: id || null, name }), 3000)
     return () => clearTimeout(timer)
   })
+  // Whoever asked for an artist most likely opens their page next.
+  $effect(() => {
+    const view = star && viewOf(star), t = view && setTimeout(async () => { if (!(await costly())) ahead(view) }, 600)
+    return () => clearTimeout(t)
+  })
   const song = (track) => keepRecent({ kind: 'song', track })
 
   const plain = (s) => (s ?? '').toLowerCase().normalize('NFD').replace(/[^\p{L}\p{N}]+/gu, '')
@@ -95,25 +101,37 @@
   }
   /** The official songs alone, when there are enough of them. */
   const enough = (tracks, n) => { const theirs = tracks.filter((t) => t.albumUrl); return theirs.length < n ? tracks : theirs }
-  const portrait = (title, id) => invoke('spotify_cards', { found: [{ kind: 'artist', id, title }] }).then((c) => c[0], () => null)
-  /** The artist asked for, by the official songs. Half a name may mean several, and then the official artists tell. */
-  async function lead(query, { tracks, people }, cards) {
+  const portrait = (title, id, seen) => invoke('spotify_cards', { found: [seen ?? { kind: 'artist', id, title }] }).then((c) => c[0], () => null)
+  /** The artist asked for, by the official songs. Half a name may mean several, and then the official artists, `all` of
+      the overview, tell. Most of them have their picture there already. */
+  async function lead(query, { tracks, people }, all, cards) {
     const names = Object.keys(people).filter((n) => meant(n, query, tracks)).sort((a, b) => b.length - a.length)
     const name = names.find((n) => plain(n) === plain(query)) ?? names.find((n) => spoken(query).includes(spoken(n)))
-    if (name) return (await Promise.race([portrait(name, people[name]), wait(700)])) ?? { kind: 'artist', title: name, subtitle: 'Artist', art: '', url: `https://open.spotify.com/artist/${people[name]}` }
+    if (name) return (await Promise.race([portrait(name, people[name], all.find((c) => c.kind === 'artist' && c.id === people[name] && c.art)), wait(700)])) ?? { kind: 'artist', title: name, subtitle: 'Artist', art: '', url: `https://open.spotify.com/artist/${people[name]}` }
     const top = names.length ? (await Promise.race([cards, wait(1500)]))?.find((c) => c.kind === 'artist') : null
     return top && meant(top.title, query, tracks) ? top : null
   }
 
+  const TOP = 4 // songs above everything else
+  const radioOf = (star) => ({ kind: 'mix', url: star.url, title: `${star.title} radio`, subtitle: 'Radio', art: star.art })
   /** What a search for everything finds, part by part. Spotify's own search decides, and a part is shown when it is
-      final: the artist and the songs, then what there is around them, then the rest of the songs. Nothing on show
-      moves again. `had` is what an earlier search left off with, `mine` are songs of your own to begin with. Only when
+      final. Its overview has the artist, the first songs and what there is around them, all in one answer; the rest of
+      the songs follows, and with them the names of the albums. Nothing on show moves again. `had` is what an earlier search left off with, `mine` are songs of your own to begin with. Only when
       Spotify is slow does the catalogue's quick answer come first, and it is put right where it stands. */
   async function* everything(query, had, mine, on) {
     const late = wait(2000)
     const quick = had ? Promise.resolve(had) : invoke('search', { query }).then(atHome)
-    const asking = invoke('official', { query }).catch(() => [])
-    const cards = asking.then(async () => (on() ? invoke('spotify_cards', { found: await invoke('official_cards', { query }) }) : [])).catch(() => [])
+    // Anything else that was asked meanwhile may have cut it short.
+    const look = async () => {
+      for (let n = 1; ; n++) {
+        const since = performance.now(), all = await overview(query).catch(() => [])
+        if (all.length || !on() || n === 3 || performance.now() - since > 8000) return all
+        await wait(50)
+      }
+    }
+    const over = look(), few = over.then((all) => all.filter((c) => c.kind === 'song'))
+    const asking = over.then(() => (on() ? invoke('official', { query }) : [])).catch(() => [])
+    const cards = over.then((all) => (on() ? invoke('spotify_cards', { found: all.filter((c) => c.kind !== 'song') }) : [])).catch(() => [])
     const known = await idOf(query)
     if (known) portrait(query, known) // it is there by the time the songs are
     let answer = had
@@ -125,23 +143,28 @@
       return got
     }
     const best = asking.then((rows) => (rows.length ? settled(rows) : null)).catch(() => null)
-    const first = await Promise.race([best, late])
-    const tracks = stay(answer?.tracks ?? [], first ? enough(first.tracks, 5) : found.tracks)
+    const glance = few.then(async (rows) => (rows.length ? settled(rows).then((got) => ({ ...got, tracks: got.tracks.filter((t) => t.artistUrl).slice(0, TOP) })) : best)).catch(() => best)
+    const first = await Promise.race([glance, late])
+    const tracks = stay(answer?.tracks ?? [], first ? (first.tracks.length > TOP ? enough(first.tracks, 5) : first.tracks) : found.tracks)
     if (answer) answer = { ...answer, tracks }
     else {
       const top = found.artists?.[0]
-      const who = first ? await lead(query, first, cards) : meant(top?.title, query, tracks) ? top : null
+      const who = first ? await lead(query, first, await over, cards) : meant(top?.title, query, tracks) ? top : null
       answer = { q: query, star: who, behind: who?.title ?? (tracks[0] ? await leadOf(tracks[0].artist) : ''), tracks }
     }
+    const around = (all) => {
+      const [artists, albums] = ['artist', 'album'].map((kind) => all.filter((c) => c.kind === kind))
+      return { artists: artists.length ? artists : found.artists ?? [], albums: albums.length ? albums : found.albums ?? [] }
+    }
+    const soon = first && (await Promise.race([cards, wait(60)]))
+    if (soon?.length) answer = { ...answer, ...around(soon), lists: answer.lists ?? (answer.star?.url ? [radioOf(answer.star)] : []) }
     yield answer
     // The row of playlists opens with the artist's radio, and the others line up behind it.
-    const { star } = answer, radio = star?.url ? [{ kind: 'mix', url: star.url, title: `${star.title} radio`, subtitle: 'Radio', art: star.art }] : []
+    const { star } = answer, radio = star?.url ? [radioOf(star)] : []
     const lists = radio.length ? featuring({ url: star.url, name: star.title }).catch(() => radio) : radio
-    const real = first || (await best)
-    if (real && !first) yield (answer = { ...answer, tracks: stay(answer.tracks, enough(real.tracks, 5)) })
-    const all = await cards
-    const [artists, albums] = ['artist', 'album'].map((kind) => all.filter((c) => c.kind === kind))
-    yield (answer = { ...answer, artists: artists.length ? artists : found.artists ?? [], albums: albums.length ? albums : found.albums ?? [], lists: had?.lists ?? (await Promise.race([lists, wait(50)])) ?? radio })
+    const real = await best
+    if (real) yield (answer = { ...answer, tracks: stay(answer.tracks, enough(real.tracks, 5)) })
+    yield (answer = { ...answer, ...around(await cards), lists: had?.lists ?? (await Promise.race([lists, wait(50)])) ?? radio })
     if (radio.length) yield (answer = { ...answer, lists: await lists })
     // The rest of the songs. When there are many, what only others know under these words is left out.
     const rows = await asking
@@ -242,14 +265,14 @@
         <button class="play" onclick={play} aria-label="Play {star.title}"><Icon name="play" size={22} /></button>
       </div>
     {/each}
-    <Tracks tracks={source === 'all' ? result.tracks.slice(0, 5) : result.tracks} radio context="Search: {q}" played={song} />
+    <Tracks tracks={source === 'all' ? result.tracks.slice(0, TOP) : result.tracks} radio context="Search: {q}" played={song} />
     {#if source === 'all' && result.artists}<div in:melt={{ ms: 360 }} out:giveWay>
       <Cards title="Featuring {star?.title ?? ''}" items={result.lists} opened={keepRecent} saves />
       <Cards title="Albums" items={result.albums} opened={keepRecent} />
       <Cards title="Artists" items={others} opened={keepRecent} />
-      {#if result.tracks.length > 5}
+      {#if result.tracks.length > TOP}
         <h2>More songs</h2>
-        <Tracks tracks={result.tracks.slice(5)} radio context="Search: {q}" played={song} />
+        <Tracks tracks={result.tracks.slice(TOP)} radio context="Search: {q}" played={song} />
       {/if}
     </div>{/if}
     </div>

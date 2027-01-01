@@ -401,12 +401,14 @@ pub async fn full_covers(ctx: &Ctx, artist: &str, album: &str, title: &str) -> R
 pub struct Found { id: String, title: String }
 
 /// A script for Spotify's page, by what is wanted from it: the `tracks` or `playlists` of a search, the artists and
-/// albums `all` of it shows, or the `releases` of the artist whose id `query` is.
+/// albums `all` of it shows, or the `releases` or `videos` of the artist whose id `query` is.
 pub fn finder(query: &str, kind: &str) -> String {
     match kind {
         "all" => shelves(query),
         "releases" => discography(query),
+        "videos" => films(query),
         "songs" => all_songs(query),
+        "answered" => ANSWERED.into(),
         _ => lists(query, kind == "tracks"),
     }
 }
@@ -423,21 +425,87 @@ const CARDS: &str = "const cards = [...document.querySelectorAll('main [data-enc
         const go = path => { history.pushState(null, '', path); dispatchEvent(new PopStateEvent('popstate', { state: null })) }
         const now = performance.now(), mark = cards.map(c => c.id).join()";
 
-/// The page may still show what was asked before: that does not count until it has changed or stood for a while.
+/// Runs in that page before anything else, and notes for which words the overview of a search has come in, and when.
+pub const ANSWERED: &str = r#"(() => {
+    const ask = window.fetch; window.answered = {}
+    window.fetch = async (...a) => {
+        const r = await ask(...a)
+        try { const b = String(a[1]?.body ?? ''), q = b.includes('"searchDesktop"') && JSON.parse(b).variables.searchTerm; if (q && r.ok) answered[q.toLowerCase().trim()] = performance.now() } catch {}
+        return r
+    }
+})()"#;
+
+/// The page may still show what was asked before: that does not count until it has changed or stood for a while. Coming
+/// from a list of songs, it shows that again at once, unless those songs were asked with the same words. Only words
+/// that go on from the last ones are likely to find the same. The first four songs are on it as well, without their albums.
 fn shelves(query: &str) -> String {
     format!("(q => {{
         {CARDS}
-        const at = () => decodeURIComponent(location.pathname).endsWith('/search/' + q)
+        const low = q.toLowerCase(), at = () => decodeURIComponent(location.pathname).toLowerCase().endsWith('/search/' + low)
         if (window.asked !== 'all' + q) {{
-            Object.assign(window, {{ asked: 'all' + q, old: mark, since: now, begun: now, mark: null }})
+            const was = (window.asked ?? '').replace(/^(all|songs|tracks|playlists)/, '').toLowerCase(), near = was && (low.startsWith(was) || was.startsWith(low))
+            Object.assign(window, {{ asked: 'all' + q, old: mark, since: now, begun: now, mark: null, doubt: !mark && was !== low && location.pathname.startsWith('/search/'), slack: near ? 1500 : 4000 }})
             if (!at()) go('/search/' + encodeURIComponent(q))
-            else window.old = null
+            else Object.assign(window, {{ old: null, doubt: false }})
+            return []
+        }}
+        if (doubt && mark) Object.assign(window, {{ doubt: false, old: mark }})
+        if (mark !== window.mark) Object.assign(window, {{ mark, since: now }})
+        window.told ??= {{}} // what each search found; one made before is there again at once
+        const others = told[low] !== mark && (mark === old || Object.values(told).includes(mark))
+        const there = window.answered?.[low.trim()]
+        if (there) {{ // what shows before that, or is known from elsewhere, is not it, unless it stays
+            if (!cards.length || now - since <= 30 || now - begun <= 120 || (others && now - Math.max(there, begun) <= 700)) return []
+        }} else {{
+            if (window.answered && mark) old = mark
+            if (!cards.length || now - since <= 250 || now - begun <= (window.answered ? 8000 : others ? slack : 0)) return []
+        }}
+        told[low] = mark
+        {SONG}
+        const links = [...document.querySelectorAll('main [data-testid=\"tracklist-row\"] a[href^=\"/track/\"]')]
+        return [...cards, ...links.map(a => ({{ ...song(a), kind: 'song', id: a.getAttribute('href').slice(7, 29), title: a.textContent }}))]
+    }})({})", Value::from(query))
+}
+
+/// The music videos of an artist, each with its song, whose it is, and its picture. An artist without any has an empty
+/// page, which says so by one card that stands for nothing.
+fn films(artist: &str) -> String {
+    format!("(id => {{
+        const path = '/artist/' + id + '/related-videos', now = performance.now()
+        const cards = [...document.querySelectorAll('main [data-encore-id=\"card\"]')].flatMap(c => {{
+            const title = c.querySelector('[data-encore-id=\"cardTitle\"]'), song = (title?.id ?? '').match(/spotify:track:(\\w{{22}})/)?.[1]
+            const by = [...c.querySelectorAll('a[href^=\"/artist/\"]')].map(x => [x.textContent, x.getAttribute('href').slice(8, 30)])
+            return song ? [{{ id: song, title: title.textContent, by, art: c.querySelector('img[src*=\"/image/ab6\"]')?.src ?? '' }}] : []
+        }})
+        const mark = cards.map(c => c.id).join()
+        if (window.asked !== path) {{
+            Object.assign(window, {{ asked: path, since: now, begun: now, old: mark, mark: null }})
+            if (location.pathname !== path) {{ history.pushState(null, '', path); dispatchEvent(new PopStateEvent('popstate', {{ state: null }})) }}
             return []
         }}
         if (mark !== window.mark) Object.assign(window, {{ mark, since: now }})
-        const ready = cards.length && now - since > 250 && (mark !== old || now - begun > 1500)
-        return ready ? cards : []
-    }})({})", Value::from(query))
+        if (!cards.length) return document.querySelector('main h1') && now - since > 2500 ? [{{ id: '' }}] : []
+        return now - since > 400 && (mark !== old || now - begun > 5000) ? cards : []
+    }})({})", Value::from(artist))
+}
+
+/// Short official clips of an artist's videos, with the name and a clean picture of each. The shops of two countries
+/// have different ones.
+pub async fn clips(ctx: &Ctx, name: &str) -> R<Vec<Value>> {
+    let shop = |country: &'static str| async move {
+        let v: R<Value> = async {
+            ctx.http.get("https://itunes.apple.com/search").query(&[("entity", "musicVideo"), ("attribute", "artistTerm"), ("limit", "200"), ("country", country), ("term", name)])
+                .send().await.map_err(|e| e.to_string())?.json().await.map_err(|e| e.to_string())
+        }.await;
+        v.map(|v| v["results"].as_array().cloned().unwrap_or_default())
+    };
+    let (us, id) = futures::join!(shop("us"), shop("id"));
+    if let (Err(e), Err(_)) = (&us, &id) { return Err(e.clone()) }
+    let mut seen = std::collections::HashSet::new();
+    Ok(us.unwrap_or_default().into_iter().chain(id.unwrap_or_default()).filter(|v| seen.insert(v["trackId"].to_string())).map(|v| json!({
+        "title": s(&v["trackName"]), "artist": s(&v["artistName"]), "by": v["artistId"], "explicit": v["trackExplicitness"] == "explicit", "clip": s(&v["previewUrl"]),
+        "art": s(&v["artworkUrl100"]).rsplit_once('/').map(|(p, _)| format!("{p}/1280x720mv.jpg")).unwrap_or_default()
+    })).collect())
 }
 
 /// The page draws only what is in sight, so it is gone through from top to end, as tiles, which hold more than rows do.
@@ -450,7 +518,7 @@ fn discography(artist: &str) -> String {
             go(path)
             return []
         }}
-        if (location.pathname !== path || now - since < 300 || (mark && mark === old && now - begun < 2500)) return []
+        if (location.pathname !== path || now - since < 300 || (mark && mark === old && now - begun < 6000)) return []
         const tick = [...document.querySelectorAll('[role=\"menuitemradio\"]')]
         if (tick.length) {{ tick.at(-1).click(); window.since = now; return [] }}
         if (!cards.length && document.querySelector('main [data-testid=\"tracklist-row\"]') && tiles < 3) {{
@@ -491,7 +559,7 @@ fn lists(query: &str, songs: bool) -> String {
         }}
         {SONG}
         const words = q.toLowerCase().split(/\\s+/)
-        if (window.asked !== kind + q) {{ Object.assign(window, {{ cut: window.asked && !given ? window.words : null, words, asked: kind + q, pool: new Map() }}); go(0) }}
+        if (window.asked !== kind + q) {{ Object.assign(window, {{ cut: window.asked && !window.given ? window.words : null, words, asked: kind + q, pool: new Map() }}); go(0) }}
         else if (given && pool.size < enough && turn < 4) go(turn + 1)
         const mine = a => songs ? named(a)
             : words.some(w => !cut.includes(w) && a.textContent.toLowerCase().includes(w))
@@ -522,7 +590,8 @@ const SONG: &str = "const song = a => {
         // A list seen before is where it was left, further down: it goes back up until its first song is there.
         const up = () => { const top = links.find(named), away = top && song(top).at > 2; if (away) top.scrollIntoView({ block: 'end' }); return away }
         const bare = t => t.toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, ''), label = a => a.closest('[role=\"grid\"]')?.getAttribute('aria-label')
-        const named = a => !label(a) || bare(label(a))[/^en/.test(document.documentElement.lang) ? 'endsWith' : 'includes'](bare(q))";
+        const quoted = a => label(a).match(/[“”„«\"](.+)[“”»\"]/u)?.[1]
+        const named = a => !label(a) || (quoted(a) ? bare(quoted(a)) === bare(q) : bare(label(a))[/^en/.test(document.documentElement.lang) ? 'endsWith' : 'includes'](bare(q)))";
 
 /// The same list further down, which the page only loads as it is scrolled: up to fifty songs.
 fn all_songs(query: &str) -> String {
@@ -555,7 +624,10 @@ pub struct Row { id: String, title: String, by: Vec<(String, String)>, album: St
 /// list came without pictures, it keeps the cover it has.
 async fn released(ctx: &Ctx, t: &mut Track, r: &Row) {
     t.artist_url = r.by.first().map(|b| format!("https://open.spotify.com/artist/{}", b.1));
-    if r.album.is_empty() { return }
+    if r.album.is_empty() { // a song of the overview: which album it is on is said a moment later
+        if !r.art.is_empty() { *t = Track { art: large(r.art.clone()), album: String::new(), album_id: None, album_url: None, ..t.clone() } }
+        return
+    }
     let moved = t.album.to_lowercase() != r.album.to_lowercase();
     let mut art = large(r.art.clone());
     if art.is_empty() && (moved || t.art.is_empty()) { art = spotify_art(ctx, "track", &r.id).await.unwrap_or_default() }
@@ -789,4 +861,36 @@ mod tests {
         assert_eq!(made(""), (String::new(), 0));
     }
 
+}
+
+/// What an encyclopedia says about a song: `text` with its headings. Null when it has nothing that is surely about this
+/// song: the name must be the same, and its opening must name whoever sings it. It answers only so many questions, so it
+/// gets two at most in each language, and the second language only when the first has nothing.
+pub async fn story(ctx: &Ctx, title: &str, artist: &str) -> Result<Value, String> {
+    // Accents do not count: the same person is JAŸ-Z here and Jay-Z there.
+    let bare = |c: char| match c {
+        'à'..='å' | 'ā' | 'ă' | 'ą' => 'a', 'ç' | 'ć' | 'č' => 'c', 'è'..='ë' | 'ē' | 'ę' | 'ě' => 'e', 'ì'..='ï' | 'ī' => 'i', 'ñ' | 'ń' => 'n',
+        'ò'..='ö' | 'ø' | 'ō' | 'ő' => 'o', 'ś' | 'š' | 'ş' => 's', 'ù'..='ü' | 'ū' | 'ű' => 'u', 'ý' | 'ÿ' => 'y', 'ź' | 'ż' | 'ž' => 'z', _ => c,
+    };
+    let plain = |t: &str| t.to_lowercase().chars().map(bare).filter(|c| c.is_alphanumeric()).collect::<String>();
+    let (name, who) = (crate::matching::clean_title(title), plain(artist));
+    let (name, want) = (name.trim(), plain(name.trim()));
+    for (lang, word) in [("en", "song"), ("id", "lagu")] {
+        let ask = async |more: &[(&str, &str)]| {
+            let r = ctx.http.get(format!("https://{lang}.wikipedia.org/w/api.php")).header("User-Agent", "music-player/1.0")
+                .query(&[("format", "json"), ("formatversion", "2"), ("action", "query"), ("prop", "extracts"), ("explaintext", "1")]).query(more)
+                .timeout(std::time::Duration::from_secs(8)).send().await.map_err(|e| e.to_string())?;
+            if !r.status().is_success() { return Err(format!("No answer: {}", r.status())) }
+            r.json::<Value>().await.map_err(|e| e.to_string())
+        };
+        let found = ask(&[("generator", "search"), ("gsrlimit", "8"), ("gsrsearch", &format!("{name} {} {word}", artist.to_lowercase().chars().map(bare).collect::<String>())), ("exintro", "1"), ("exlimit", "max")]).await?;
+        let mut pages: Vec<&Value> = found["query"]["pages"].as_array().into_iter().flatten().filter(|p| {
+            plain(p["title"].as_str().unwrap_or_default().split(" (").next().unwrap_or_default()) == want && plain(p["extract"].as_str().unwrap_or_default()).contains(&who)
+        }).collect();
+        pages.sort_by_key(|p| { let t = p["title"].as_str().unwrap_or_default(); (!(t.contains("song)") || t.contains("(lagu")), p["index"].as_u64()) });
+        let Some(id) = pages.first().map(|p| p["pageid"].to_string()) else { continue };
+        let whole = ask(&[("pageids", &id)]).await?;
+        return Ok(json!({ "text": s(&whole["query"]["pages"][0]["extract"]).chars().take(40_000).collect::<String>() }))
+    }
+    Ok(Value::Null)
 }

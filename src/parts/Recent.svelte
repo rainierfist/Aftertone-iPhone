@@ -2,7 +2,7 @@
   // What was opened from a search, to go back to with one press.
   import Art from './Art.svelte'
   import Icon from './Icon.svelte'
-  import { load, viewOf } from '../lib/spotify.js'
+  import { load, soon, viewOf } from '../lib/spotify.js'
   import { tapLight } from '../lib/afterglow.js'
   import { go } from '../lib/nav.svelte.js'
   import { playList, prepare } from '../lib/player.svelte.js'
@@ -38,7 +38,7 @@
     {@const title = r.track?.title ?? r.title}
     {@const on = r.track ? isLiked(r.track) : kept(r)}
     <li animate:shift out:melt={{ ms: 160 }}>
-      <button class="open" onclick={(e) => open(e, r)} onpointerenter={() => r.track && prepare(r.track)} onpointerleave={() => r.track && prepare()}>
+      <button class="open" onclick={(e) => open(e, r)} onpointerenter={() => r.track && prepare(r.track)} onpointerleave={() => r.track && prepare()} {@attach soon(() => !r.track && viewOf({ ...r }))}>
         <Art track={r.track} url={r.art} size={48} round={r.kind === 'artist'} artist={r.kind === 'artist' ? title : ''} />
         <span><strong class="clip">{title}</strong><small class="dim"><b>{kind}</b>{#if by}<i class="clip">{by}</i>{/if}</small></span>
       </button>

@@ -1,19 +1,20 @@
 // Finds the head in a photo, so pages can place it where nothing covers it. Runs on this device.
 import { sized } from './format.js'
 import { iphone, native } from './iphone.js'
-import { desktop } from './api.svelte.js'
 
 const KEY = 'heads'
 const known = JSON.parse(localStorage.getItem(KEY) ?? '{}') // by photo; null means nobody was found
 // Looking for faces takes from a moment to seconds, so it never happens on the page's own thread: the iPhone app does
 // it, elsewhere a worker. Resolves with every face's box and how far hair reaches above one, in box heights.
-let finder, count = 0
+// The finder closes when nobody asks for more.
+let finder, count = 0, closing
 const waiting = new Map()
+const rest = () => { clearTimeout(closing); closing = setTimeout(() => { if (!waiting.size) { finder?.terminate(); finder = null } }, 6000) }
 function look(sheet) {
   if (iphone) return native('faces', { data: sheet.toDataURL('image/jpeg', 0.9).split(',')[1] })
   if (!finder) {
     finder = new Worker(new URL('./faces.worker.js', import.meta.url), { type: 'module' })
-    const answer = ({ id, error, ...found }) => { waiting.get(id)[error ? 1 : 0](error ?? found); waiting.delete(id) }
+    const answer = ({ id, error, ...found }) => { waiting.get(id)[error ? 1 : 0](error ?? found); waiting.delete(id); rest() }
     finder.onmessage = (e) => answer(e.data)
     finder.onerror = () => { for (const id of waiting.keys()) answer({ id, error: 'No face finder' }) }
   }
@@ -22,9 +23,6 @@ function look(sheet) {
     finder.postMessage({ id: count, photo: sheet.getContext('2d').getImageData(0, 0, sheet.width, sheet.height) })
   })
 }
-
-// The first look takes seconds, later ones a moment, so an empty sheet goes ahead while nobody waits.
-if (desktop) setTimeout(() => look(Object.assign(document.createElement('canvas'), { width: 500, height: 500 })).catch(() => {}), 5000)
 
 /** The head as fractions of the photo: { x, y } its middle, { w, h } its size, hair and hat included. */
 export async function findHead(url) {

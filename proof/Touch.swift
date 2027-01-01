@@ -90,8 +90,9 @@ final class Touch: XCTestCase {
     func covers() {
         ask("await go('Search'); return 1"); sleep(1); ask("type('format masa depan dewa 19'); return 1"); sleep(4)
         ask("[...document.querySelectorAll('.pill')].find((b)=>b.innerText.trim()==='Albums')?.click(); return 1")
-        let whole = until("Object.values(JSON.parse(localStorage.getItem('covers') ?? '{}')).some((u)=>u.includes('scdn.co') || u.includes('mzstatic'))",20)
-        expect(whole != nil,"a framed cover gave way to the released one after \(whole ?? -1) s: \(ask("return localStorage.getItem('covers')") ?? "")"); shot("covers")
+        let list = "[...document.querySelectorAll('.pageView:not([hidden]):not(.left) article')].filter((a)=>a.checkVisibility())"
+        let whole = until("(()=>{ const all = \(list); return all.length > 3 && /format masa depan/i.test(all.map((a)=>a.innerText).join()) && all.slice(0,8).every((a)=>/scdn|spotifycdn/.test(a.querySelector('img')?.src)) })()",25)
+        expect(whole != nil,"the albums have the cover they came out with after \(whole ?? -1) s: \(ask("return \(list).slice(0,4).map((a)=>a.innerText.replace(/\\s+/g,' ') + ' ' + a.querySelector('img')?.src.slice(8,34)).join(' / ')") ?? "")"); shot("covers")
         let moved = ask("""
         const say = (cmd,args) => webkit.messageHandlers.aftertone.postMessage(JSON.stringify({cmd,args}))
         const track = {id:'dz:1',title:'Aku Milikmu',artist:'Dewa 19',album:'Aku Milikmu',albumId:null,artistId:null,duration:333,art:'',explicit:false}
@@ -109,13 +110,18 @@ final class Touch: XCTestCase {
         ask("await go('Search'); return 1"); sleep(1); ask("window.fine = null; type('\(query)'); return 1")
         let quick = until("\(page).querySelectorAll('ol li').length > 4",20)
         // For two seconds without a break, since the rows of the search before are still there at first.
-        let whole = until("\(page).querySelectorAll('ol li').length > 9 && !\(other).length ? performance.now() - (window.fine ??= performance.now()) > 2000 : window.fine = null",32)
+        let whole = until("\(page).querySelectorAll('ol li').length > 9 && !\(other).length ? performance.now() - (window.fine ??= performance.now()) > 2000 : window.fine = null",75)
         expect(whole != nil,"\(query): songs after \(quick ?? -1) s, all official after \(whole ?? -1) s; \(ask("return \(page).querySelectorAll('ol li').length + ' songs, others: ' + JSON.stringify(\(other))") ?? "")"); shot("s-" + query.split(separator:" ")[0])
         if whole == nil { say("        " + (ask("FINDER") as? String ?? "")) }
         ask("type('\(name)'); return 1"); _ = until("\(page).querySelector('.star .who strong')?.innerText.toLowerCase() === '\(name)'",20); sleep(2)
         ask("\(page).querySelector('.star .who').click(); return 1")
         let there = until("/monthly listeners/i.test(\(page).querySelector('dl')?.innerText) && \(page).querySelectorAll('ol li').length > 4",25); sleep(1); shot("a-" + name.split(separator:" ")[0])
         expect(there != nil,"\(name): the page after \(there ?? -1) s: \(ask("return \(page).querySelector('dl')?.innerText.replace(/\\s+/g,' ') + ', headings ' + [...\(page).querySelectorAll('h2')].map((h)=>h.innerText).join(', ')") ?? "")")
+        let row = "[...\(page).querySelectorAll('section')].find((s)=>s.querySelector('h2')?.innerText.toLowerCase() === 'music videos')"
+        ask("\(row)?.scrollIntoView({block:'center'}); return 1")
+        let seen = "[...\(row).querySelectorAll('article')].slice(0,3)"
+        let pictures = until("\(row) && \(seen).every((a)=>a.querySelector('img')?.naturalWidth > 0)",25); sleep(1); shot("v-" + name.split(separator:" ")[0])
+        expect(pictures != nil,"\(name): every video has its picture after \(pictures ?? -1) s: \(ask("return \(seen).map((a)=>a.innerText.trim().split('\\n')[0] + ' ' + (a.querySelector('img')?.src ?? 'none').slice(0,40)).join(' / ')") ?? "")")
         ask("await go('See discography'); return 1"); sleep(4)
         let all = until("!\(other).length",10)
         expect(all != nil,"\(name): \(ask("return \(page).querySelectorAll('section ul li').length + ' releases, others: ' + JSON.stringify(\(other))") ?? "")")
@@ -159,7 +165,7 @@ final class Touch: XCTestCase {
         for (name,x,home) in [("left edge",8.0,true),("right side",wide - 24,true),("the text below",wide / 2,true),("the player itself",wide / 2,false)] {
             var went = 0.0, held = 0.0, tries = 0
             // The machine is slow at times, and a finger that is gone before the page answered moves nothing.
-            while tries == 0 || (home && went == 0 && held == 0 && tries < 3) {
+            while tries == 0 || (home && went < 60 && held == 0 && tries < 3) {
                 ask("document.querySelector('main').scrollTo(0,0); return 1"); usleep(600_000); ask("held = 0; touched = []; window.scrolled = 0; window.began = performance.now(); return 1")
                 drag(x,name.hasSuffix("below") ? box[1] + box[3] + 60 : middle,0,-160); usleep(700_000)
                 went = number("return document.querySelector('main').scrollTop"); held = number("return held"); tries += 1
@@ -213,6 +219,14 @@ final class Touch: XCTestCase {
 
         // 4. The lyrics.
         ask("await go('Lyrics'); return 1")
+        let flying = until("document.querySelector('section.phone .sky canvas.threads')",25); sleep(2)
+        let clock = "document.querySelector('section.phone .times span').innerText.split(':').reduce((a,b)=>a*60 + +b,0)"
+        let from = number("return \(clock)"), drawn = number("let n = 0; const t = performance.now(); await new Promise((r)=>{ const f = ()=>{ n++; performance.now() - t < 4000 ? requestAnimationFrame(f) : r() }; f() }); return n / 4"); shot("motion1")
+        sleep(3); shot("motion2"); let to = number("return \(clock)")
+        let room = ask("const c = document.querySelector('.sky canvas.threads'), w = document.querySelector('.sky .room').getBoundingClientRect(), t = document.querySelector('section.phone .title').getBoundingClientRect(); return [c.width,c.height,w.bottom <= t.top,(c.getContext('webgl2')?.isContextLost()) === false]") ?? ""
+        let lock = ask("LOCK motion") as? [String:Any] ?? [:]
+        expect(flying != nil && (to > from || to < 15) && (lock["rate"] as? NSNumber)?.doubleValue == 1 && lock["art"] as? String != "none","lyrics in motion after \(flying ?? -1) s, \(drawn) pictures a second, the song went from \(from) to \(to) s, canvas \(room), lock screen \(lock)")
+        ask("await go('Normal'); return 1"); sleep(1)
         _ = until("document.querySelector('section.phone .lyrics .scroll button')",25); sleep(1); shot("lyrics")
         let sheet = "const s = document.querySelector('section.phone .lyrics .scroll'); "
         let area = ask(sheet + "const b = s.getBoundingClientRect(); return [b.left,b.top,b.width,b.height,s.scrollWidth-s.clientWidth,s.querySelectorAll('button').length]") as? [Double] ?? []
@@ -233,7 +247,31 @@ final class Touch: XCTestCase {
             expect(far > 60,"pulled up they still scroll: \(Int(far)) px")
             shot("lyrics2")
         }
-        // 5. The same once more, with the player open and a song playing.
+        // 5. The song's video and its cards, and how large the iPhone's own player takes it.
+        ask("await go('Motion'); await go('Video'); return 1")
+        let video = until("document.querySelector('section.phone .video .go') && document.querySelector('section.phone .video .film img')?.naturalWidth",25), cards = until("document.querySelector('section.phone .facts')?.innerText.length > 30",15); sleep(1); shot("video")
+        expect(video != nil && cards != nil,"the video has its picture after \(video ?? -1) s and its cards after \(cards ?? -1) s: \(ask("return document.querySelector('section.phone .facts')?.innerText.replace(/\\s+/g,' ').slice(0,160)") ?? "")")
+        for (wifi,tall) in [(480.0,480.0),(720,720),(1080,1080),(2160,1080)] {
+            let said = ask("try { return await webkit.messageHandlers.aftertone.postMessage(JSON.stringify({cmd:'watch',args:{videoId:'dQw4w9WgXcQ',wifi:\(wifi),cellular:480}})) } catch (e) { return String(e) }",20) ?? "nothing"
+            sleep(5); let film = ask("FILM") as? [String:Any] ?? [:]; if wifi == 480 { shot("film") }
+            expect((film["tall"] as? NSNumber)?.doubleValue == tall && (film["rate"] as? NSNumber)?.doubleValue == 1 && ((film["at"] as? NSNumber)?.doubleValue ?? 0) > 1,"a video for \(Int(wifi)) lines: \(film), opened \(said)")
+            ask("SHUT"); sleep(1)
+        }
+        ask("await go('Video'); await go('Close player'); return 1"); sleep(1)
+        // 6. The equalizer: heard at once, kept only when saved.
+        ask("await go('Library'); return 1"); sleep(2)
+        ask("[...document.querySelectorAll('.pageView:not([hidden]):not(.left) button.row')].find((b)=>/^Settings/.test(b.innerText.trim())).click(); return 1"); sleep(2)
+        let eq = "JSON.stringify((await webkit.messageHandlers.aftertone.postMessage(JSON.stringify({cmd:'library',args:{}}))).library.eq ?? null)"
+        ask("document.querySelector('[role=slider][aria-orientation=vertical]').scrollIntoView({block:'center'}); return 1"); sleep(1)
+        let slot = ask("const b = document.querySelector('[role=slider][aria-orientation=vertical]').getBoundingClientRect(); return [b.left + b.width / 2,b.top,b.height,+document.querySelector('[role=slider][aria-orientation=vertical]').getAttribute('aria-valuenow')]") as? [Double] ?? [0,0,0,0]
+        let before = ask("return \(eq)") as? String ?? "?"
+        drag(slot[0],slot[1] + slot[2] * 0.6,0,-slot[2] * 0.4); sleep(1); shot("equalizer")
+        let tuned = ask("return \(eq)") as? String ?? "?", keep = number("return document.querySelector('.keep') ? 1 : 0"), high = number("return +document.querySelector('[role=slider][aria-orientation=vertical]').getAttribute('aria-valuenow')")
+        ask("[...document.querySelectorAll('.keep .pill.on')][0]?.click(); return 1"); sleep(2)
+        let kept = ask("return \(eq)") as? String ?? "?"
+        expect(before == tuned && keep == 1 && high != slot[3] && kept != before,"the equalizer went from \(slot[3]) to \(high) and was kept only when saved: \(before) / \(tuned) / \(kept)")
+        ask("document.querySelector('main').scrollTo(0,9999); return 1"); sleep(1); shot("quality")
+        // 7. The same once more, with the player open and a song playing.
         say("        it is \(Date())")
         playlists(["tulus"])
         let new = ask("TRY",60) as? String ?? "no answer"

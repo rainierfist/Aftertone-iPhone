@@ -1,21 +1,15 @@
-<script module>
-  const known = new Map()
-</script>
-
 <script>
   // Ways to go on with what is being typed. The arrow only fills one in, to type further.
   import Icon from './Icon.svelte'
-  import { invoke } from '../lib/api.svelte.js'
+  import { suggest } from '../lib/spotify.js'
   import { tapLight } from '../lib/afterglow.js'
   import { nav, drawn } from '../lib/nav.svelte.js'
   import { fold, melt } from '../lib/motion.js'
   let { q } = $props()
   let list = $state.raw([])
   $effect(() => {
-    const words = q.toLowerCase()
-    if (known.has(words)) return void (list = known.get(words))
     let live = true
-    invoke('suggest', { query: words }).then((found) => { known.set(words, found); if (live) list = found }, () => {})
+    suggest(q.toLowerCase()).then((found) => live && found.length && (list = found))
     return () => (live = false)
   })
   const shown = $derived(list.filter((s) => s !== q.toLowerCase()).slice(0, 4))

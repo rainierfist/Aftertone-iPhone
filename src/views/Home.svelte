@@ -64,7 +64,7 @@
           {#if playing}<button class="pill" onclick={() => showStage(true)}>{iphone ? 'Now playing' : 'Lyrics and video'}</button>{/if}
         </div>
       </div>
-      <div class="deck">{#await deck then { default: Deck }}<Deck idle={lead} onplay={begin} active={active && !nav.stage} />{/await}</div>
+      <div class="deck">{#await deck then { default: Deck }}{#if !nav.asleep}<Deck idle={lead} onplay={begin} active={active && !nav.stage} />{/if}{/await}</div>
     </section>
   {/if}
   {#if data}

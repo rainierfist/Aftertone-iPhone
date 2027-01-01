@@ -8,8 +8,8 @@ export const STREAM = desktop ? 'http://stream.localhost/' : '/stream/'
 const ios = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 export const aac = ios || !new Audio().canPlayType('audio/webm; codecs="opus"')
 
-// Searches and links in progress, shown as light circling the search bar.
-export const busy = $state({ count: 0 })
+// Searches and links in progress, shown as light circling the search bar. What is only fetched `ahead` is not shown.
+export const busy = $state({ count: 0, ahead: 0 })
 const SHOWN = ['search', 'playlists', 'search_source', 'open_link', 'album', 'playlist', 'mix', 'artist', 'spotify_page', 'home']
 
 export async function invoke(cmd, args = {}) {

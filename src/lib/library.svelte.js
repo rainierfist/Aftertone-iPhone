@@ -15,10 +15,12 @@ export const library = $state({
   autoplay: true,
   offsets: {}, // lyric timing nudges in seconds, by track id
   lyricSource: {}, // chosen lyric source index, by track id
+  list: false, // the lyrics as a plain list instead of in motion
   photos: {}, // chosen artist pictures, by name in lower case
   searched: [], // artists looked for, { id, name }, most recent first
   eq: { on: false, bands: [5.5, 5.5, 1.5, -2.5, 1, 1.5, 2, 2.5, 4.5, 7], own: null }, // in dB, see `Signature` in lib/sound.svelte.js; `own` is the last shape made by hand
   quality: { pc: 'lossless', wifi: 'lossless', cellular: 'lossless', download: 'lossless' }, // the best wanted, by where songs come from
+  film: { pc: '1080p', wifi: '1080p', cellular: '1080p' }, // how large videos may be, see FILMS in lib/ownfilm.svelte.js
   recent: null, // what was opened from a search, cards or { kind: 'song', track }, most recent first; null before the first
 })
 

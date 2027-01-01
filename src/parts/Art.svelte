@@ -2,8 +2,8 @@
   import { invoke } from '../lib/api.svelte.js'
   import { patchTrack } from '../lib/library.svelte.js'
   import { tilt, melt, calm } from '../lib/motion.js'
-  import { sized } from '../lib/format.js'
-  import { isBlank, photoOf, coverOf, picked, unframe } from '../lib/pictures.js'
+  import { missing, sized, smaller } from '../lib/format.js'
+  import { isBlank, photoOf, coverOf, picked, trim, unframe } from '../lib/pictures.js'
   // `artist` is the name when the picture shows a person, `record` the artist and album when it is a cover without a track.
   // `track` may lack artwork when it came from a Spotify playlist; its cover is fetched once visible.
   let { url = '', track = null, size = 40, round = false, lean = false, artist = '', record = null } = $props()
@@ -33,9 +33,10 @@
   function develop(img) {
     const about = track ?? record, shown = src
     const there = () => about && unframe(img, shown, about)
-    if (img.complete) return void there()
+    const none = () => missing(img) && img.src !== smaller(img.src) && (img.src = smaller(img.src))
+    if (img.complete) return void (none() || there())
     if (!calm.matches) img.style.opacity = 0
-    img.onload = () => { img.style.opacity = ''; if (!calm.matches) img.animate([{ opacity: 0 }, { opacity: 1 }], 280); there() }
+    img.onload = () => { if (none()) return; img.style.opacity = ''; if (!calm.matches) img.animate([{ opacity: 0 }, { opacity: 1 }], 280); there() }
   }
 
   function whenSeen(node) {
@@ -57,7 +58,7 @@
 
 <span class={{ round, lean }} style:--size={typeof size === 'number' ? `${size}px` : size} {@attach whenSeen} {@attach lean && tilt}>
   {#if src && failed !== src}
-    {#key sized(src, px)}<img src={sized(src, px)} alt="" loading="lazy" draggable="false" onerror={retry} {@attach develop} out:melt={{ ms: 700 }} />{/key}
+    {#key sized(src, px)}<img src={sized(src, px)} alt="" loading="lazy" draggable="false" onerror={retry} {@attach develop} {@attach !!artist && trim(src, px)} out:melt={{ ms: 700 }} />{/key}
   {/if}
 </span>
 

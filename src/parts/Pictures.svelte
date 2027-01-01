@@ -3,7 +3,7 @@
   import { invoke } from '../lib/api.svelte.js'
   import { library, save, toast } from '../lib/library.svelte.js'
   import { sized } from '../lib/format.js'
-  import { picked } from '../lib/pictures.js'
+  import { picked, trim } from '../lib/pictures.js'
   let { name, art = '' } = $props()
   let link = $state('')
   const key = $derived(name.toLowerCase())
@@ -30,7 +30,7 @@
     <button class={['pill', { on: !library.photos[key] }]} onclick={() => choose('')}>Automatic</button>
     {#await others then list}
       {#each [...picked(name), art, ...list].filter(Boolean) as url}
-        <button class={['shot', { on: library.photos[key] === url }]} onclick={() => choose(url)} aria-label="Use this picture"><img src={sized(url, 250)} alt="" /></button>
+        <button class={['shot', { on: library.photos[key] === url }]} onclick={() => choose(url)} aria-label="Use this picture"><img src={sized(url, 250)} alt="" {@attach trim(url, 250)} /></button>
       {/each}
     {/await}
   </div>

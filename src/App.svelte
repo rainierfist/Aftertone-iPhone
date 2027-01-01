@@ -26,6 +26,7 @@
   import { desktop, invoke } from './lib/api.svelte.js'
   import { library, load, toast, toasts } from './lib/library.svelte.js'
   import { player, audio, toggle, next, previous, seek, tick, setVolume, current, resume, place, tidyUp } from './lib/player.svelte.js'
+  import { rehearse } from './lib/ownfilm.svelte.js'
   import { iphone, native } from './lib/iphone.js'
   import { loudness, tune } from './lib/sound.svelte.js'
   // The page's scrollbar lies over the picture. The browser's own would keep a strip of the window for itself.
@@ -119,6 +120,16 @@
     return () => clearTimeout(t)
   })
 
+  // While a song plays, its video is made ready.
+  $effect(() => { current()?.id; player.media; nav.asleep; return untrack(rehearse) })
+  // A while after the player has closed, the engine lets go of what it was drawn with.
+  let resting
+  $effect(() => {
+    if (!desktop || !nav.stage) return
+    clearTimeout(resting)
+    return () => (resting = setTimeout(() => invoke('tidy').catch(() => {}), 8000))
+  })
+
   // The audio element reports time four times a second; lyrics need finer steps.
   $effect(() => {
     if (!player.playing) return
@@ -145,7 +156,7 @@
 <svelte:window onkeydown={keys} onclick={phonePress} onpointerdown={(e) => peek && !e.target.closest('.edge') && (peek = false)} />
 
 <Aura />
-<div class={['app', { full, bare, side: nav.side && !nav.phone, phone: nav.phone }]}>
+<div class={['app', { full, bare, dark: nav.dark, side: nav.side && !nav.phone, phone: nav.phone }]}>
   <div class="pageTop" inert={nav.phone && (nav.stage || nav.view.name === 'library')}><Top /></div>
   {#if desktop}<div class="grip" data-tauri-drag-region></div>{/if}
   <!-- Over the full player the menu waits behind the left edge: a mouse finds it there, a finger pulls it in. -->
@@ -169,6 +180,7 @@
     {/if}
   </main>
   <div class="haze" bind:this={haze}></div>
+  <div class="haze low"></div>
   <div class="rail" role="presentation" onpointerenter={measure} onpointerdown={grab} onpointermove={drag} onlostpointercapture={() => (held = null)}><i bind:this={thumb}></i></div>
   {#if nav.side && !nav.phone}
     <aside class="frame" {@attach glass} inert={nav.stage} transition:drawer>
@@ -198,6 +210,8 @@
     backdrop-filter: blur(20px); background: rgb(0 0 0 / 0.62);
     mask: linear-gradient(#000 24%, rgb(0 0 0 / 0.844) 42%, rgb(0 0 0 / 0.5) 60%, rgb(0 0 0 / 0.156) 79%, transparent);
   }
+  /* The same under the player, so that nothing peeps out below it. */
+  .low { inset: auto 0 0; height: 130px; opacity: 1; scale: 1 -1; background: rgb(0 0 0 / 0.72); }
   .pageView { position: relative; }
   .pageView[hidden] { display: none; }
   .left { position: absolute; left: 0; right: var(--side); pointer-events: none; }
@@ -208,6 +222,7 @@
   .rail:hover i, .rail:active i { opacity: 1; background: var(--dim); }
   .side .rail { right: 392px; }
   :is(.phone, .full) :is(.rail, .haze) { display: none; }
+  .phone:not(.full) .low { display: block; backdrop-filter: none; background: rgb(0 0 0 / 0.94); } /* a phone has no blur to spare */
   /* What leaves goes first and what arrives waits a moment, so the page and the player never show through each other. */
   main, aside { transition: opacity 300ms cubic-bezier(.2,.7,.3,1) 60ms, visibility 300ms 60ms; }
   /* The page makes room for the panel beside it as that slides in. */
@@ -226,6 +241,12 @@
   @media (prefers-reduced-motion: reduce) {
     main, .app:not(.phone) main, aside, .phone .pageTop > :global(header), .phoneDock { transition: none; }
   }
+  /* While a video has the window to itself, the lights go down when nobody moves. */
+  .app > :global(footer) { transition: opacity 0.5s; }
+  .pageTop > :global(header) { transition: opacity 0.5s; }
+  .dark > :global(footer), .dark .tucked, .dark .pageTop > :global(header) { opacity: 0; transition: opacity 1.2s; }
+  .dark { cursor: none; }
+  .dark :global(*) { cursor: none !important; }
   .grip { position: absolute; z-index: 11; inset: 0 0 auto; height: 66px; }
   .full .grip { display: none; }
   .edge { display: contents; }

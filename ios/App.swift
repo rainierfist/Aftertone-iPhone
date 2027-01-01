@@ -242,12 +242,14 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
         case "official_ready":
             if !music.saves { finder.ready(beside:view) }
             return true
-        case "official","official_cards","official_songs","official_releases":
-            let kind = ["official":"tracks","official_cards":"all","official_songs":"songs"][cmd] ?? "releases"
-            let later = a["later"] as? Bool ?? ["songs","releases"].contains(kind)
+        case "official","official_cards","official_songs","official_releases","official_videos":
+            let kind = ["official":"tracks","official_cards":"all","official_songs":"songs","official_videos":"videos"][cmd] ?? "releases"
+            let later = a["later"] as? Bool ?? ["songs","releases","videos"].contains(kind)
             // The rest of a list comes from the page that is open already.
             if music.saves || (later && music.costly && kind != "songs") { return [] as [JSON] } // the page would cost more than the songs' names are worth there
-            return await finder.find((a["query"] ?? a["id"]) as? String ?? "",kind:kind,yields:kind != "all",later:later,beside:view)
+            return await finder.find((a["query"] ?? a["id"]) as? String ?? "",kind:kind,yields:kind != "all" || a["yields"] as? Bool ?? false,later:later,beside:view)
+        case "network":
+            return ["costly":music.costly || music.saves] as JSON
         case "faces":
             let photo = Data(base64Encoded:a["data"] as? String ?? "") ?? Data()
             let found = try await aside(darkroom) { try faces(in:photo) }
@@ -263,7 +265,11 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
                   let text = found["url"] as? String, let url = URL(string:text), url.scheme == "https"
             else { throw Problem.message("This video can't be shown here.") }
             // Shown once it can play, so that a refused one leaves the song and the page as they are.
-            let video = AVPlayer(url:url)
+            let item = AVPlayerItem(url:url)
+            func most(_ key:String) -> CGSize { let p = a[key] as? Double ?? 2160; return p > 1440 ? .zero : CGSize(width:p * 16 / 9,height:p) } // zero is no limit
+            item.preferredMaximumResolution = most("wifi")
+            item.preferredMaximumResolutionForExpensiveNetworks = most("cellular")
+            let video = AVPlayer(playerItem:item)
             for _ in 0..<80 where video.currentItem?.status == .unknown { try await Task.sleep(nanoseconds:100_000_000) }
             guard video.currentItem?.status == .readyToPlay else { throw Problem.message("This video can't be shown here.") }
             music.rest()

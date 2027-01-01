@@ -8,6 +8,7 @@
   import { tapLight } from '../lib/afterglow.js'
   import { fold } from '../lib/motion.js'
   import Choice from './Choice.svelte'
+  import { FILMS } from '../lib/ownfilm.svelte.js'
   import Icon from './Icon.svelte'
   import Swap from './Swap.svelte'
   const places = iphone ? [['wifi', 'On Wi-Fi', 'wifi'], ['cellular', 'On mobile data', 'cell'], ['download', 'Downloads', 'save']] : [['pc', 'On this PC', 'disc']]
@@ -26,6 +27,12 @@
     if (iphone) tune()
     else renew()
   }
+  function resize(e, place, level) {
+    if (library.film[place] === level) return
+    tapLight(e, e.currentTarget.parentElement)
+    library.film[place] = level
+    save('film')
+  }
   async function add(e) {
     if (!iphone) return go('files')
     busy = true
@@ -42,7 +49,7 @@
 </script>
 
 <section>
-  <h2>Quality</h2>
+  <h2>Music quality</h2>
   {#each places as [place, name, icon]}
     {@const level = library.quality[place]}
     <div class="place">
@@ -52,6 +59,15 @@
     </div>
   {/each}
   <p class="dim when">A change counts from the next song.</p>
+
+  <h2>Video quality</h2>
+  {#each places.filter(([place]) => place !== 'download') as [place, name, icon]}
+    <div class="place">
+      <p><Icon name={icon} size={20} /><strong>{name}</strong></p>
+      <Choice label="Video quality {name.toLowerCase()}" options={FILMS} value={library.film[place]} pick={(e, key) => resize(e, place, key)} />
+    </div>
+  {/each}
+  <p class="dim when">A video that was never made that large plays in the best there is. Smaller ones take less data and memory.</p>
 
   <div class="now">
     {#if track && sound}<div transition:fold>

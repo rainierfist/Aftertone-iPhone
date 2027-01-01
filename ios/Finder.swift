@@ -56,7 +56,7 @@ final class Finder: NSObject, WKNavigationDelegate {
     private func read(_ query: String,_ kind: String,_ yields: Bool,_ view: UIView) async -> [JSON] {
         guard let script = (try? await engine("aftertone",["cmd":"finder","query":query,"kind":kind]))?.value as? String,
               let words = query.addingPercentEncoding(withAllowedCharacters:.alphanumerics),
-              let url = URL(string:"https://open.spotify.com/" + (kind == "releases" ? "artist/" + words : "search/" + words + (["all":"","songs":"/tracks"][kind] ?? "/" + kind))) else { return [] }
+              let url = URL(string:"https://open.spotify.com/" + (["releases","videos"].contains(kind) ? "artist/" + words : "search/" + words + (["all":"","songs":"/tracks"][kind] ?? "/" + kind))) else { return [] }
         turn += 1 // not while it is being read
         defer { rest() }
         if page == nil { page = await open(url,view) }
@@ -71,7 +71,7 @@ final class Finder: NSObject, WKNavigationDelegate {
                 continue
             }
             if came, let found = try? await now.evaluateJavaScript(script) as? [JSON], !found.isEmpty { return found }
-            try? await Task.sleep(nanoseconds:100_000_000)
+            try? await Task.sleep(nanoseconds:40_000_000)
         }
         if Date().timeIntervalSince(start) >= 15 { close() } // whatever it hangs on, the next search opens it anew
         return []
@@ -84,6 +84,9 @@ final class Finder: NSObject, WKNavigationDelegate {
         config.mediaTypesRequiringUserActionForPlayback = .all
         if let rules = try? await WKContentRuleListStore.default().compileContentRuleList(forIdentifier:"finder",encodedContentRuleList:Finder.rules) {
             config.userContentController.add(rules)
+        }
+        if let note = (try? await engine("aftertone",["cmd":"finder","query":"","kind":"answered"]))?.value as? String {
+            config.userContentController.addUserScript(WKUserScript(source:note,injectionTime:.atDocumentStart,forMainFrameOnly:true))
         }
         let page = WKWebView(frame:CGRect(x:-1200,y:0,width:1100,height:900),configuration:config)
         // As Safari does for "Request Desktop Website". The page for phones has no such search.

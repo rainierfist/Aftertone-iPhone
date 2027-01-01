@@ -1,7 +1,9 @@
 import {createServer} from 'node:http'
-import {readFileSync} from 'node:fs'
+import {readFileSync,readdirSync} from 'node:fs'
 const dir=new URL('.',import.meta.url)
 const files={'/song.webm':['audio/webm',readFileSync(new URL('song.webm',dir))],'/plain.m4a':['audio/mp4',readFileSync(new URL('plain.m4a',dir))]}
+// A film in three sizes, as YouTube hands them to an iPhone.
+for(const f of readdirSync(new URL('film/',dir)))files['/film/'+f]=[f.endsWith('.ts')?'video/mp2t':'application/vnd.apple.mpegurl',readFileSync(new URL('film/'+f,dir))]
 let gone=0
 createServer((q,r)=>{
   const path=q.url.split('?')[0]

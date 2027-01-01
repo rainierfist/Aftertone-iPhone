@@ -29,7 +29,7 @@ try {
     page.setDefaultTimeout(12000)
     const errors = [], asked = []
     page.on('pageerror',e=>errors.push(e.stack))
-    const reply = (cmd,args)=>{ asked.push([cmd,args]); if (args?.yields && asked.filter(([,a])=>a?.yields).length===1) return found.slice(2,3); return cmd in answer ? answer[cmd] : [] }
+    const reply = (cmd,args)=>{ asked.push([cmd,args]); const lists=([c,a])=>c==='playlists' && a?.yields; if (lists([cmd,args]) && asked.filter(lists).length===1) return found.slice(2,3); return cmd in answer ? answer[cmd] : [] }
     await page.exposeFunction('reply',reply)
     await page.addInitScript((phone)=>{
       const was = HTMLElement.prototype.setPointerCapture
@@ -96,6 +96,7 @@ try {
       const time = await page.locator('section.phone .times span').first().innerText()
       check(/^2:4\d$/.test(time),`and goes on from there: ${time}`)
       await page.getByRole('button',{name:'Lyrics',exact:true}).click()
+      await page.getByRole('radio',{name:'Normal',exact:true}).click() // the lyrics are in motion until the list is asked for
     } else {
       await page.waitForTimeout(600)
       await page.locator('footer').getByRole('button',{name:'Lyrics',exact:true}).click()
@@ -130,7 +131,7 @@ try {
     check((await titles(shown.locator('section').first())).join()==='Travis Scott radio,This Is,Mix,Fan list,Small one','playlists around the artist: a radio, Spotify\'s, then everyone\'s')
     await shown.getByRole('button',{name:'Playlists',exact:true}).click()
     await shown.locator('.wrap article').nth(3).waitFor(); await page.waitForTimeout(700)
-    check(asked.filter(([,a])=>a?.yields).length===4,'with few playlists there, Spotify is asked again and the list grows')
+    check(asked.filter(([c,a])=>c==='playlists' && a?.yields).length===4,'with few playlists there, Spotify is asked again and the list grows')
     check((await titles(shown)).join()==='This Is,Mix,Fan list,Small one','the search keeps the order: official first, then by saves')
     check((await shown.locator('article small').allInnerTexts()).join()==='224.2K saves,45.8K saves,12 saves','and says how many saved each')
     check(!(await shown.locator('.note').allInnerTexts()).join().includes('Deezer'),'no note speaks of Deezer')

@@ -1,13 +1,24 @@
 import { tick } from 'svelte'
 import { travel, calm, turning } from './motion.js'
+import { desktop } from './api.svelte.js'
 
 // `pages` are the pages in the window: Home, which stays for good, the one on show, and for a moment the one it
 // replaces. That one has `left`: what it showed and where it stood. A page returned to is drawn `again`: whole at once.
-export const nav = $state({ view: { name: 'home' }, pages: [{ id: 0, left: null }], shown: 0, back: [], forward: [], side: null, stage: false, panel: 'deck', menu: null, versions: false, offer: null, typing: false, phone: false, moving: false })
+export const nav = $state({ view: { name: 'home' }, pages: [{ id: 0, left: null }], shown: 0, back: [], forward: [], side: null, stage: false, panel: 'deck', dark: false, menu: null, versions: false, offer: null, typing: false, phone: false, moving: false, asleep: false })
 
 const narrow = matchMedia('(max-width: 760px)')
 nav.phone = narrow.matches
 narrow.addEventListener('change', () => (nav.phone = narrow.matches))
+
+// A minimised window lets go of everything that is only there to be looked at.
+if (desktop) {
+  let nap
+  document.addEventListener('visibilitychange', () => {
+    clearTimeout(nap)
+    if (document.hidden) nap = setTimeout(() => (nav.asleep = true), 4000)
+    else nav.asleep = false
+  })
+}
 
 // A phone first draws what a change needs and only then moves, so a slow frame delays the motion instead of swallowing
 // it. Until the motion ends the 3D stands still and leaves every frame to it.

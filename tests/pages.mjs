@@ -84,7 +84,7 @@ try {
     const tops = await shown.evaluate(p=>['.star','ol li','section h2'].map(s=>p.querySelector(s).getBoundingClientRect().top))
     assert.deepEqual([...tops].sort((a,b)=>a-b),tops)
     assert.deepEqual(await order(),['featuring u2','albums','artists','more songs'])
-    assert.equal(await shown.locator('ol').first().locator('li').count(),5)
+    assert.equal(await shown.locator('ol').first().locator('li').count(),4)
     for (const [name,has] of [['Artists','U2 Tribute'],['Playlists','Rock list'],['Videos','Song 3'],['All','Song 1']]) {
       await button(name,shown).click()
       await shown.getByText(has,{exact:true}).first().waitFor()

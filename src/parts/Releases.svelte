@@ -5,7 +5,9 @@
   import Swap from './Swap.svelte'
   import { tapLight } from '../lib/afterglow.js'
   import { nav, go } from '../lib/nav.svelte.js'
-  import { viewOf } from '../lib/spotify.js'
+  import { ahead, soon, viewOf } from '../lib/spotify.js'
+  import { iphone } from '../lib/iphone.js'
+  import { costly } from '../lib/films.js'
   import { melt, shift } from '../lib/motion.js'
   import { once } from '../lib/format.js'
   // `newest` is the address of the last one, where that is known; else the dates tell.
@@ -20,6 +22,13 @@
   const list = $derived(form !== 'all' ? items.filter((c) => c.form === form) : latest ? [latest, ...items.filter((c) => c !== latest)] : items)
   const few = $derived(nav.phone ? 4 : 6)
   const shown = $derived(whole ? list : list.slice(0, few))
+  const viewOn = (c) => viewOf({ ...c, by: artist })
+  // No mouse tells beforehand what a finger will press. The first ones are fetched, unless that costs something.
+  if (iphone) $effect(() => {
+    const first = shown.slice(0, 3)
+    const t = setTimeout(async () => { if (!(await costly())) first.forEach((c) => ahead(viewOn(c))) }, 1200)
+    return () => clearTimeout(t)
+  })
 </script>
 
 <section>
@@ -29,8 +38,8 @@
   </div>{/if}
   <ul>
     {#each shown as c (c.url ?? c.id)}
-      <li animate:shift in:melt={{ delay: 60 }} out:melt={{ ms: 140 }}>
-        <button onclick={(e) => { tapLight(e); go('album', viewOf({ ...c, by: artist }), e.currentTarget.querySelector('span')) }}>
+      <li animate:shift in:melt={{ delay: 60 }} out:melt={{ ms: 140 }} {@attach soon(() => viewOn(c))}>
+        <button onclick={(e) => { tapLight(e); go('album', viewOn(c), e.currentTarget.querySelector('span')) }}>
           <Art url={c.art} size="84px" record={{ artist, album: c.title }} />
           <span>
             {#if c === latest}<em>Latest release</em>{/if}

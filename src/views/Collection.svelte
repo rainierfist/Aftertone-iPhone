@@ -15,7 +15,7 @@
   import Swap from '../parts/Swap.svelte'
   import Edit from '../parts/Edit.svelte'
   import Backdrop from '../parts/Backdrop.svelte'
-  import { total } from '../lib/format.js'
+  import { total, maker, kindOf } from '../lib/format.js'
   let { view } = $props()
   let remote = $state.raw(opened(view) ?? null) // one seen before is there at once
   let error = $state('')
@@ -77,11 +77,11 @@
         {#if mine}<button class="change" onclick={() => picture(mine, 'cover')} aria-label="Change the cover"><i><Icon name="camera" size={20} /></i></button>{/if}
       </div>
       <div>
-        <p class="dim">{data.kind}</p>
+        <p class="dim">{kindOf(data.kind)}</p>
         {#if mine}<input class="name" value={mine.title} onchange={(e) => { mine.title = e.target.value.trim() || mine.title; save() }} aria-label="Playlist name" />
         {:else}<Poster text={data.title} />{/if}
         <p>
-          {#if data.artistUrl || data.artistId}<button class="link" onclick={() => go(...artistOf({ ...data, artist: data.subtitle }))}>{data.subtitle}</button>{:else if data.subtitle}{data.subtitle}{/if}
+          {#if data.artistUrl || data.artistId}<button class="link" onclick={() => go(...artistOf({ ...data, artist: data.subtitle }))}>{data.subtitle}</button>{:else if data.subtitle}{maker(data.subtitle)}{/if}
           <span class="dim">{data.tracks.length || !view.seed ? total(data.tracks) : '\u00a0'}{mine ? ` · Made ${madeOn(mine).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}` : data.detail ? `, ${data.detail}` : ''}</span>
         </p>
         {#if mine?.detail}<p class="about" transition:fold>{mine.detail}</p>{/if}
