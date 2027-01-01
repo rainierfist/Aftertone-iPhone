@@ -147,8 +147,8 @@
     const rows = await asking
     let long = []
     for (let i = 0; i < 4 && !long.length && on(); i++) long = await invoke('official_songs', { query }) // it gives way to other searches
-    const more = long.length > rows.length ? enough((await settled(long)).tracks, 20) : real?.tracks ?? found.tracks
-    yield { ...answer, tracks: stay(answer.tracks, more), whole: !!long.length }
+    const more = long.length > rows.length ? await settled(long) : real ?? found
+    yield { ...answer, tracks: stay(answer.tracks, enough(more.tracks, 20)), whole: !!long.length }
   }
   /** Artists of the quick answer lead to their official page where that is known already. */
   const atHome = async (r) => ({ ...r, artists: once(await Promise.all((r.artists ?? []).map(async (c) => {
@@ -232,7 +232,8 @@
     <div out:giveWay><Cards items={result[source]} opened={keepRecent} wrap /></div>
   {:else}
     <div class="found" out:giveWay>
-    {#if source === 'all' && star}
+    <!-- A list of one keeps its artist while it fades out. An if would ask for one who is gone. -->
+    {#each source === 'all' && star ? [star] : [] as star}
       <div class="star" in:melt={{ ms: 320 }} out:giveWay>
         <button class="who" onclick={(e) => { tapLight(e, e.currentTarget.parentElement); keepRecent(star); go('artist', viewOf(star)) }}>
           <Art url={star.art} artist={star.title} size="var(--face)" round />
@@ -240,7 +241,7 @@
         </button>
         <button class="play" onclick={play} aria-label="Play {star.title}"><Icon name="play" size={22} /></button>
       </div>
-    {/if}
+    {/each}
     <Tracks tracks={source === 'all' ? result.tracks.slice(0, 5) : result.tracks} radio context="Search: {q}" played={song} />
     {#if source === 'all' && result.artists}<div in:melt={{ ms: 360 }} out:giveWay>
       <Cards title="Featuring {star?.title ?? ''}" items={result.lists} opened={keepRecent} saves />

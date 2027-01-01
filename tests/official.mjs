@@ -37,7 +37,9 @@ try {
     page.on('pageerror',e=>errors.push(e.stack))
     const reply = async (cmd,args)=>{
       asked.push([cmd,args])
-      if (cmd==='official') { await new Promise(r=>setTimeout(r,slow)); return [{id:'1'}] }
+      if (cmd==='official') { await new Promise(r=>setTimeout(r,slow)); return args.query==='reda' ? [] : args.query==='semua' ? long.map(({id})=>({id})) : [{id:'1'}] }
+      if (cmd==='search' && args.query==='reda') return {...answer.search,artists:[{...artist,id:6,title:'Reda',art:''}]}
+      if (cmd==='portrait' && args.name==='Reda') { await new Promise(r=>setTimeout(r,1500)); return '/icon.png' }
       if (cmd==='search' && args.query==='dewa 19 live') return {...answer.search,artists:[artist,{...artist,id:77},{...artist,id:78,title:'Dewa'},{...artist,id:79}]}
       if (cmd==='search' && args.query==='pupus') return {...answer.search,artists:[{...artist,id:5,title:'Pupus'}]}
       if (cmd==='spotify_cards' && !args.found.length) return []
@@ -75,11 +77,11 @@ try {
     await page.locator('#search').click(); await page.waitForTimeout(700)
     const recent = await shown.innerText()
     check(recent.includes('Dewa 19') && !recent.includes('Kodak'),on+'two names listed as one artist are not among the recent searches')
-    await page.locator('#search').fill('aku milikmu')
+    slow = 1700; await page.locator('#search').fill('aku milikmu')
     // A song of one's own with just this title is there at once, and the official ones line up behind it.
     await shown.locator('ol .title').first().waitFor()
     check((await titles()).join()==='Aku Milikmu',on+'one\'s own song is there at once')
-    await shown.locator('ol .title').nth(1).waitFor(); await page.waitForTimeout(400)
+    await shown.locator('ol .title').nth(1).waitFor(); await page.waitForTimeout(400); slow = 900
     check((await titles()).join()==='Aku Milikmu,Pupus',on+'and stays where it is, each song once')
     if (!phone) check(await shown.locator('ol').innerText().then(t=>t.includes('Format Masa Depan')),on+'with the official album')
     await shown.locator('article',{hasText:'Format Masa Depan'}).waitFor()
@@ -102,6 +104,15 @@ try {
     // A long official list leaves out what only others know, and is asked for again when it gave way to another search.
     await page.locator('#search').fill('panjang'); await shown.locator('li',{hasText:'Panjang 24'}).waitFor(); await page.waitForTimeout(600)
     check(!(await titles()).some(t=>/Pupus|Milikmu/.test(t)) && (await titles()).length===25,on+'a long list is official down to its end: '+(await titles()).length)
+
+    // So does a first page full of them that has nothing more behind it. Their covers would be put right one by one.
+    await page.locator('#search').fill('semua'); await shown.locator('li',{hasText:'Panjang 24'}).waitFor(); await page.waitForTimeout(1600)
+    check(!(await titles()).some(t=>/Pupus|Milikmu/.test(t)) && (await titles()).length===25,on+'also when there is nothing beyond the first page: '+(await titles()).length)
+
+    // The search is left while a photo of its artist is still looked for.
+    await page.locator('#search').fill('reda'); await shown.locator('.star',{hasText:'Reda'}).waitFor(); await page.waitForTimeout(300)
+    await page.locator('#search').fill(''); await page.waitForTimeout(2200)
+    check(!errors.length,on+'a photo that comes too late asks nothing of an artist who is gone '+(errors[0] ?? '').split('\n')[0])
 
     // The songs are official when they come, and nothing on show moves from then on, whatever arrives later.
     await page.locator('#search').fill('lagu dewa'); await page.evaluate(()=>{ window.jumps = []; window.firsts = ''; const was = new Map(); window.watching = true

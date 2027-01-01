@@ -88,7 +88,7 @@ final class Touch: XCTestCase {
 
     /// Covers and albums as released: one that has a frame in the catalogue, and a song filed under a single.
     func covers() {
-        ask("go('Search'); return 1"); sleep(1); ask("type('format masa depan dewa 19'); return 1"); sleep(4)
+        ask("await go('Search'); return 1"); sleep(1); ask("type('format masa depan dewa 19'); return 1"); sleep(4)
         ask("[...document.querySelectorAll('.pill')].find((b)=>b.innerText.trim()==='Albums')?.click(); return 1")
         let whole = until("Object.values(JSON.parse(localStorage.getItem('covers') ?? '{}')).some((u)=>u.includes('scdn.co') || u.includes('mzstatic'))",20)
         expect(whole != nil,"a framed cover gave way to the released one after \(whole ?? -1) s: \(ask("return localStorage.getItem('covers')") ?? "")"); shot("covers")
@@ -99,14 +99,14 @@ final class Touch: XCTestCase {
         return rows.length + ' rows, ' + now?.album + ' ' + now?.albumUrl + ' ' + now?.art
         """,40) as? String ?? "nothing"
         expect(moved.contains("Format Masa Depan https") && (moved.contains("scdn") || moved.contains("spotifycdn")),"its song moves to the album: " + moved)
-        ask("go('Home'); return 1"); sleep(2)
+        ask("await go('Home'); return 1"); sleep(2)
     }
 
     /// A search and an artist nobody chose beforehand: every song, cover, artist and album on show is the official one.
     func everything(_ query: String,_ name: String) {
         let page = "document.querySelector('.pageView:not([hidden]):not(.left)')"
         let other = "[...\(page).querySelectorAll('img')].filter((i)=>/dzcdn|ytimg|googleusercontent|sndcdn|mzstatic/.test(i.src) && !i.closest('.back,.film,[inert]') && i.checkVisibility()).map((i)=>i.closest('li,article,button')?.innerText.trim().replace(/\\s+/g,' ').slice(0,60) + ' ' + i.src.slice(8,30))"
-        ask("go('Search'); return 1"); sleep(1); ask("window.fine = null; type('\(query)'); return 1")
+        ask("await go('Search'); return 1"); sleep(1); ask("window.fine = null; type('\(query)'); return 1")
         let quick = until("\(page).querySelectorAll('ol li').length > 4",20)
         // For two seconds without a break, since the rows of the search before are still there at first.
         let whole = until("\(page).querySelectorAll('ol li').length > 9 && !\(other).length ? performance.now() - (window.fine ??= performance.now()) > 2000 : window.fine = null",32)
@@ -116,7 +116,7 @@ final class Touch: XCTestCase {
         ask("\(page).querySelector('.star .who').click(); return 1")
         let there = until("/monthly listeners/i.test(\(page).querySelector('dl')?.innerText) && \(page).querySelectorAll('ol li').length > 4",25); sleep(1); shot("a-" + name.split(separator:" ")[0])
         expect(there != nil,"\(name): the page after \(there ?? -1) s: \(ask("return \(page).querySelector('dl')?.innerText.replace(/\\s+/g,' ') + ', headings ' + [...\(page).querySelectorAll('h2')].map((h)=>h.innerText).join(', ')") ?? "")")
-        ask("go('See discography'); return 1"); sleep(4)
+        ask("await go('See discography'); return 1"); sleep(4)
         let all = until("!\(other).length",10)
         expect(all != nil,"\(name): \(ask("return \(page).querySelectorAll('section ul li').length + ' releases, others: ' + JSON.stringify(\(other))") ?? "")")
         ask("\(page).querySelectorAll('section ul li button')[1].click(); return 1"); sleep(1)
@@ -136,7 +136,8 @@ final class Touch: XCTestCase {
         HTMLElement.prototype.setPointerCapture = function(id) { if (this.matches('.deck')) held++; return was.call(this,id) }
         addEventListener('pointerdown',(e)=>touched.push([Math.round(e.clientX),Math.round(e.clientY)]),true)
         window.err = []; addEventListener('error',(e)=>err.push(e.message)); addEventListener('unhandledrejection',(e)=>err.push(String(e.reason)))
-        window.go = (name) => [...document.querySelectorAll('button')].find((b)=>b.offsetParent && (b.getAttribute('aria-label') === name || b.innerText.trim() === name))?.click()
+        // A page opens two frames after its button. On a machine that draws nothing for seconds, what is typed meanwhile would come first.
+        window.go = async (name) => { [...document.querySelectorAll('button')].find((b)=>b.offsetParent && (b.getAttribute('aria-label') === name || b.innerText.trim() === name))?.click(); for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame) }
         window.type = (text) => { const f = document.getElementById('search'); f.value = text; f.dispatchEvent(new Event('input',{bubbles:true})) }
         return 1
         """)
@@ -147,7 +148,7 @@ final class Touch: XCTestCase {
         official([("aku milikmu","Aku Milikmu","Format Masa Depan"),("sicko mode","SICKO MODE","ASTROWORLD")])
         covers()
         everything("fake plastic trees","radiohead")
-        ask("go('Home'); return 1"); sleep(2)
+        ask("await go('Home'); return 1"); sleep(2)
         // 1. Home beside the 3D player.
         let box = ask("const b = document.querySelector('.deck').getBoundingClientRect(); return [b.left,b.top,b.width,b.height,innerWidth,innerHeight]") as? [Double] ?? []
         say("        player \(box)")
@@ -168,16 +169,16 @@ final class Touch: XCTestCase {
         ask("document.querySelector('main').scrollTo(0,0); return 1")
 
         // 2. The lock screen, song by song.
-        ask("go('Search'); return 1"); sleep(2); ask("type('travis scott sirens'); return 1")
+        ask("await go('Search'); return 1"); sleep(2); ask("type('travis scott sirens'); return 1")
         _ = until("[...document.querySelectorAll('.pageView:not([hidden]):not(.left) li button.main')].some((e)=>/sirens/i.test(e.innerText))",20); sleep(1)
         ask("[...document.querySelectorAll('.pageView:not([hidden]):not(.left) li button.main')].find((e)=>/sirens/i.test(e.innerText)).click(); return 1")
         for i in 1...3 {
             sleep(6)
             say("        lock screen \(i): \(ask("LOCK lock\(i)") ?? "nothing"), the page plays \(ask("return document.querySelector('section.phone h1, .bar strong, footer strong')?.innerText ?? ''") ?? "")")
-            if i < 3 { ask("go('Next'); return 1"); usleep(150_000); say("        right after the change: \(ask("LOCK change\(i)") ?? "nothing")") }
+            if i < 3 { ask("await go('Next'); return 1"); usleep(150_000); say("        right after the change: \(ask("LOCK change\(i)") ?? "nothing")") }
         }
         ask("[...document.querySelectorAll('.pageView:not([hidden]):not(.left) li button.main')].find((e)=>/sirens/i.test(e.innerText)).click(); return 1"); sleep(3)
-        ask("go('Open player'); return 1"); sleep(3); shot("player")
+        ask("await go('Open player'); return 1"); sleep(3); shot("player")
 
         // 3. The slider: how far the colour is from the finger, at every picture drawn.
         let wave = ask("const b = document.querySelector('section.phone .wave').getBoundingClientRect(); return [b.left,b.top,b.width,b.height]") as? [Double] ?? []
@@ -211,7 +212,7 @@ final class Touch: XCTestCase {
         }
 
         // 4. The lyrics.
-        ask("go('Lyrics'); return 1")
+        ask("await go('Lyrics'); return 1")
         _ = until("document.querySelector('section.phone .lyrics .scroll button')",25); sleep(1); shot("lyrics")
         let sheet = "const s = document.querySelector('section.phone .lyrics .scroll'); "
         let area = ask(sheet + "const b = s.getBoundingClientRect(); return [b.left,b.top,b.width,b.height,s.scrollWidth-s.clientWidth,s.querySelectorAll('button').length]") as? [Double] ?? []
@@ -240,12 +241,12 @@ final class Touch: XCTestCase {
         playlists(["rainy day"])
         official([("risalah hati","Risalah Hati","Bintang Lima"),("tulus monokrom","Monokrom","Monokrom")])
         say("        songs settled: \(ask("return localStorage.getItem('releases')") ?? "")")
-        ask("go('Close player'); return 1"); sleep(1)
+        ask("await go('Close player'); return 1"); sleep(1)
         everything("untungnya bernadya","bernadya")
-        ask("go('Search'); return 1"); sleep(1)
+        ask("await go('Search'); return 1"); sleep(1)
         ask("type('tulus'); return 1")
         _ = until("document.querySelector('.pageView:not([hidden]):not(.left) .star')",20)
-        ask("go('Dig deeper'); return 1"); sleep(1); shot("deeper")
+        ask("await go('Dig deeper'); return 1"); sleep(1); shot("deeper")
         say("        the choices: \(ask("return [...document.querySelectorAll('.pageView:not([hidden]):not(.left) .tabs .pill')].map((b)=>b.innerText.trim()).join(', ')") ?? "")")
         ask("[...document.querySelectorAll('.pill')].find((b)=>b.innerText.trim()==='Playlists').click(); return 1")
         let there = until("document.querySelectorAll('.pageView:not([hidden]):not(.left) .wrap article').length > 9",25); sleep(3)
