@@ -261,7 +261,7 @@ final class Touch: XCTestCase {
         // 6. The equalizer: heard at once, kept only when saved.
         ask("await go('Library'); return 1"); sleep(2)
         ask("[...document.querySelectorAll('.pageView:not([hidden]):not(.left) button.row')].find((b)=>/^Settings/.test(b.innerText.trim())).click(); return 1"); sleep(2)
-        let eq = "JSON.stringify((await webkit.messageHandlers.aftertone.postMessage(JSON.stringify({cmd:'library',args:{}}))).library.eq ?? null)"
+        let eq = "JSON.stringify(Object.entries((await webkit.messageHandlers.aftertone.postMessage(JSON.stringify({cmd:'library',args:{}}))).library.eq ?? {}).sort())"
         ask("document.querySelector('[role=slider][aria-orientation=vertical]').scrollIntoView({block:'center'}); return 1"); sleep(1)
         let slot = ask("const b = document.querySelector('[role=slider][aria-orientation=vertical]').getBoundingClientRect(); return [b.left + b.width / 2,b.top,b.height,+document.querySelector('[role=slider][aria-orientation=vertical]').getAttribute('aria-valuenow')]") as? [Double] ?? [0,0,0,0]
         let before = ask("return \(eq)") as? String ?? "?"
@@ -271,7 +271,20 @@ final class Touch: XCTestCase {
         let kept = ask("return \(eq)") as? String ?? "?"
         expect(before == tuned && keep == 1 && high != slot[3] && kept != before,"the equalizer went from \(slot[3]) to \(high) and was kept only when saved: \(before) / \(tuned) / \(kept)")
         ask("document.querySelector('main').scrollTo(0,9999); return 1"); sleep(1); shot("quality")
-        // 7. The same once more, with the player open and a song playing.
+        // 7. In step with a PC: the code opens the app, a yes joins both libraries, photos included.
+        let code = String(repeating:"ab",count:16), tell = "webkit.messageHandlers.aftertone.postMessage(JSON.stringify({cmd:'library',args:{}})).then((l)=>l.library)"
+        app.open(URL(string:"aftertone://pair?at=127.0.0.1&host=TEST-PC&key=\(code)")!)
+        let asked = until("[...document.querySelectorAll('.pill')].some((b)=>b.innerText === 'Connect' && b.getBoundingClientRect().bottom < innerHeight - 60 && b.getBoundingClientRect().top > 60)",15); sleep(1); shot("invited")
+        ask("await go('Connect'); return 1")
+        let met = until("(await \(tell)).sync?.when",25); sleep(1); shot("synced")
+        let have = ask("const l = await \(tell), p = l.playlists.find((p)=>p.id === 'frompc'), i = new Image(); i.src = p?.cover ?? ''; const data = await webkit.messageHandlers.aftertone.postMessage(JSON.stringify({cmd:'photo',args:{url:p?.cover ?? ''}})); return [l.liked.some((t)=>t.id === 'dz:901'),p?.tracks.length === 1,data.length === 400004].every(Boolean) + ' ' + data.length + ' ' + p?.cover") as? String ?? "nothing"
+        expect(asked != nil && met != nil && have.hasPrefix("true"),"the PC's code was there after \(asked ?? -1) s, both met after \(met ?? -1) s: \(have)")
+        let there = ask("const r = await webkit.messageHandlers.aftertone.postMessage(JSON.stringify({cmd:'pc',args:{at:['10.255.255.1','127.0.0.1'],key:'\(code)',path:'/api/library',body:'{}'}})); return [r.status,r.at,JSON.parse(r.body).library.history.length > 0].join(' ')",20) as? String ?? "nothing"
+        expect(there == "200 1 true","it is found at its second address, and has what was played here: \(there)")
+        let wrong = ask("const r = await webkit.messageHandlers.aftertone.postMessage(JSON.stringify({cmd:'pc',args:{at:['127.0.0.1'],key:'\(String(repeating:"cd",count:16))',path:'/api/library',body:'{}'}})); return r.status",20) as? NSNumber
+        expect(wrong?.intValue == 401,"a wrong key is turned away: \(wrong ?? -1)")
+        ask("await go('Disconnect'); return 1"); sleep(1)
+        // 8. The same once more, with the player open and a song playing.
         say("        it is \(Date())")
         playlists(["tulus"])
         let new = ask("TRY",60) as? String ?? "no answer"

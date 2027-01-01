@@ -50,8 +50,9 @@ func playableSource(_ track: JSON, saver: Bool, plain: Bool) async throws -> (St
     guard let key = track["id"] as? String, let title = track["title"] as? String,
           let artist = track["artist"] as? String else { throw Problem.message("Missing song details") }
     if key.hasPrefix("file:") {
-        guard let file = ownFile(key) else { throw Problem.message("This file is no longer on your iPhone") }
-        return ("",file,0)
+        if let file = ownFile(key) { return ("",file,0) }
+        // One that lies on the PC is looked for like any other song.
+        guard key.contains("/") || key.contains("\\") else { throw Problem.message("This file is no longer on your iPhone") }
     }
     var want = track
     want["albumId"] = NSNull()
@@ -140,6 +141,13 @@ final class App: UIResponder, UIApplicationDelegate {
         w.makeKeyAndVisible()
         return true
     }
+    /// The code that the app on the PC shows, opened by the camera. The page asks whether to go along with it.
+    func application(_ app: UIApplication,open url: URL,options: [UIApplication.OpenURLOptionsKey:Any] = [:]) -> Bool {
+        guard url.scheme == "aftertone", url.host == "pair", let screen = window?.rootViewController as? Screen else { return false }
+        screen.invited = url.absoluteString
+        screen.web?.evaluateJavaScript("dispatchEvent(new Event('invited'))")
+        return true
+    }
 }
 
 final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSchemeHandler, WKNavigationDelegate {
@@ -148,6 +156,7 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
     let chooser = Chooser()
     let finder = Finder()
     var downloads = Set<String>()
+    var invited = "" // the code of a PC, until the page has asked about it
     var library: JSON = [:]
     var revision = 1
     var place = "null" // where the page was, as it last said
@@ -266,7 +275,7 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
             else { throw Problem.message("This video can't be shown here.") }
             // Shown once it can play, so that a refused one leaves the song and the page as they are.
             let item = AVPlayerItem(url:url)
-            func most(_ key:String) -> CGSize { let p = a[key] as? Double ?? 2160; return p > 1440 ? .zero : CGSize(width:p * 16 / 9,height:p) } // zero is no limit
+            func most(_ key:String) -> CGSize { let p = a[key] as? Double ?? 2160; return CGSize(width:p * 16 / 9,height:p) } // without one it takes what fits the screen, which is less
             item.preferredMaximumResolution = most("wifi")
             item.preferredMaximumResolutionForExpensiveNetworks = most("cellular")
             let video = AVPlayer(playerItem:item)
@@ -290,6 +299,14 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
             library = next
             revision += 1
             return ["rev":revision]
+        case "invited":
+            defer { invited = "" }
+            return invited
+        case "pc":
+            return try await askPC(a)
+        case "photo":
+            guard let file = pictureFile(a["url"] as? String ?? "") else { return "" }
+            return (try? Data(contentsOf:file).base64EncodedString()) ?? ""
         case "picture":
             var url = ""
             if let text = a["data"] as? String, !text.isEmpty {

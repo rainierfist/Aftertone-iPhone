@@ -95,7 +95,7 @@ export async function mobile(cmd, args) {
     case 'words_ready': return false
     case 'words_saved': return null
 
-    case 'library': case 'save': case 'local_tracks': case 'picture': return native(cmd,args)
+    case 'library': case 'save': case 'local_tracks': case 'picture': case 'photo': return native(cmd,args)
     default: throw 'This feature is only available on the desktop.'
   }
 }

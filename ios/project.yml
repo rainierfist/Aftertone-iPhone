@@ -16,6 +16,7 @@ targets:
       - Own.swift
       - Faces.swift
       - Finder.swift
+      - PC.swift
       - Assets.xcassets
       - path: ../dist
         type: folder
@@ -37,6 +38,8 @@ targets:
         CFBundleVersion: "2"
         UIBackgroundModes: [audio]
         NSCameraUsageDescription: A photo you take can become a playlist cover.
+        NSLocalNetworkUsageDescription: Aftertone keeps your likes and playlists the same here and on your PC.
+        CFBundleURLTypes: [{CFBundleURLName: com.aftertone.iphone, CFBundleURLSchemes: [aftertone]}]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIUserInterfaceStyle: Dark

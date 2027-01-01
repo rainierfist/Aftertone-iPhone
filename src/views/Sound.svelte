@@ -2,6 +2,7 @@
   import Equalizer from '../parts/Equalizer.svelte'
   import Quality from '../parts/Quality.svelte'
   import Renewal from '../parts/Renewal.svelte'
+  import Sync from '../parts/Sync.svelte'
   import { iphone } from '../lib/iphone.js'
   import { nav } from '../lib/nav.svelte.js'
 </script>
@@ -12,7 +13,7 @@
     <div class="tone"><h2>Equalizer</h2><Equalizer active={nav.view.name === 'sound' && !nav.stage} /></div>
     <Quality />
   </div>
-  {#if iphone}<Renewal />{/if}
+  {#if iphone}<Sync /><Renewal />{/if}
 </div>
 
 <style>

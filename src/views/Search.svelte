@@ -112,6 +112,15 @@
     return top && meant(top.title, query, tracks) ? top : null
   }
 
+  /** The artist with their official picture, where the quick answer came first and brought another. */
+  async function crowned(star, cards) {
+    if (!star || /scdn|spotifycdn/.test(star.art)) return star
+    const is = (c) => c.kind === 'artist' && c.art && (star.url ? c.url === star.url : plain(c.title) === plain(star.title))
+    const id = star.url?.split('/').pop() ?? (await idOf(star.title))
+    const now = cards.find(is) ?? (id && (await portrait(star.title, id)))
+    return now?.art ? { ...star, art: now.art, url: now.url ?? star.url } : star
+  }
+
   const TOP = 4 // songs above everything else
   const radioOf = (star) => ({ kind: 'mix', url: star.url, title: `${star.title} radio`, subtitle: 'Radio', art: star.art })
   /** What a search for everything finds, part by part. Spotify's own search decides, and a part is shown when it is
@@ -171,7 +180,7 @@
     let long = []
     for (let i = 0; i < 4 && !long.length && on(); i++) long = await invoke('official_songs', { query }) // it gives way to other searches
     const more = long.length > rows.length ? await settled(long) : real ?? found
-    yield { ...answer, tracks: stay(answer.tracks, enough(more.tracks, 20)), whole: !!long.length }
+    yield { ...answer, star: await crowned(answer.star, await cards), tracks: stay(answer.tracks, enough(more.tracks, 20)), whole: !!long.length }
   }
   /** Artists of the quick answer lead to their official page where that is known already. */
   const atHome = async (r) => ({ ...r, artists: once(await Promise.all((r.artists ?? []).map(async (c) => {
