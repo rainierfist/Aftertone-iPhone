@@ -14,9 +14,15 @@ enum Problem: LocalizedError {
     }
 }
 
+/// Does work that holds its thread until it is done, on a queue of its own. Swift has only as many threads for tasks as
+/// the phone has cores, and while such work held them all, no answer reached the page any more.
+func aside<T: Sendable>(_ line: DispatchQueue,_ work: @escaping @Sendable () throws -> T) async throws -> T {
+    try await withCheckedThrowingContinuation { done in line.async { done.resume(with:Result(catching:work)) } }
+}
+private let engineRoom = DispatchQueue(label:"engine",qos:.userInitiated,attributes:.concurrent)
 func engine(_ method: String, _ args: JSON) async throws -> JSONValue {
-    try await Task.detached(priority: .userInitiated) {
-        let input = String(decoding: try JSONSerialization.data(withJSONObject: args), as: UTF8.self)
+    let input = String(decoding: try JSONSerialization.data(withJSONObject: args), as: UTF8.self)
+    return try await aside(engineRoom) {
         guard let ptr = rustify_call(method,input) else { throw Problem.message("Engine unavailable") }
         defer { rustify_free(ptr) }
         let value = try JSONSerialization.jsonObject(with: Data(String(cString:ptr).utf8), options:.fragmentsAllowed)
@@ -24,8 +30,9 @@ func engine(_ method: String, _ args: JSON) async throws -> JSONValue {
             throw Problem.message("Music service unavailable. Try another track.")
         }
         return JSONValue(value: value)
-    }.value
+    }
 }
+private let darkroom = DispatchQueue(label:"faces",qos:.utility) // one photo after another
 struct JSONValue: @unchecked Sendable { let value: Any }
 
 func savedVideo(_ track: JSON) throws -> String? {
@@ -232,6 +239,9 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
             let found = await finder.find(a["query"] as? String ?? "",kind:"playlists",yields:a["yields"] as? Bool ?? false,beside:view)
             if found.isEmpty { return found }
             return try await engine("aftertone",["cmd":"spotify_lists","found":found]).value
+        case "official_ready":
+            if !music.saves { finder.ready(beside:view) }
+            return true
         case "official","official_cards","official_songs","official_releases":
             let kind = ["official":"tracks","official_cards":"all","official_songs":"songs"][cmd] ?? "releases"
             let later = a["later"] as? Bool ?? ["songs","releases"].contains(kind)
@@ -240,7 +250,7 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
             return await finder.find((a["query"] ?? a["id"]) as? String ?? "",kind:kind,yields:kind != "all",later:later,beside:view)
         case "faces":
             let photo = Data(base64Encoded:a["data"] as? String ?? "") ?? Data()
-            let found = try await Task.detached(priority:.utility) { try faces(in:photo) }.value
+            let found = try await aside(darkroom) { try faces(in:photo) }
             return ["hair":1.2,"faces":found] as JSON // Apple draws the box from brow to chin
         case "place":
             place = a["place"] as? String ?? "null"

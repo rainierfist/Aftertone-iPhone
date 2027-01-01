@@ -2,7 +2,7 @@
 
   import { untrack } from 'svelte'
   import { getCurrentWindow } from '@tauri-apps/api/window'
-  import { desktop, busy } from '../lib/api.svelte.js'
+  import { desktop, busy, invoke } from '../lib/api.svelte.js'
   import Icon from './Icon.svelte'
   import { nav, go, step, home, showStage } from '../lib/nav.svelte.js'
   import { glass } from '../lib/glass.js'
@@ -45,6 +45,7 @@
   // A field that is empty when it is picked shows the recent searches.
   function focused() {
     nav.typing = true
+    setTimeout(() => invoke('official_ready').catch(() => {}), 400) // once the keyboard stands
     if (!text && nav.view.name !== 'search') go('search', { q: '', source: 'all' })
   }
   function typed() {

@@ -13,7 +13,7 @@ export const busy = $state({ count: 0 })
 const SHOWN = ['search', 'playlists', 'search_source', 'open_link', 'album', 'playlist', 'mix', 'artist', 'spotify_page', 'home']
 
 export async function invoke(cmd, args = {}) {
-  if (!SHOWN.includes(cmd)) return ask(cmd, args)
+  if (!SHOWN.includes(cmd) && (cmd !== 'official' || args.later)) return ask(cmd, args)
   untrack(() => busy.count++)
   try { return await ask(cmd, args) } finally { busy.count-- }
 }

@@ -6,7 +6,9 @@
   import { playList } from '../lib/player.svelte.js'
   import { toast } from '../lib/library.svelte.js'
   import { go } from '../lib/nav.svelte.js'
-  let { title, items } = $props()
+  import { once } from '../lib/format.js'
+  let { title, items: given } = $props()
+  const items = $derived(once(given))
   let row = $state()
   let centre = $state(0)
   const now = $derived(items[centre])

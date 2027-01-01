@@ -7,8 +7,10 @@
   import { nav, go } from '../lib/nav.svelte.js'
   import { viewOf } from '../lib/spotify.js'
   import { melt, shift } from '../lib/motion.js'
+  import { once } from '../lib/format.js'
   // `newest` is the address of the last one, where that is known; else the dates tell.
-  let { items, artist, newest = null } = $props()
+  let { items: given, artist, newest = null } = $props()
+  const items = $derived(once(given))
   const FORMS = { all: 'All', album: 'Albums', single: 'Singles', ep: 'EPs', compile: 'Compilations' }
   const ONE = { album: 'Album', single: 'Single', ep: 'EP', compile: 'Compilation' }
   let form = $state('all')
