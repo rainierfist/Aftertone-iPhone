@@ -10,7 +10,8 @@ jobs:
       - run: |
           (
           SDK=$(xcrun --sdk macosx --show-sdk-path)
-          swiftc -O -parse-as-library -swift-version 5 -sdk "$SDK" -target arm64-apple-ios17.0-macabi -Fsystem "$SDK/System/iOSSupport/System/Library/Frameworks" -I "$SDK/System/iOSSupport/usr/lib/swift" -L "$SDK/System/iOSSupport/usr/lib/swift" -o tone stand.swift ios/Equalizer.swift ios/Own.swift tests/tone.swift 2>&1 | grep -E "error" -A3 | head -40
+          (echo 'import AudioToolbox'; echo 'import CoreAudio'; cat ios/Equalizer.swift) > Eq.swift
+          swiftc -O -parse-as-library -swift-version 5 -sdk "$SDK" -target arm64-apple-ios17.0-macabi -Fsystem "$SDK/System/iOSSupport/System/Library/Frameworks" -I "$SDK/System/iOSSupport/usr/lib/swift" -L "$SDK/System/iOSSupport/usr/lib/swift" -o tone stand.swift Eq.swift ios/Own.swift tests/tone.swift 2>&1 | grep -E "error" -A3 | head -40
           afconvert -f WAVE -d LEI16 /System/Library/Sounds/Glass.aiff glass.wav; afconvert -f flac -d flac /System/Library/Sounds/Glass.aiff glass.flac
           ./tone "$PWD/glass.wav" "$PWD/glass.flac"; echo "exit $?"
           ) > tone.txt 2>&1 || true
