@@ -11,16 +11,17 @@
   import Videos from '../parts/Videos.svelte'
   import { playList, shufflePlay } from '../lib/player.svelte.js'
   import { afterglow, tapLight } from '../lib/afterglow.js'
-  import { headline, sized } from '../lib/format.js'
+  import { headline, short, sized } from '../lib/format.js'
+  import { trim } from '../lib/pictures.js'
   import Pictures from '../parts/Pictures.svelte'
   import { fold, melt, giveWay } from '../lib/motion.js'
   import { load, opened, featuring, listsOf, beyond } from '../lib/spotify.js'
+  import { films, filmsOf } from '../lib/films.js'
   let { view } = $props()
   const seed = $derived(view.seed)
   let picking = $state(false)
   let whole = $state(false)
   let reading = $state(false)
-  const short = (n) => Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n)
 
   // A page seen before is there at once. A new one stands with the name and photo that led to it while the rest is asked.
   let data = $state.raw(untrack(() => opened(view)) ?? null)
@@ -29,7 +30,8 @@
   const blank = { tracks: [], albums: [], related: [] }
   const a = $derived(data ?? (seed ? { ...blank, name: seed.title, art: seed.art ?? '' } : null))
 
-  let about = $state.raw(null) // videos, and what the page itself does not say
+  let about = $state.raw(null) // what the page itself does not say
+  let videos = $state.raw([])
   let lists = $state.raw([])
   let more = $state.raw({}) // songs and releases beyond those on the page
   $effect(() => {
@@ -37,7 +39,11 @@
     const { name, url } = data
     let live = true
     const had = recall('about', { name })
-    had !== undefined ? (about = had) : page('about', { name }).then((r) => (about = r), () => {})
+    const asked = had !== undefined ? Promise.resolve(had) : page('about', { name })
+    had !== undefined ? (about = had) : asked.then((r) => (about = r), () => {})
+    const seen = filmsOf(data)
+    videos = seen ?? []
+    if (!seen) films(data, asked.then((r) => r?.videos ?? [])).then((r) => live && (videos = r), () => {})
     if (!url) return
     const known = listsOf(url)
     lists = known
@@ -88,11 +94,11 @@
       </section>{/if}
       {#if albums.length}<Releases items={albums} artist={a.name} newest={data.latest} />{/if}
       {#if lists.length}<div transition:fold><Cards title="Featuring {a.name}" items={lists} /></div>{/if}
-      {#if about?.videos?.length}<div transition:fold><Videos title="Music videos" items={about.videos} /></div>{/if}
+      {#if videos.length}<div transition:fold><Videos title="Music videos" items={videos} /></div>{/if}
       {#if story}<section transition:fold>
         <h2>About</h2>
         <article class="about">
-          {#if face}<img src={sized(face, 800)} alt="" loading="lazy" />{/if}
+          {#if face}{#key face}<i><img src={sized(face, 800)} alt="" loading="lazy" {@attach trim(face, 800)} /></i>{/key}{/if}
           <div>
             <strong>{a.name}</strong>
             {#if audience}<p class="dim">{audience}</p>{/if}
@@ -125,17 +131,19 @@
   .rest > section { margin-top: 52px; }
   .rest > section:first-child { margin-top: 20px; }
   .about { position: relative; margin-top: 16px; max-width: 720px; border-radius: 26px; overflow: hidden; background: var(--solid); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12); }
-  .about img { width: 100%; aspect-ratio: 16 / 11; object-fit: cover; object-position: 50% 22%; mask: linear-gradient(#000 62%, transparent); }
+  .about i { display: block; aspect-ratio: 16 / 11; overflow: hidden; mask: linear-gradient(#000 62%, transparent); }
+  .about img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; }
   .about > div { padding: 0 22px 22px; }
-  .about img + div { margin-top: -46px; position: relative; }
+  .about i + div { margin-top: -46px; position: relative; }
   .about strong { font: 800 30px/1 var(--display); letter-spacing: -0.045em; text-transform: uppercase; color: var(--ink); }
   .about p { margin-top: 6px; }
   .about .story { margin: 14px 0 16px; line-height: 1.55; white-space: pre-line; user-select: text; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
   .about .reading { -webkit-line-clamp: none; line-clamp: none; }
   @media (min-width: 1100px) {
-    .about:has(img) { display: grid; grid-template-columns: 5fr 6fr; align-items: center; max-width: 980px; }
-    .about img { height: 100%; min-height: 330px; aspect-ratio: auto; mask: linear-gradient(90deg, #000 62%, transparent); }
-    .about img + div { margin: 0; padding: 26px 30px 26px 10px; }
+    .about:has(img) { display: grid; grid-template-columns: 5fr 6fr; align-items: center; max-width: none; }
+    .about i { position: relative; height: 100%; min-height: 330px; aspect-ratio: auto; mask: linear-gradient(90deg, #000 62%, transparent); }
+    .about img { position: absolute; inset: 0; }
+    .about i + div { margin: 0; padding: 26px 30px 26px 10px; }
     .about .story { -webkit-line-clamp: 6; line-clamp: 6; }
     .about .reading { -webkit-line-clamp: none; line-clamp: none; }
   }

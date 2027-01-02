@@ -106,14 +106,19 @@ try {
       await page.getByRole('button',{name:'Close player'}).click()
       await page.waitForTimeout(700)
       await page.getByRole('button',{name:'Library',exact:true}).last().click()
-      await page.locator('main .row',{hasText:'Sound'}).click()
-    } else await bar.locator('.badge').click()
-    await page.locator('main h1',{hasText:'Sound'}).waitFor()
+      await page.locator('main .row',{hasText:'Settings'}).click()
+    } else {
+      // The mark opens the settings, and leaves them again for the page before.
+      await bar.locator('.badge').click(); await page.locator('main h1',{hasText:'Settings'}).waitFor(); await page.waitForTimeout(600)
+      await bar.locator('.badge').click(); await page.locator('main h1',{hasText:'Settings'}).waitFor({state:'hidden'}); await page.waitForTimeout(600)
+      await bar.locator('.badge').click()
+    }
+    await page.locator('main h1',{hasText:'Settings'}).waitFor()
     await page.waitForTimeout(900)
     assert.match(await page.locator('main').innerText(),/Separuh Aku plays in\s*Lossless/i)
 
     // --- Quality: lossless unless said otherwise, by network on a phone.
-    const levels = (name) => page.getByRole('radiogroup',{name})
+    const levels = (name) => page.getByRole('radiogroup',{name,exact:true})
     const chosen = (name) => levels(name).locator('[aria-checked=true]').innerText()
     if (phone) {
       assert.deepEqual(await Promise.all(['On Wi-Fi','On mobile data','Downloads'].map(chosen)),['Lossless','Lossless','Lossless'])
@@ -159,7 +164,14 @@ try {
     const [vx,vy] = await middle(glass('Vocal'))
     await drag([vx,vy],[vx,vy-6*dB])
     assert.deepEqual(await values(),[0,0,0,0,0,6,0,0,0,0],'a glass moves by itself, as far as the finger')
-    assert.equal(await shape(),'Yours','and turns the equalizer on')
+    // What is slid is heard at once, but nothing is kept and no other choice changes until it is saved.
+    const choices = () => page.getByRole('radiogroup',{name:'Shape of the sound'}).getByRole('radio').allInnerTexts()
+    assert.equal(await shape(),'New','and is heard as a new one')
+    assert.deepEqual(await choices(),['Off','Signature','Yours','New'])
+    assert.equal(lib.eq?.on ?? false,false,'nothing is kept yet')
+    if (phone) assert.deepEqual(last('sound').gains,[0,0,0,0,0,6,0,0,0,0])
+    await pick('Off'); assert.deepEqual(await values(),flat)
+    await pick('New'); assert.deepEqual(await values(),[0,0,0,0,0,6,0,0,0,0],'it can be compared with the others')
     assert.equal(await page.locator('main').evaluate((m)=>m.scrollTop),0,'and does not scroll the page')
     const fill = await glass('Vocal').locator('.fill').boundingBox()
     assert(Math.abs(fill.height-(box.width+18*dB))<2,'the bead hangs where it says')
@@ -178,13 +190,11 @@ try {
     await drag([sx,sy],[ax,sy-9*dB])
     const swept = await values()
     assert(swept[9]===9 && swept[0]<=1 && swept.every((v,i)=>!i || v>=swept[i-1]) && swept[5]>=4 && swept[5]<=6,'a sweep draws a line: '+swept)
+    assert.equal(lib.eq?.own ?? null,null)
+    await page.getByRole('button',{name:'Save as Yours'}).click(); await page.waitForTimeout(900)
+    assert.equal(await shape(),'Yours'); assert.deepEqual(await choices(),['Off','Signature','Yours'])
+    assert.deepEqual([lib.eq.on,lib.eq.bands],[true,lib.eq.own],'saved, it is kept')
     const made = [...lib.eq.own]
-    // Half as much quieter as the bells are louder at most, checked with the browser's own filters.
-    const most = (bands) => page.evaluate((bands)=>{
-      const c = new OfflineAudioContext(1,1,48000), hz = Float32Array.from({length:600},(_,i)=>20*1000**(i/600)), all = new Float32Array(600), mag = new Float32Array(600)
-      bands.forEach((gain,i)=>{ new BiquadFilterNode(c,{type:'peaking',Q:1.1,gain,frequency:[32,64,125,250,500,1000,2000,4000,8000,16000][i]}).getFrequencyResponse(hz,mag,new Float32Array(600)); mag.forEach((m,k)=>all[k]+=20*Math.log10(m)) })
-      return Math.max(0,...all)
-    },bands)
     if (phone) assert.equal(last('sound').watch,true)
     // Loud songs reach 2 dB above the limit; there is room for them, on the phone with every bell at rest too.
     if (phone) { await pick('Off'); assert.deepEqual([last('sound').quiet,...new Set(last('sound').gains)],[-2,0]) }
@@ -198,7 +208,16 @@ try {
     assert.deepEqual(lib.eq.bands,signature)
     assert.deepEqual(await values(),signature.map((v)=>Math.sign(v)*Math.round(Math.abs(v))))
     if (phone) assert.deepEqual(last('sound').gains,signature)
-    if (phone && engine==='chromium') { const {gains} = last('sound'), quiet = last('sound').quiet+2, loudest = await most(gains); console.log(engine,'loudest',loudest.toFixed(2),'made quieter by',quiet); assert(-quiet>=loudest/2-.1 && -quiet<loudest/2+.3) }
+    // The song steps back by no more than it grows louder, so that a change is not only heard as a quieter song.
+    if (phone) assert.equal(last('sound').quiet,-5.2)
+    // Tuned from there, the choice itself stays what it is, and it can be undone.
+    await glass('Kick').focus(); for (let i=0;i<4;i++) await page.keyboard.press('ArrowUp')
+    await page.waitForTimeout(700)
+    assert.equal(await shape(),'New'); assert.equal((await values())[1],10)
+    if (phone) assert.equal(last('sound').gains[1],9.5)
+    assert.deepEqual([lib.eq.bands,lib.eq.own],[signature,made],'neither Signature nor Yours has changed')
+    await page.getByRole('button',{name:'Undo'}).click(); await page.waitForTimeout(700)
+    assert.equal(await shape(),'Signature'); assert.deepEqual(await choices(),['Off','Signature','Yours'])
     // A name held down lets its part be heard alone, for as long as it is held; one right after the other too.
     const grab = async (name) => { await page.mouse.move(...await middle(page.getByRole('button',{name:'Hold to hear only: '+name}))); await page.mouse.down(); await page.waitForTimeout(400) }
     await grab('Bass')
@@ -231,13 +250,8 @@ try {
       assert.equal(last('sound').watch,false,'the phone stops listening once the glasses are out of sight')
       await page.getByRole('button',{name:'Open player'}).click()
       await page.waitForTimeout(900)
-      await page.getByRole('button',{name:'Equalizer',exact:true}).click()
-      await page.waitForTimeout(700)
-      assert.equal(last('sound').watch,true)
-      const all = await Promise.all(bands.map((n)=>page.locator('.lone').getByRole('slider',{name:n,exact:true}).boundingBox()))
-      assert(all.every((b)=>b.x>=0 && b.x+b.width<=390 && b.width>=22 && b.height>200),'the glasses fit the player')
-      assert.deepEqual(await page.locator('.lone .choice button').evaluateAll((all)=>all.filter((b)=>b.scrollWidth>b.clientWidth).map((b)=>b.innerText)),[],'every word has room')
     }
+    assert.equal(await page.getByRole('button',{name:/equalizer/i}).count(),0,'it is found in the settings alone')
     assert.deepEqual(errors,[])
     await page.close()
   }

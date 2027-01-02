@@ -55,15 +55,36 @@ func gain(_ equalizer: Equalizer,_ hertz: Double,_ rate: Double = 44_100, loud: 
         // The shape made for this app, on a tone as loud as a file can be: held below the limit, and only then.
         var signature = Equalizer.Setting()
         signature.gains = [5.5,5.5,1.5,-2.5,1,1.5,2,2.5,4.5,7]
-        signature.quiet = -3.8
+        signature.quiet = -3.2
         let full = Equalizer(signature)
         full.prepare(48_000)
         let voice = gain(full,1000,48_000)
         loudest = 0
         let bass = gain(full,64,48_000,loud:0.99)
         print("Signature: voice",voice,"dB, loudest bass",bass,"dB, loudest sample",loudest)
-        expect(abs(voice + 1.4) < 0.4 && loudest < 0.9999 && loudest > 0.9 && abs(bass) < 0.4,"peaks are held, the voice keeps its place")
+        expect(abs(voice + 0.9) < 0.4 && loudest < 0.9999 && loudest > 0.9 && abs(bass) < 0.4,"peaks are held, the voice keeps its place")
         expect(abs(gain(full,1000,48_000) - voice) < 0.2,"and it lets go again")
+
+        // More bass is more bass, not a quieter song; a loud one is rounded off, and crackles no more than before.
+        var deep = Equalizer.Setting()
+        deep.gains[1] = 12
+        deep.quiet = -3
+        let drum = Equalizer(deep)
+        drum.prepare(48_000)
+        let soft = gain(drum,64,48_000,loud:0.05), sung = gain(drum,1000,48_000)
+        loudest = 0
+        let hard = gain(drum,64,48_000,loud:0.3)
+        print("Kick all the way up: soft",soft,"dB, loud",hard,"dB, voice",sung,"dB, loudest sample",loudest)
+        expect(abs(soft - 9) < 0.3 && hard > 7 && hard < soft && abs(sung + 3) < 0.3 && loudest < 0.9999,"bass is laid over the song")
+
+        // A deep band turned down stays down, also when its neighbours are raised.
+        var hole = Equalizer.Setting()
+        hole.gains = [5.5,-12,1.5,0,0,0,0,0,0,0]
+        let dip = Equalizer(hole)
+        dip.prepare(48_000)
+        let gone = gain(dip,64,48_000)
+        print("Kick all the way down between raised bands",gone,"dB")
+        expect(gone < -7,"a deep band can be taken away")
 
         // A whole second must be worked out in far less than that.
         for i in 0..<10 { setting.gains[i] = 5 }

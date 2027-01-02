@@ -1,3 +1,9 @@
+<script module>
+  // Every engine of its own holds over a hundred megabytes of the graphics card. Only one player is ever in sight, so
+  // on a computer they share one, and each has its picture copied onto its own canvas.
+  let shared = null, players = 0
+</script>
+
 <script>
   // A CD player that plays the current song. The disc and its case carry the album artwork.
   // Buttons work, dragging the disc scrubs, dragging anything else turns the scene, and a tap on
@@ -9,7 +15,7 @@
   import { makeTone, tones } from '../lib/tone.js'
   import { isLiked } from '../lib/library.svelte.js'
   import { player, current, energy, seek, toggle, next, previous, hold, release, audio } from '../lib/player.svelte.js'
-  import { sized, clock } from '../lib/format.js'
+  import { sized, clock, missing, smaller } from '../lib/format.js'
   import { tint } from '../lib/color.js'
   import { made } from '../lib/sound.svelte.js'
   import { calm } from '../lib/motion.js'
@@ -21,19 +27,32 @@
   const press = () => (current() ? toggle() : onplay?.())
 
   function build(host) {
+    const touch = matchMedia("(pointer: coarse)").matches
+    const engine = () => new THREE.WebGLRenderer({ antialias: true, alpha: true })
     let renderer
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+      renderer = touch ? engine() : (shared ??= engine())
     } catch {
       failed = true
       return
     }
-    const touch = matchMedia("(pointer: coarse)").matches
+    if (!touch) players++
     // A phone gets every pixel its screen has, and gives some back only when its frames come late (see `pace`).
     let ratio = Math.min(devicePixelRatio, touch ? 3 : 2)
     renderer.setPixelRatio(ratio)
     renderer.shadowMap.enabled = true
-    host.append(renderer.domElement)
+    const screen = touch ? renderer.domElement : document.createElement('canvas')
+    const pen = touch ? null : screen.getContext('2d')
+    host.append(screen)
+    const shot = new THREE.Vector2()
+    let wideness = 1, tallness = 1
+    function take() {
+      if (pen && (renderer.getSize(shot).x !== wideness || shot.y !== tallness)) renderer.setSize(wideness, tallness, false)
+      renderer.render(scene, camera)
+      if (!pen) return
+      pen.clearRect(0, 0, screen.width, screen.height)
+      pen.drawImage(renderer.domElement, 0, 0)
+    }
 
     const scene = new THREE.Scene()
     const pmrem = new THREE.PMREMGenerator(renderer)
@@ -345,7 +364,8 @@
       const first = shown === null
       shown = `${t.id}|${url}`
       const mine = shown
-      const map = url ? await loader.loadAsync(url).catch(() => null) : null
+      let map = url ? await loader.loadAsync(url).catch(() => null) : null
+      if (map && missing(map.image)) map = await loader.loadAsync(smaller(url)).catch(() => null)
       if (shown !== mine || gone) return map?.dispose()
       const put = () => {
         const old = cover.map
@@ -353,7 +373,8 @@
           map.colorSpace = THREE.SRGBColorSpace
           map.anisotropy = 8
           const { width: w, height: h } = map.image
-          if (w > h) { map.repeat.x = h / w; map.offset.x = (1 - h / w) / 2 } // square crop for video stills
+          map.repeat.set(Math.min(1, h / w), 1) // square crop for video stills
+          map.offset.set((1 - map.repeat.x) / 2, 0)
         }
         cover.map = print.map = map
         cover.color.set(map ? 0xffffff : 0x3a3234)
@@ -381,14 +402,14 @@
     const ray = new THREE.Raycaster()
     const at = new THREE.Vector2()
     const hit = (e) => {
-      const r = renderer.domElement.getBoundingClientRect()
+      const r = screen.getBoundingClientRect()
       at.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2)
       ray.setFromCamera(at, camera)
       return ray.intersectObjects([tone.drop, ...buttons, face, body, jewel], false)[0]?.object
     }
     const angle = (e) => {
       const p = disc.getWorldPosition(new THREE.Vector3()).project(camera)
-      const r = renderer.domElement.getBoundingClientRect()
+      const r = screen.getBoundingClientRect()
       return Math.atan2(e.clientY - r.top - ((1 - p.y) / 2) * r.height, e.clientX - r.left - ((p.x + 1) / 2) * r.width)
     }
     function down(e) {
@@ -453,7 +474,7 @@
     // The Tone's spikes reach for it too, and for a finger on a phone.
     const lean = (e) => {
       if (!active || !camera.position.z) return
-      const r = renderer.domElement.getBoundingClientRect()
+      const r = screen.getBoundingClientRect()
       const p = tone.group.getWorldPosition(new THREE.Vector3()).project(camera)
       const [dx, dy] = [e.clientX - r.left - ((p.x + 1) / 2) * r.width, e.clientY - r.top - ((1 - p.y) / 2) * r.height]
       toward.set(dx, -dy, 90)
@@ -559,7 +580,7 @@
         searching, playing: player.playing && !player.loading, alert: now < alertUntil || drag?.what === tone.drop, toward })
       const changing = recolour(dt)
       display(now)
-      renderer.render(scene, camera)
+      take()
 
       const settled = !awake && !changing && (current() ? peek < 0.01 : peek > 0.99) && !drag && !waiting && speed < 0.002 && home === wantHome && Math.abs(lid - wantLid) < 0.002 && stuck === wantStuck && Math.abs(turn - flip) < 0.001 &&
         Math.abs(leanX - wantX) + Math.abs(leanY - wantY) < 0.004 && Math.abs(yaw) + Math.abs(pitch) < 0.002 && buttons.every((b) => b.userData.button.down < 0.01) && !searching
@@ -577,8 +598,13 @@
       lastHeight = height
       // Extend the frustum above the existing composition for the raised lid.
       const extra = Math.ceil(height * .32)
-      renderer.setSize(width, height + extra)
-      renderer.domElement.style.top = -extra + 'px'
+      wideness = Math.round(width)
+      tallness = Math.round(height) + extra
+      if (pen) {
+        Object.assign(screen, { width: Math.floor(wideness * ratio), height: Math.floor(tallness * ratio) })
+        Object.assign(screen.style, { width: wideness + 'px', height: tallness + 'px' })
+      } else renderer.setSize(width, height + extra)
+      screen.style.top = -extra + 'px'
       arrange(width / height)
       camera.setViewOffset(width, height, 0, -extra, width, height + extra)
       stale = true
@@ -622,8 +648,11 @@
       room.dispose()
       tone.dispose()
       pmrem.dispose()
+      screen.remove()
+      if (!touch && --players) return
       renderer.dispose()
-      renderer.domElement.remove()
+      renderer.forceContextLoss() // or its memory stays until somebody tidies up
+      if (!touch) shared = null
     }
   }
 </script>

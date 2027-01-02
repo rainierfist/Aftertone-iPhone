@@ -2,7 +2,7 @@
   import { invoke } from '../lib/api.svelte.js'
   import { findHead } from '../lib/faces.js'
   import { iphone } from '../lib/iphone.js'
-  import { detail, fine, isBlank, photoOf, picked } from '../lib/pictures.js'
+  import { barsOf, detail, fine, isBlank, photoOf, picked } from '../lib/pictures.js'
   // As many pixels as the picture takes up in a window as large as the screen.
   const sharp = iphone ? 1600 : Math.min(1900, Math.max(1200, Math.round(screen.width * 0.66 * devicePixelRatio)))
   // Stops along a soft curve from `a` to `b`. A plain gradient shows where it starts and where it ends.
@@ -97,7 +97,7 @@
   // The photo always fills the whole side of the window and only slides, as far as the head needs to stay in view.
   const framePortrait = (url) => (img) => {
     const drake = url === '/artists/drake.jpg'
-    let head = drake ? {y: .426, h: .265} : null
+    let head = drake ? {y: .426, h: .265} : null, inner = { x: 0, y: 0, w: 1, h: 1 } // without the bars some photos have
     const position = () => {
       const box = img.parentElement
       const deck = box.parentElement.querySelector('.hero > .deck')
@@ -106,47 +106,52 @@
       const room = deck ? 174 : 190
       const center = Math.max(0, safe) + 60 + room / 2
       const height = deck && drake ? Math.min(800, H * .98)
-        : head ? Math.max(box.clientWidth, Math.min(H, (room - 16) / head.h)) : H * (deck ? .98 : .8)
-      const offset = center - height * (head?.y ?? .29)
+        : Math.max(box.clientWidth / inner.w, head ? Math.min(H / inner.h, (room - 16) / head.h) : H * (deck ? .98 : .8) / inner.h)
+      const offset = center - height * (head?.y ?? inner.y + .29 * inner.h)
+      const start = height * inner.y, end = height * (inner.y + inner.h)
       img.style.height = height + 'px'
       img.style.top = offset + 'px'
-      img.style.objectPosition = (head?.x ?? .5) * 100 + '% 50%'
-      img.style.maskImage = `linear-gradient(${soft(0, Math.max(44, 84 - offset))}, ${soft(height * .5, Math.min(height, H - offset), 1, 0)})`
+      const seen = box.clientWidth / height // how much of the photo's width, which is square when it has bars
+      const from = Math.min(inner.x + inner.w - seen, Math.max(inner.x, (head?.x ?? .5) * (1 - seen)))
+      img.style.objectPosition = (inner.w < 1 && seen < inner.w ? from / (1 - seen) : head?.x ?? .5) * 100 + '% 50%'
+      img.style.maskImage = `linear-gradient(${soft(start, start + Math.max(44, 84 - offset - start))}, ${soft((start + end) * .5, Math.min(end, H - offset), 1, 0)})`
     }
     const resize = new ResizeObserver(position)
     resize.observe(img.parentElement)
     position()
     let active = true
+    if (!drake) barsOf(url).then(bars => { if (active && bars) { inner = bars; position() } })
     if (!drake && !low) findHead(url).then(face => {
       if (active && face?.h > .08 && face.h < .75 && face.y < .72) { head = face; position() }
     }).catch(() => {})
     return () => { active = false; resize.disconnect() }
   }
   const place = (url) => (img) => {
-    let gone = false, head
+    let gone = false, head, inner = { x: 0, y: 0, w: 1, h: 1 } // without the bars some photos have
     const set = () => {
       const W = img.parentElement.clientWidth, H = img.parentElement.clientHeight
       const clear = W - parseFloat(getComputedStyle(img).getPropertyValue('--side')) // up to the panel, if that is open
-      const iw = img.naturalWidth, ih = img.naturalHeight
+      const iw = img.naturalWidth * inner.w, ih = img.naturalHeight * inner.h
       if (!W || !iw) return
       const home = !!img.parentElement.parentElement.querySelector('.hero > .deck')
       const concert = home && url === '/artists/drake.jpg'
-      const { x, y, h } = concert ? { x: .486, y: .426, h: .265 } : head ?? { x: 0.5, y: 0.32, h: 0.56 }
+      const { x, y, h } = concert ? { x: .486, y: .426, h: .265 } : head ? { x: (head.x - inner.x) / inner.w, y: (head.y - inner.y) / inner.h, h: head.h / inner.h } : { x: 0.5, y: 0.32, h: 0.56 }
       const mobile = innerWidth <= 760
       const s = mobile ? Math.max(W / iw, Math.min(H / ih, W * 0.77 / (h * ih))) : Math.max(W / iw, H / ih)
       const wide = iw * s, high = ih * s
       const left = Math.min(0, Math.max(W - wide, (mobile ? 0.5 : home ? .54 : spot.x) * clear - x * wide))
       const crown = 44 - (y - h / 2) * high // the lowest the photo must start for the hair to clear the window's edge
       const top = Math.min(0, Math.max(crown, mobile ? H * 0.2 - y * high : home ? Math.min(215, H * .245) - y * high : Math.max(H - high, spot.y * H - y * high)))
-      img.style.cssText = `width: ${wide}px; height: ${high}px; left: ${left}px; top: ${top}px`
-      const t = Math.max(0, -top), b = Math.max(0, top + high - H)
+      const out = { x: wide / inner.w * inner.x, y: high / inner.h * inner.y }
+      img.style.cssText = `width: ${wide / inner.w}px; height: ${high / inner.h}px; left: ${left - out.x}px; top: ${top - out.y}px`
+      const t = out.y + Math.max(0, -top), b = out.y + Math.min(high, H - top)
       // Up to the window's top and right edge; darker at the top, for the search bar and the window's buttons.
-      img.style.setProperty('--x', mobile ? '#000, #000' : soft(clear * 0.04 - left, clear * 0.74 - left, 0, 1, 1.6))
-      img.style.setProperty('--y', `${soft(t, t + 210, mobile ? 0 : 0.4)}, ${soft(high - b - H * 0.5, high - b, 1, 0)}`)
+      img.style.setProperty('--x', mobile ? '#000, #000' : soft(clear * 0.04 - left + out.x, clear * 0.74 - left + out.x, 0, 1, 1.6))
+      img.style.setProperty('--y', `${soft(t, t + 210, mobile ? 0 : 0.4)}, ${soft(b - H * 0.5, b, 1, 0)}`)
       img.dataset.set = ''
     }
     const size = new ResizeObserver(set)
-    Promise.all([findHead(url), img.decode().catch(() => {})]).then(([found]) => { if (!gone) { head = found; size.observe(img.parentElement) } })
+    Promise.all([findHead(url), barsOf(url), img.decode().catch(() => {})]).then(([found, bars]) => { if (!gone) { head = found; inner = bars ?? inner; size.observe(img.parentElement) } })
     return () => { gone = true; size.disconnect() }
   }
 </script>

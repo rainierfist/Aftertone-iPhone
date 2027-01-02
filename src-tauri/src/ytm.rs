@@ -5,11 +5,20 @@ use serde_json::{json, Value};
 use std::{sync::Mutex, time::{Duration, Instant}};
 
 /// When YouTube last answered that this connection asks too much. It then keeps every caller waiting
-/// for seconds before refusing, so nothing is asked for a while and the other services step in.
-static REFUSED: Mutex<Option<Instant>> = Mutex::new(None);
+/// for seconds before refusing, so nothing is asked for a while and the other services step in. One slow answer may only
+/// be the line, and then it is a minute.
+static REFUSED: Mutex<Option<(Instant, Duration)>> = Mutex::new(None);
 
 pub fn resting() -> bool {
-    REFUSED.lock().unwrap().is_some_and(|t| t.elapsed() < Duration::from_secs(15 * 60))
+    REFUSED.lock().unwrap().is_some_and(|(t, long)| t.elapsed() < long)
+}
+
+fn rest(sure: bool) {
+    let mut last = REFUSED.lock().unwrap();
+    let again = last.is_some_and(|(t, long)| t.elapsed() > long && t.elapsed() < Duration::from_secs(5 * 60));
+    if sure || !last.is_some_and(|(t, long)| t.elapsed() < long) {
+        *last = Some((Instant::now(), Duration::from_secs(if sure || again { 15 * 60 } else { 60 })));
+    }
 }
 
 const SONGS: &str = "EgWKAQIIAWoKEAkQBRAKEAMQBA==";
@@ -25,7 +34,7 @@ async fn call(ctx: &Ctx, endpoint: &str, client: (&str, &str), mut body: Value) 
         .header("Origin", "https://music.youtube.com").timeout(Duration::from_secs(3)).json(&body).send().await;
     let refused = match &res { Ok(r) => matches!(r.status().as_u16(), 403 | 429), Err(e) => e.is_timeout() && !endpoint.starts_with("music/") };
     if refused {
-        *REFUSED.lock().unwrap() = Some(Instant::now());
+        rest(res.is_ok());
         return Err("The song search is taking a short break".into());
     }
     res.map_err(|e| e.to_string())?.json().await.map_err(|e| e.to_string())

@@ -8,6 +8,7 @@
   import { glass } from '../lib/glass.js'
   import { isLink } from '../lib/format.js'
   import { iphone } from '../lib/iphone.js'
+  import { overview, suggest } from '../lib/spotify.js'
   import { melt } from '../lib/motion.js'
   const win = desktop && getCurrentWindow()
   let text = $state('')
@@ -42,15 +43,32 @@
     submit()
     field.focus()
   }
+  // The search takes a moment to get up, so it is woken as soon as a mouse comes near.
+  const wake = () => invoke('official_ready').catch(() => {})
   // A field that is empty when it is picked shows the recent searches.
   function focused() {
     nav.typing = true
-    setTimeout(() => invoke('official_ready').catch(() => {}), 400) // once the keyboard stands
+    setTimeout(wake, iphone ? 400 : 0) // once the keyboard stands
     if (!text && nav.view.name !== 'search') go('search', { q: '', source: 'all' })
   }
   function typed() {
     clearTimeout(timer)
-    if (!isLink(text)) timer = setTimeout(submit, iphone ? 350 : 150)
+    if (isLink(text)) return
+    timer = setTimeout(submit, iphone ? 350 : 250)
+    guess(text.trim().toLowerCase())
+  }
+  // Half a word is not worth a search while the next letter is coming, but words that others search for as well are
+  // looked up at once. And what someone types can often be told before they are done: when two letters in a row point
+  // to the same words, these are looked up already, and are there by the time they are finished or picked.
+  let hunch = ''
+  async function guess(q) {
+    if (q.length < 2) return
+    const ways = await suggest(q), best = ways.find((s) => s !== q)
+    if (text.trim().toLowerCase() !== q) return
+    if (ways.includes(q)) submit()
+    if (!best?.startsWith(q) || q.length < 3) return
+    if (best === hunch) overview(best, true).catch(() => {})
+    hunch = best
   }
 </script>
 
@@ -59,7 +77,7 @@
   <div class="find" data-tauri-drag-region>
     <button class="icon" disabled={!nav.back.length} onclick={() => step('back', 'forward')} aria-label="Back"><Icon name="back" /></button>
     {#if !nav.phone}<button class="icon" disabled={!nav.forward.length} onclick={() => step('forward', 'back')} aria-label="Forward"><Icon name="forward" /></button>{/if}
-    <form class={['glass', { pending: busy.count }]} {@attach glass} onsubmit={(e) => { e.preventDefault(); submit() }}>
+    <form class={['glass', { pending: busy.count > busy.ahead }]} {@attach glass} onpointerenter={(e) => e.pointerType === 'mouse' && wake()} onsubmit={(e) => { e.preventDefault(); submit() }}>
       <Icon name="search" />
       <input id="search" bind:this={field} bind:value={text} oninput={typed} onfocus={focused} onblur={() => (nav.typing = false)} placeholder={nav.phone ? 'Search or paste a link' : 'Search, or paste a link from any music service'} spellcheck="false" autocomplete="off" aria-label="Search or paste a link" />
       {#if link}<button class="open" transition:melt={{ grow: 0.8 }}>Open link</button>{/if}

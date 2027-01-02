@@ -2,7 +2,7 @@ import { iphone, native } from './iphone.js'
 import { invoke, desktop, aac, STREAM } from './api.svelte.js'
 import { library, patchTrack, remember, save, toast } from './library.svelte.js'
 import { wear } from './color.js'
-import { sized } from './format.js'
+import { sized, smaller } from './format.js'
 import { official } from './covers.svelte.js'
 import { findRelease, putRight, releaseOf, stays } from './releases.js'
 import { idIn, idOf, leadOf } from './spotify.js'
@@ -59,19 +59,29 @@ const streamUrl = (key) => STREAM + key
 const ready = new Map() // songs already found, so the next one starts even while a phone is locked
 const named = (t) => `${t.id}|${t.pin ?? ''}|${level()}`
 
-async function resolve(track, fresh = false, ahead = false) {
-  const found = await invoke('resolve', { track: $state.snapshot(track), fresh, aac, ahead, level: level() })
-  if (ready.size > 24) ready.delete(ready.keys().next().value)
-  ready.set(named(track), found)
-  return found
+// A song on its way is not asked for again. Should what was only meant to be ahead fail, the listener gets a try of their own.
+const coming = new Map()
+function resolve(track, fresh = false, ahead = false) {
+  const name = named(track), had = !fresh && coming.get(name)
+  if (had) return ahead ? had : had.catch(() => resolve(track))
+  const asked = invoke('resolve', { track: $state.snapshot(track), fresh, aac, ahead, level: level() }).then((found) => {
+    if (ready.size > 24) ready.delete(ready.keys().next().value)
+    ready.set(name, found)
+    return found
+  }).finally(() => coming.get(name) === asked && coming.delete(name))
+  coming.set(name, asked)
+  return asked
 }
 
 // Resting on a song starts preparing it, so the click feels immediate.
 let resting
 export function prepare(track) {
   clearTimeout(resting)
-  if (iphone) resting = track && setTimeout(() => warm([track]), 120)
-  else if (track && !ready.has(named(track))) resting = setTimeout(() => resolve(track, false, true).catch(() => {}), 120)
+  if (track) resting = setTimeout(() => {
+    if (iphone) warm([track])
+    else if (!ready.has(named(track))) resolve(track, false, true).catch(() => {})
+    wordsOf(track)
+  }, 120)
 }
 
 // Opening a new song takes several seconds, much of it YouTube's own hold on fresh addresses. So the songs
@@ -94,7 +104,7 @@ function pump() {
   while (opened[0] < performance.now() - 3600e3) opened.shift()
   while (working < LANES && line.length && opened.length < HOURLY) {
     const track = line.shift()
-    if (ready.has(named(track))) continue
+    if (ready.has(named(track)) || coming.has(named(track))) continue
     const from = performance.now()
     working++
     resolve(track, false, true).catch(() => {}).finally(() => {
@@ -165,6 +175,7 @@ export async function start(index, { fresh = false, at = 0 } = {}) {
   Object.assign(player, { loading: true, playing: true, time: at, duration: track.duration, media: null, peaks: null, lyrics: null })
   beat = null
   line = [] // the chosen song has the road to itself
+  wordsOf(track).then((found) => found.length && id === run && (player.lyrics ??= found))
   if (iphone) {
     wear(track)
     try {
@@ -177,6 +188,11 @@ export async function start(index, { fresh = false, at = 0 } = {}) {
   audio.pause()
   wear(track)
   announce(track)
+  // While a new song is waited for, the one after it gets going too, a little later, so as not to be in its way.
+  setTimeout(() => {
+    const then = player.queue[index + 1]
+    if (id === run && player.loading && then && !ready.has(named(then))) resolve(then, false, true).catch(() => {})
+  }, 2500)
   try {
     const media = (!fresh && ready.get(named(track))) || (await resolve(track, fresh))
     if (id !== run) return
@@ -250,9 +266,30 @@ export async function visit(kind, track) {
   to ? go(...to) : go('search', { q: `${track.title} ${track.artist}`, source: 'all' })
 }
 
+// The words are looked for the moment a song is chosen, and for the next one beforehand, so that they are there with
+// the first note. Where nothing certain is found that way, the recording that plays (`media`) may know them.
+const words = new Map()
+function wordsOf(track, media) {
+  if (!words.has(track.id)) {
+    if (words.size > 40) words.delete(words.keys().next().value)
+    words.set(track.id, {})
+  }
+  const own = words.get(track.id)
+  const ask = (more) => invoke('lyrics', { track: $state.snapshot(track), videoId: null, captions: null, all: track.id in library.lyricSource, ...more }).catch(() => [])
+  own.early ??= track.duration ? ask({ ahead: true }) : Promise.resolve([])
+  if (!media) return own.early
+  return own.full ??= own.early.then((found) => (found.length ? found : ask({ videoId: media.videoId ?? null, captions: media.captions ?? null })))
+    .then((found) => { if (!found.length) words.delete(track.id); return found })
+}
 async function findLyrics(id, track, media) {
-  const found = await invoke('lyrics', { track: $state.snapshot(track), videoId: media.videoId ?? null, captions: media.captions ?? null }).catch(() => [])
-  if (id === run && current()?.id === track.id) player.lyrics = found
+  const found = await wordsOf(track, media)
+  if (id === run && current()?.id === track.id && player.lyrics !== found) player.lyrics = found
+}
+/** What every source has for the song, for who looks for other words. */
+export async function allWords() {
+  const [id, track, media] = [run, current(), player.media]
+  const found = await invoke('lyrics', { track: $state.snapshot(track), videoId: media?.videoId ?? null, captions: media?.captions ?? null, all: true }).catch(() => [])
+  if (id === run && found.length) player.lyrics = found
 }
 
 /** Where a song's moments fall in a video: video time = song time * speed + shift. Null when the two
@@ -350,8 +387,9 @@ async function prepareNext(id) {
   if (id !== run) return
   const upcoming = player.queue[player.index + 1]
   if (upcoming) rehome(upcoming)
+  if (upcoming) wordsOf(upcoming)
   if (iphone) return syncQueue()
-  if (upcoming) resolve(upcoming).catch(() => {}).then(() => id === run && warm(player.queue.slice(player.index + 2, player.index + 3)))
+  if (upcoming) resolve(upcoming).then((media) => wordsOf(upcoming, media)).catch(() => {}).then(() => id === run && warm(player.queue.slice(player.index + 2, player.index + 3)))
 }
 
 async function extend(id) {
@@ -492,7 +530,7 @@ audio.addEventListener('error', () => {
 })
 
 function announce(t) {
-  navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album, artwork: t.art ? [{ src: sized(t.art, 640) }] : [] })
+  navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album, artwork: t.art ? [{ src: smaller(sized(t.art, 640)) }] : [] })
 }
 function queueState() {
   return {queue:player.queue.map((t) => ({ ...t, art: official(t.art) })),index:player.index,repeat:player.repeat,generation:run}

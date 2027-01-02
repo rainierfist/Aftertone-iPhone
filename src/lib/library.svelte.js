@@ -1,5 +1,6 @@
 import { invoke, desktop } from './api.svelte.js'
 import { playlistsIn } from './csv.js'
+import { merge } from './merge.js'
 import { choosePhoto, dropPhoto } from './photos.js'
 
 // Everything the listener owns. Saved as one JSON file by the backend.
@@ -15,10 +16,12 @@ export const library = $state({
   autoplay: true,
   offsets: {}, // lyric timing nudges in seconds, by track id
   lyricSource: {}, // chosen lyric source index, by track id
+  list: false, // the lyrics as a plain list instead of in motion
   photos: {}, // chosen artist pictures, by name in lower case
   searched: [], // artists looked for, { id, name }, most recent first
   eq: { on: false, bands: [5.5, 5.5, 1.5, -2.5, 1, 1.5, 2, 2.5, 4.5, 7], own: null }, // in dB, see `Signature` in lib/sound.svelte.js; `own` is the last shape made by hand
   quality: { pc: 'lossless', wifi: 'lossless', cellular: 'lossless', download: 'lossless' }, // the best wanted, by where songs come from
+  film: { pc: '1080p', wifi: '1080p', cellular: '1080p' }, // how large videos may be, see FILMS in lib/ownfilm.svelte.js
   recent: null, // what was opened from a search, cards or { kind: 'song', track }, most recent first; null before the first
 })
 
@@ -39,17 +42,28 @@ export function save(...parts) {
 
 async function push() {
   timer = null
-  const changes = {}
+  const changes = {}, before = {}
   for (const k of touched) {
     const text = JSON.stringify(library[k])
-    if (text !== saved[k]) [changes[k], saved[k]] = [JSON.parse(text), text]
+    if (text !== saved[k]) [changes[k], before[k], saved[k]] = [JSON.parse(text), saved[k], text]
   }
   touched.clear()
   if (!Object.keys(changes).length) return
   try {
-    const now = (await invoke('save', { changes })).rev
+    const now = await invoke('save', { changes, rev })
     waiting = false
-    if (now === rev + 1) rev = now // otherwise the other device changed something too; the next pull gets it
+    if (now.library) { // the other device was faster: what both changed comes together, and is saved then
+      Object.assign(saved, before)
+      for (const [k, v] of Object.entries(now.library)) {
+        if (!(k in library)) continue
+        if (k in changes) { library[k] = merge(saved[k] && JSON.parse(saved[k]), $state.snapshot(library[k]), v); touched.add(k) } else if (JSON.stringify(v) !== saved[k]) library[k] = v
+        saved[k] = JSON.stringify(v)
+      }
+      for (const k in changes) touched.add(k)
+      rev = now.rev
+      timer ??= setTimeout(push, 0)
+    } else if (now.rev === rev + 1) rev = now.rev
+    for (const heard of listeners) heard(Object.keys(changes))
   } catch (e) {
     for (const k in changes) { delete saved[k]; touched.add(k) }
     if (!waiting) toast(`That change is not saved yet; trying again. ${e}`)
@@ -58,11 +72,24 @@ async function push() {
   }
 }
 
+const listeners = new Set()
+/** Tells `heard` which parts were saved, each time. */
+export const onSave = (heard) => listeners.add(heard)
+/** Takes in parts that were brought together with another device, and keeps `beside` with them, all in one go. */
+export async function takeIn(parts, beside) {
+  for (const [k, v] of Object.entries(parts)) { library[k] = v; saved[k] = JSON.stringify(v) }
+  const now = (await invoke('save', { changes: { ...parts, ...beside } })).rev
+  if (now === rev + 1) rev = now
+}
+/** What is kept with the library without being a part of it: how things stand with the PC. */
+export let synced = null
+
 async function pull() {
   if (timer) return
   const got = await invoke('library', { since: rev })
   if (!got.library || timer) return
   rev = got.rev
+  synced = got.library.sync ?? null
   for (const [k, v] of Object.entries(got.library)) {
     if (k in library && JSON.stringify(v) !== saved[k]) library[k] = v
     saved[k] = JSON.stringify(v)

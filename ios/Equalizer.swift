@@ -2,6 +2,7 @@ import AVFoundation
 
 /// Ten bells an octave apart, worked out on the sound just before it plays. The page says how far each is pulled, in
 /// dB, and how much quieter the whole song must be (src/lib/sound.svelte.js); peaks beyond that are held down here.
+/// What the deep bands gain is laid over the song by itself, with its peaks rounded off, as explained there.
 final class Equalizer {
     struct Setting {
         var gains = [Double](repeating:0,count:10)
@@ -9,6 +10,7 @@ final class Equalizer {
         var watch = false // the page shows the music in the ring
     }
     static let bands: [Double] = [32,64,125,250,500,1000,2000,4000,8000,16000]
+    private static let deep = 3, cap = 1.0
     private struct Filter { var b0 = 1.0, b1 = 0.0, b2 = 0.0, a1 = 0.0, a2 = 0.0 }
 
     private let lock = NSLock()
@@ -20,6 +22,7 @@ final class Equalizer {
     private var quiet = 0.0
     private var still = true
     private var bells = [Filter](repeating:Filter(),count:10)
+    private var order = [Int](repeating:0,count:10), used = 0 // deep bands turned down come first, or others would fill them up again
     private var memory = [Double](repeating:0,count:8 * 20)
     private var ears = [Filter](repeating:Filter(),count:10)
     private var earMemory = [Double](repeating:0,count:20)
@@ -60,11 +63,20 @@ final class Equalizer {
 
     private func shape() {
         still = quiet == 0 && gains.allSatisfy { $0 == 0 }
+        used = 0
+        for first in [true,false] {
+            for i in 0..<10 where gains[i] != 0 && (i < Equalizer.deep && gains[i] < 0) == first { order[used] = i; used += 1 }
+        }
         if still { held = 1; for i in memory.indices { memory[i] = 0 } }
         for i in 0..<10 {
             guard gains[i] != 0, Equalizer.bands[i] < rate / 2 else { bells[i] = Filter(); continue }
             let w = 2 * Double.pi * Equalizer.bands[i] / rate, alpha = sin(w) / 2.2, a = pow(10,gains[i] / 40)
             let whole = 1 + alpha / a
+            if i < Equalizer.deep, gains[i] > 0 { // only what it adds
+                let more = (a * a - 1) * alpha / a / whole
+                bells[i] = Filter(b0:more,b1:0,b2:-more,a1:-2 * cos(w) / whole,a2:(1 - alpha / a) / whole)
+                continue
+            }
             bells[i] = Filter(b0:(1 + alpha * a) / whole,b1:-2 * cos(w) / whole,b2:(1 - alpha * a) / whole,
                               a1:-2 * cos(w) / whole,a2:(1 - alpha / a) / whole)
         }
@@ -140,15 +152,16 @@ final class Equalizer {
     private func filter(_ data: UnsafeMutablePointer<Float>,_ count: Int,_ stride: Int,_ from: Int) {
         let level = pow(10,quiet / 20)
         for i in 0..<count {
-            var v = Double(data[i * stride]) * level
-            for b in 0..<10 where gains[b] != 0 {
+            var v = Double(data[i * stride]) * level, more = 0.0
+            for k in 0..<used {
+                let b = order[k]
                 let f = bells[b], m = from + b * 2
                 let out = f.b0 * v + memory[m]
                 memory[m] = f.b1 * v - f.a1 * out + memory[m + 1]
                 memory[m + 1] = f.b2 * v - f.a2 * out
-                v = out
+                if b < Equalizer.deep && gains[b] > 0 { more += out } else { v = out }
             }
-            data[i * stride] = Float(v)
+            data[i * stride] = Float(more == 0 ? v : v + Equalizer.cap * tanh(more / Equalizer.cap))
         }
     }
 

@@ -1,13 +1,14 @@
 <script>
   // "Artist, album" in one row, each leading to its page. A small sound wave stands between them, level with the letters.
   import Swap from './Swap.svelte'
-  import { visit } from '../lib/player.svelte.js'
+  import { visit, artistOf, albumOf } from '../lib/player.svelte.js'
+  import { soon, toView } from '../lib/spotify.js'
   let { track } = $props()
 </script>
 
 <div class="by dim">
-  <button class="link" title={track.artist} onclick={() => visit('artist', track)}><Swap text={track.artist} /></button>
-  {#if track.album}<svg viewBox="0 0 12 14" aria-hidden="true"><path d="M1.5 5v4M6 1v12M10.5 3.5v7" /></svg><button class="link" title={track.album} onclick={() => visit('album', track)}><Swap text={track.album} /></button>{/if}
+  <button class="link" title={track.artist} onclick={() => visit('artist', track)} {@attach soon(() => toView(artistOf(track)))}><Swap text={track.artist} /></button>
+  {#if track.album}<svg viewBox="0 0 12 14" aria-hidden="true"><path d="M1.5 5v4M6 1v12M10.5 3.5v7" /></svg><button class="link" title={track.album} onclick={() => visit('album', track)} {@attach soon(() => toView(albumOf(track)))}><Swap text={track.album} /></button>{/if}
 </div>
 
 <style>

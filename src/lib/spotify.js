@@ -1,7 +1,7 @@
 // The pages of artists, albums and radios as they are officially: from Spotify, which shows them to everyone. An artist
 // or album named by its address there opens at once. One known by name only is looked up first. The catalogue the
 // songs are found in stands in when there is no answer.
-import { invoke, page } from './api.svelte.js'
+import { busy, invoke, page } from './api.svelte.js'
 import { isBlank, photoOf, coverOf } from './pictures.js'
 
 // Artists' ids by name: a list of the 2500 most heard comes with the app, others were met on the way.
@@ -27,6 +27,30 @@ export async function leadOf(artist) {
 }
 
 const asked = new Map()
+// What a search finds at a glance: artists, albums and the first songs. Asked once, and ahead of time for a `guess`.
+// It gives way to whatever else is asked, and may come back empty for that.
+const glances = new Map()
+export function overview(query, guess = false) {
+  const key = query.toLowerCase().split(/\s+/).join(' '), had = glances.get(key)
+  if (had && (guess || !had.guess || had.done)) return had.all // a guess still under way has others before it, so it is asked again in earnest
+  const one = { guess, all: invoke('official_cards', { query, yields: true, later: guess }) }
+  const drop = () => glances.get(key) === one && glances.delete(key)
+  one.all.then((all) => { one.done = true; all.length || drop() }, drop)
+  if (glances.size > 30) glances.delete(glances.keys().next().value)
+  glances.set(key, one)
+  return one.all
+}
+
+// Ways to go on with what is being typed, by the words so far in small letters.
+const ways = new Map()
+export function suggest(words) {
+  if (!ways.has(words)) {
+    if (ways.size > 200) ways.delete(ways.keys().next().value)
+    ways.set(words, invoke('suggest', { query: words }).catch(() => (ways.delete(words), [])))
+  }
+  return ways.get(words)
+}
+
 /** The id of an artist by name: known already, named by the search there, or found through one of their songs. */
 export function whoIs(name, tracks = []) {
   const key = named(name)
@@ -93,13 +117,37 @@ export const opened = (view) => had.get(keyOf(view))
 export const loads = (view) => view.name in LOAD
 /** What the page of an artist, album, radio, playlist or link shows. `view` says which, as for `go`. */
 export async function load(view) {
-  const seen = opened(view)
+  const seen = opened(view), key = keyOf(view)
   if (seen && (seen.url || !['artist', 'album'].includes(view.name))) return seen // a stand-in is asked for again
-  const got = await LOAD[view.name](view)
-  if (had.size > 60) had.delete(had.keys().next().value)
-  had.set(keyOf(view), got)
-  return got
+  if (!coming.has(key)) coming.set(key, LOAD[view.name](view).then((got) => {
+    if (had.size > 60) had.delete(had.keys().next().value)
+    had.set(key, got)
+    return got
+  }).finally(() => coming.delete(key)))
+  return coming.get(key)
 }
+const coming = new Map() // pages on their way
+
+let early = 0
+/** Fetches a page that will probably be opened, so that it is there at once. */
+export async function ahead(view) {
+  if (!view || !loads(view) || opened(view) || coming.has(keyOf(view)) || early > 2) return
+  early++
+  busy.ahead++
+  await load(view).catch(() => {})
+  early--
+  busy.ahead--
+}
+/** For a button that leads to a page: a mouse that stays on it is about to press it. `view` gives the page. */
+export const soon = (view) => (node) => {
+  let rest
+  const on = (e) => { if (e.pointerType === 'mouse' && !e.buttons) rest = setTimeout(() => ahead(view()), 90) }, off = () => clearTimeout(rest)
+  node.addEventListener('pointerenter', on)
+  node.addEventListener('pointerleave', off)
+  return () => { off(); node.removeEventListener('pointerenter', on); node.removeEventListener('pointerleave', off) }
+}
+/** What `go` was told, as the view it makes. */
+export const toView = (to) => to && { name: to[0], ...to[1] }
 /** Where a card leads, for `go` and `load`. */
 export const viewOf = (c) => ({ name: c.kind, ...(c.url ? { url: c.url } : { id: c.id }), seed: c })
 

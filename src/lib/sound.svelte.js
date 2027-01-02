@@ -16,9 +16,9 @@ export const SIGNATURE = [5.5, 5.5, 1.5, -2.5, 1, 1.5, 2, 2.5, 4.5, 7]
 export const isSignature = (bands) => SIGNATURE.every((v, i) => v === bands[i])
 /** What each band is in a song, so nobody needs to know the numbers. */
 export const SAYS = [
-  ['Sub', 'the deep rumble you feel'],
+  ['Sub', 'the deep rumble, felt on headphones'],
   ['Kick', 'the thump of the drum'],
-  ['Punch', 'the bass guitar'],
+  ['Punch', 'the bass guitar, on small speakers too'],
   ['Warm', 'warmth, muddy if too much'],
   ['Body', 'guitars, piano and snare'],
   ['Vocal', "the singer's tone"],
@@ -35,50 +35,52 @@ export const PARTS = [
   { name: 'Treble', from: 8, to: 9, lift: 4 },
 ]
 
-/** What all bells together do to a tone, in dB. */
-function response(bands, hertz, rate = 48000) {
-  const w = (2 * Math.PI * hertz) / rate
-  const [c, s, c2, s2] = [Math.cos(w), Math.sin(w), Math.cos(2 * w), Math.sin(2 * w)]
-  const power = (b0, b1, b2) => (b0 + b1 * c + b2 * c2) ** 2 + (b1 * s + b2 * s2) ** 2
-  return bands.reduce((sum, gain, i) => {
-    if (!gain) return sum
-    const at = (2 * Math.PI * BANDS[i]) / rate
-    const [a, alpha, turn] = [10 ** (gain / 40), Math.sin(at) / (2 * WIDTH), -2 * Math.cos(at)]
-    return sum + 10 * Math.log10(power(1 + alpha * a, turn, 1 - alpha * a) / power(1 + alpha / a, turn, 1 - alpha / a))
-  }, 0)
-}
 /** Loud songs come out of a compressed stream up to about 2 dB, seldom 3, above what a speaker is given at most, and
     what is above is cut off, which crackles. So every song is played this much quieter, in dB. */
 const ROOM = 2
-/** What a player is set to for the volume chosen; squared, which is closer to how loudness is heard. */
-export const loudness = (volume) => volume ** 2 * 10 ** (-ROOM / 20)
-/** By how much the whole song steps back, in dB: half of what its loudest band gains. Full room would push the voice
-    away; the few peaks left over are caught by the limiter. */
-export function quiet(bands) {
-  let most = 0
-  for (let hertz = 20; hertz < 20000; hertz *= 1.09) most = Math.max(most, response(bands, hertz))
-  return -Math.ceil(most * 5) / 10
+// The deep bands hold most of the power of a song. What they gain would leave no room for the rest, so it is laid over
+// the song by itself and its peaks are rounded off at CAP. That also gives it overtones, which small speakers can play.
+const DEEP = 3, CAP = 1
+/** How much of a song's power lies in each band, as in most songs. */
+const SHARE = [0.08, 0.25, 0.2, 0.14, 0.11, 0.08, 0.05, 0.05, 0.03, 0.01]
+/** By how much the whole song steps back, in dB: as much as it grows louder, not by what one band gains, or a change
+    would only be heard as a quieter song. Half of what a lower volume leaves free is used first; all of it, and the top
+    of the volume's slider would change nothing. The few peaks left over are caught by the limiter. */
+export function quiet(bands, loud = 1) {
+  const power = SHARE.reduce((sum, share, i) => sum + share * 10 ** (Math.min(bands[i], i < DEEP ? 7 : LIMIT) / 10), 0)
+  return -Math.max(0, Math.round(100 * Math.log10(power * loud)) / 10)
 }
 
 // --- Windows: the song runs through the filters from the moment they are first needed.
-let element, context, room, bells, limiter, meter
+let element, context, room, bells, deep, limiter, meter
+let loud = 1 // how loud the volume chosen is
 /** Names the element that plays the songs. */
 export function plug(audio) {
   audio.crossOrigin = 'anonymous' // or the filters would only be given silence
   element = audio
 }
+/** What a player is set to for the volume chosen; squared, which is closer to how loudness is heard. */
+export function loudness(volume) {
+  loud = volume ** 2
+  if (context) tune()
+  return loud * 10 ** (-ROOM / 20)
+}
 function wire() {
   context = new AudioContext({ latencyHint: 'balanced' })
   room = context.createGain()
   bells = BANDS.map((hertz) => new BiquadFilterNode(context, { type: 'peaking', frequency: hertz, Q: WIDTH, gain: 0 }))
+  deep = BANDS.slice(0, DEEP).map((hertz) => ({ band: new BiquadFilterNode(context, { type: 'bandpass', frequency: hertz, Q: WIDTH }), much: new GainNode(context, { gain: 0 }) }))
+  const sum = new GainNode(context, { gain: 1 / (8 * CAP) }), round = new WaveShaperNode(context, { curve: Float32Array.from({ length: 4097 }, (_, i) => CAP * Math.tanh((i / 2048 - 1) * 8)) })
   limiter = new DynamicsCompressorNode(context, { threshold: -2, knee: 0, ratio: 1, attack: 0.002, release: 0.2 })
   meter = new AnalyserNode(context, { fftSize: 4096, smoothingTimeConstant: 0.4 })
   ;[context.createMediaElementSource(element), room, ...bells, limiter, meter, context.destination].reduce((from, to) => from.connect(to))
+  for (const { band, much } of deep) bells[DEEP - 1].connect(band).connect(much).connect(sum)
+  sum.connect(round).connect(limiter)
 }
 /** Called as a song starts: only then may a window make sound. */
 export function sounding() {
   if (!element) return
-  if (library.eq.on && !context) tune()
+  if (toned() && !context) tune()
   context?.resume()
 }
 
@@ -87,22 +89,46 @@ let asked = 0
 let alone = null // the part that is heard by itself for a moment
 /** Hands the listener's choices to where the music plays. */
 export function tune() {
-  const gains = alone ? BANDS.map((_, i) => (i >= alone.from && i <= alone.to ? alone.lift : -20)) : library.eq.on ? $state.snapshot(library.eq.bands) : FLAT
+  const gains = alone ? BANDS.map((_, i) => (i >= alone.from && i <= alone.to ? alone.lift : -20)) : [...heard()]
   if (iphone) {
     // A pulled band changes with every frame; the phone hears of the latest only.
     cancelAnimationFrame(asked)
     asked = requestAnimationFrame(() => native('sound', { gains, quiet: quiet(gains) - ROOM, watch: watchers > 0, quality: $state.snapshot(library.quality) }).catch(() => {}))
-  } else if (element && (context || library.eq.on || alone)) {
+  } else if (element && (context || toned() || alone)) {
     if (!context) wire()
     context.resume()
     const glide = (param, to) => param.setTargetAtTime(to, context.currentTime, 0.04)
-    bells.forEach((bell, i) => glide(bell.gain, gains[i]))
-    glide(room.gain, 10 ** (quiet(gains) / 20))
-    limiter.ratio.value = quiet(gains) ? 20 : 1 // with nothing louder it leaves the sound alone
+    bells.forEach((bell, i) => glide(bell.gain, i < DEEP ? Math.min(0, gains[i]) : gains[i]))
+    // A bell that lifts is the song and a band of it on top, which here go separate ways.
+    deep.forEach(({ band, much }, i) => { const a = 10 ** (Math.max(0, gains[i]) / 40); glide(band.Q, WIDTH * a); glide(much.gain, a * a - 1) })
+    glide(room.gain, 10 ** (quiet(gains, loud) / 20))
+    limiter.ratio.value = gains.some((v) => v > 0) ? 20 : 1 // with nothing louder it leaves the sound alone
   }
 }
 
+// What is tried out is heard at once, and kept only when it is saved.
+export const trial = $state({ on: false, bands: null })
+/** Whether the sound is shaped at all. */
+export const toned = () => trial.on || library.eq.on
+/** The bands as they are heard. */
+export const heard = () => (trial.on ? trial.bands : library.eq.on ? library.eq.bands : FLAT)
+/** Lets what is tried out be heard again, after something else. */
+export function retry() {
+  trial.on = true
+  tune()
+}
+export function undo() {
+  Object.assign(trial, { on: false, bands: null })
+  tune()
+}
+export function keep() {
+  library.eq.own = [...trial.bands]
+  trial.bands = null
+  shape(library.eq.own)
+}
+
 export function turn(on) {
+  trial.on = false
   library.eq.on = on
   tune()
   save('eq')
@@ -112,12 +138,10 @@ export function shape(bands) {
   turn(true)
 }
 const within = (gain) => Math.max(-LIMIT, Math.min(LIMIT, Math.round(gain * 10) / 10))
-/** Brings one band to `gain`, in dB. */
+/** Brings one band to `gain`, in dB, to try it out. */
 export function pull(i, gain) {
-  const from = library.eq.on ? library.eq.bands : FLAT
-  library.eq.bands = from.map((v, k) => (k === i ? within(gain) : v))
-  library.eq.own = $state.snapshot(library.eq.bands)
-  turn(true)
+  trial.bands = heard().map((v, k) => (k === i ? within(gain) : v))
+  retry()
 }
 /** Lets one of the parts be heard by itself, so it is clear what it is; null brings the music back. */
 export function solo(part) {

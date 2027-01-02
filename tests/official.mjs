@@ -1,5 +1,5 @@
 // A search shows the songs as they were officially released, artists one by one, and never says where anything comes
-// from. The equalizer's button closes what it opened. `webkit` as the third argument is Safari's engine.
+// from. `webkit` as the third argument is Safari's engine.
 import {createRequire} from 'node:module'
 import {preview} from 'vite'
 import assert from 'node:assert/strict'
@@ -37,7 +37,9 @@ try {
     page.on('pageerror',e=>errors.push(e.stack))
     const reply = async (cmd,args)=>{
       asked.push([cmd,args])
-      if (cmd==='official') { await new Promise(r=>setTimeout(r,slow)); return [{id:'1'}] }
+      if (cmd==='official') { await new Promise(r=>setTimeout(r,slow)); return args.query==='reda' ? [] : args.query==='semua' ? long.map(({id})=>({id})) : [{id:'1'}] }
+      if (cmd==='search' && args.query==='reda') return {...answer.search,artists:[{...artist,id:6,title:'Reda',art:''}]}
+      if (cmd==='portrait' && args.name==='Reda') { await new Promise(r=>setTimeout(r,1500)); return '/icon.png' }
       if (cmd==='search' && args.query==='dewa 19 live') return {...answer.search,artists:[artist,{...artist,id:77},{...artist,id:78,title:'Dewa'},{...artist,id:79}]}
       if (cmd==='search' && args.query==='pupus') return {...answer.search,artists:[{...artist,id:5,title:'Pupus'}]}
       if (cmd==='spotify_cards' && !args.found.length) return []
@@ -103,6 +105,15 @@ try {
     await page.locator('#search').fill('panjang'); await shown.locator('li',{hasText:'Panjang 24'}).waitFor(); await page.waitForTimeout(600)
     check(!(await titles()).some(t=>/Pupus|Milikmu/.test(t)) && (await titles()).length===25,on+'a long list is official down to its end: '+(await titles()).length)
 
+    // So does a first page full of them that has nothing more behind it. Their covers would be put right one by one.
+    await page.locator('#search').fill('semua'); await shown.locator('li',{hasText:'Panjang 24'}).waitFor(); await page.waitForTimeout(1600)
+    check(!(await titles()).some(t=>/Pupus|Milikmu/.test(t)) && (await titles()).length===25,on+'also when there is nothing beyond the first page: '+(await titles()).length)
+
+    // The search is left while a photo of its artist is still looked for.
+    await page.locator('#search').fill('reda'); await shown.locator('.star',{hasText:'Reda'}).waitFor(); await page.waitForTimeout(300)
+    await page.locator('#search').fill(''); await page.waitForTimeout(2200)
+    check(!errors.length,on+'a photo that comes too late asks nothing of an artist who is gone '+(errors[0] ?? '').split('\n')[0])
+
     // The songs are official when they come, and nothing on show moves from then on, whatever arrives later.
     await page.locator('#search').fill('lagu dewa'); await page.evaluate(()=>{ window.jumps = []; window.firsts = ''; const was = new Map(); window.watching = true
       const look = ()=>{ const v = document.querySelector('.pageView:not([hidden]):not(.left)'), on = [...v.querySelectorAll('ol li, section h2')].filter(e=>!e.closest('[inert]') && getComputedStyle(e).position!=='absolute')
@@ -150,13 +161,8 @@ try {
     await clean('on an artist')
 
     if (!phone) {
-      const sound = page.getByRole('button',{name:'Equalizer and quality'}), here = ()=>shown.innerText()
-      await sound.click(); await page.waitForTimeout(700)
-      check(/plays in|on this pc/i.test(await here()),on+'the equalizer opens'); await clean('beside the equalizer')
-      await sound.click(); await page.waitForTimeout(700)
-      check(await shown.locator('dl').count()===1,on+'and a second press goes back to the page before')
-      await sound.click(); await page.waitForTimeout(500); await sound.click(); await sound.click(); await page.waitForTimeout(800)
-      check(/plays in|on this pc/i.test(await here()),on+'however fast it is pressed')
+      await page.getByRole('button',{name:'Settings',exact:true}).click(); await page.waitForTimeout(700)
+      check(/plays in|on this pc/i.test(await shown.innerText()),on+'the settings open'); await clean('in the settings')
       await page.getByRole('button',{name:'More',exact:true}).click(); await page.waitForTimeout(400); await clean('in a song\'s menu')
       if (engine==='webkit') return void await page.close() // it cannot play what stands in for songs here
       await page.getByRole('menuitem',{name:/Choose another version/}).click(); await page.locator('dialog h3').first().waitFor(); await clean('among a song\'s versions')

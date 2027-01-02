@@ -50,8 +50,9 @@ func playableSource(_ track: JSON, saver: Bool, plain: Bool) async throws -> (St
     guard let key = track["id"] as? String, let title = track["title"] as? String,
           let artist = track["artist"] as? String else { throw Problem.message("Missing song details") }
     if key.hasPrefix("file:") {
-        guard let file = ownFile(key) else { throw Problem.message("This file is no longer on your iPhone") }
-        return ("",file,0)
+        if let file = ownFile(key) { return ("",file,0) }
+        // One that lies on the PC is looked for like any other song.
+        guard key.contains("/") || key.contains("\\") else { throw Problem.message("This file is no longer on your iPhone") }
     }
     var want = track
     want["albumId"] = NSNull()
@@ -140,6 +141,13 @@ final class App: UIResponder, UIApplicationDelegate {
         w.makeKeyAndVisible()
         return true
     }
+    /// The code that the app on the PC shows, opened by the camera. The page asks whether to go along with it.
+    func application(_ app: UIApplication,open url: URL,options: [UIApplication.OpenURLOptionsKey:Any] = [:]) -> Bool {
+        guard url.scheme == "aftertone", url.host == "pair", let screen = window?.rootViewController as? Screen else { return false }
+        screen.invited = url.absoluteString
+        screen.web?.evaluateJavaScript("dispatchEvent(new Event('invited'))")
+        return true
+    }
 }
 
 final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSchemeHandler, WKNavigationDelegate {
@@ -148,6 +156,7 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
     let chooser = Chooser()
     let finder = Finder()
     var downloads = Set<String>()
+    var invited = "" // the code of a PC, until the page has asked about it
     var library: JSON = [:]
     var revision = 1
     var place = "null" // where the page was, as it last said
@@ -242,12 +251,14 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
         case "official_ready":
             if !music.saves { finder.ready(beside:view) }
             return true
-        case "official","official_cards","official_songs","official_releases":
-            let kind = ["official":"tracks","official_cards":"all","official_songs":"songs"][cmd] ?? "releases"
-            let later = a["later"] as? Bool ?? ["songs","releases"].contains(kind)
+        case "official","official_cards","official_songs","official_releases","official_videos":
+            let kind = ["official":"tracks","official_cards":"all","official_songs":"songs","official_videos":"videos"][cmd] ?? "releases"
+            let later = a["later"] as? Bool ?? ["songs","releases","videos"].contains(kind)
             // The rest of a list comes from the page that is open already.
             if music.saves || (later && music.costly && kind != "songs") { return [] as [JSON] } // the page would cost more than the songs' names are worth there
-            return await finder.find((a["query"] ?? a["id"]) as? String ?? "",kind:kind,yields:kind != "all",later:later,beside:view)
+            return await finder.find((a["query"] ?? a["id"]) as? String ?? "",kind:kind,yields:kind != "all" || a["yields"] as? Bool ?? false,later:later,beside:view)
+        case "network":
+            return ["costly":music.costly || music.saves] as JSON
         case "faces":
             let photo = Data(base64Encoded:a["data"] as? String ?? "") ?? Data()
             let found = try await aside(darkroom) { try faces(in:photo) }
@@ -263,7 +274,11 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
                   let text = found["url"] as? String, let url = URL(string:text), url.scheme == "https"
             else { throw Problem.message("This video can't be shown here.") }
             // Shown once it can play, so that a refused one leaves the song and the page as they are.
-            let video = AVPlayer(url:url)
+            let item = AVPlayerItem(url:url)
+            func most(_ key:String) -> CGSize { let p = a[key] as? Double ?? 2160; return CGSize(width:(p * 16 / 9).rounded(.up) + 1,height:p) } // 480 lines are 854 wide, a little more than 16 to 9
+            item.preferredMaximumResolution = most("wifi")
+            item.preferredMaximumResolutionForExpensiveNetworks = most("cellular")
+            let video = AVPlayer(playerItem:item)
             for _ in 0..<80 where video.currentItem?.status == .unknown { try await Task.sleep(nanoseconds:100_000_000) }
             guard video.currentItem?.status == .readyToPlay else { throw Problem.message("This video can't be shown here.") }
             music.rest()
@@ -284,6 +299,14 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
             library = next
             revision += 1
             return ["rev":revision]
+        case "invited":
+            defer { invited = "" }
+            return invited
+        case "pc":
+            return try await askPC(a)
+        case "photo":
+            guard let file = pictureFile(a["url"] as? String ?? "") else { return "" }
+            return (try? Data(contentsOf:file).base64EncodedString()) ?? ""
         case "picture":
             var url = ""
             if let text = a["data"] as? String, !text.isEmpty {

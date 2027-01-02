@@ -2,6 +2,7 @@
   import Icon from './Icon.svelte'
   import Art from './Art.svelte'
   import Swap from './Swap.svelte'
+  import { soon, toView } from '../lib/spotify.js'
   import { player, current, playList, toggle, prepare, warm, enqueue, artistOf, albumOf } from '../lib/player.svelte.js'
   import { isLiked, toggleLike } from '../lib/library.svelte.js'
   import { tapLight } from '../lib/afterglow.js'
@@ -70,11 +71,11 @@
       <span class="artist clip dim">
         {#if t.explicit}<abbr title="Explicit">E</abbr>{/if}
         {#if note}<Swap text={note(t)} />
-        {:else if t.artist}<button class="link" onclick={() => go(...artistOf(t))}>{t.artist}</button>{/if}
+        {:else if t.artist}<button class="link" onclick={() => go(...artistOf(t))} {@attach soon(() => toView(artistOf(t)))}>{t.artist}</button>{/if}
       </span>
       {#if albums}
         <span class="clip dim">
-          {#if albumOf(t)}<button class="link" onclick={() => go(...albumOf(t))}>{t.album}</button>{:else}{t.album}{/if}
+          {#if albumOf(t)}<button class="link" onclick={() => go(...albumOf(t))} {@attach soon(() => toView(albumOf(t)))}>{t.album}</button>{:else}{t.album}{/if}
         </span>
       {/if}
       <span class="quick">

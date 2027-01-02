@@ -3,8 +3,11 @@ use crate::model::Track;
 use crate::{matching::{clean_title, score}, ytm, Ctx, R};
 #[cfg(not(feature = "phone-core"))]
 use crate::{resolve::captions, ytdlp};
+use futures::{future::BoxFuture, stream::FuturesUnordered, FutureExt, StreamExt};
 use serde::Serialize;
 use serde_json::Value;
+use std::time::Duration;
+use tokio::time::Instant;
 
 #[derive(Serialize, Clone, Debug)]
 pub struct Line {
@@ -121,7 +124,7 @@ fn credit(text: &str) -> bool {
 }
 
 async fn json(ctx: &Ctx, url: &str, q: &[(&str, &str)]) -> R<Value> {
-    ctx.http.get(url).query(q).header("Referer", "https://music.163.com/").send().await
+    ctx.http.get(url).query(q).header("Referer", "https://music.163.com/").timeout(Duration::from_secs(6)).send().await
         .map_err(|e| e.to_string())?.json().await.map_err(|e| e.to_string())
 }
 
@@ -200,14 +203,29 @@ async fn from_captions(ctx: &Ctx, url: &str) -> Option<Lyrics> {
     lyrics("Video captions", 0.5, lines)
 }
 
-pub async fn find(ctx: &Ctx, t: &Track, video: Option<String>, caps: Option<String>) -> Vec<Lyrics> {
+/// `ahead` of the song, before it is known where that comes from: only words that leave no doubt, or nothing.
+/// Good ones are not kept waiting for the slower sources, unless `every` one is asked for.
+pub async fn find(ctx: &Ctx, t: &Track, video: Option<String>, caps: Option<String>, ahead: bool, every: bool) -> Vec<Lyrics> {
     let title = clean_title(&t.title);
     let artist = t.artist.split([',', '&', '•']).next().unwrap_or_default().trim();
-    let yt = async { match &video { Some(id) => ytmusic(ctx, id).await, None => None } };
-    let (a, b, c, d) = futures::join!(lrclib(ctx, t, &title, artist), netease(ctx, t, &title, artist), yt, better(ctx, t, &title, artist));
-    let mut all: Vec<Lyrics> = a.into_iter().chain(b).chain(c).chain(d).collect();
+    let yt = async { match &video { Some(id) => ytmusic(ctx, id).await.into_iter().collect(), None => vec![] } };
+    let mut asked: FuturesUnordered<BoxFuture<Vec<Lyrics>>> = FuturesUnordered::new();
+    asked.push(lrclib(ctx, t, &title, artist).boxed());
+    asked.push(netease(ctx, t, &title, artist).boxed());
+    asked.push(yt.boxed());
+    asked.push(async { better(ctx, t, &title, artist).await.into_iter().collect() }.boxed());
+    let (mut all, mut until): (Vec<Lyrics>, _) = (vec![], Instant::now() + Duration::from_secs(20));
+    while let Ok(Some(found)) = tokio::time::timeout_at(until, asked.next()).await {
+        all.extend(found);
+        let best = all.iter().map(|l| l.rank).fold(0.0, f64::max);
+        let more = if every || best < 1.9 { continue } else if best > 2.5 { 120 } else { 900 }; // nothing ranks above 2.6
+        until = until.min(Instant::now() + Duration::from_millis(more));
+    }
+    drop(asked);
+    if ahead && !all.iter().any(|l| l.rank >= 1.9 || l.instrumental) { return vec![] }
     if all.is_empty() {
         // Last resort: subtitles of what is playing, then of the song's own video.
+        #[cfg_attr(feature = "phone-core", allow(unused_mut))]
         let mut found = match &caps { Some(u) => from_captions(ctx, u).await, None => None };
         #[cfg(not(feature = "phone-core"))]
         if found.is_none() {

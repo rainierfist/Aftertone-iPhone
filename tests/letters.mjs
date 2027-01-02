@@ -94,7 +94,7 @@ try {
       await page.getByRole('button',{name:'Lyrics',exact:true}).last().click(); await headings('the lyrics')
       await page.getByRole('button',{name:'Close player'}).click(); await page.waitForTimeout(700)
     }
-    await (phone ? tab('Library').then(()=>shown.getByRole('button',{name:/sound|equalizer/i}).first().click()) : page.getByRole('button',{name:'Equalizer and quality'}).click()).catch(()=>{}); await headings('Sound')
+    await (phone ? tab('Library').then(()=>shown.getByRole('button',{name:/^settings/i}).first().click()) : page.getByRole('button',{name:'Settings'}).click()).catch(()=>{}); await headings('Settings')
     await page.close()
   }))
 } finally { await browser.close(); await server.close?.(); server.httpServer?.close() }
