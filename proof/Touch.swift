@@ -103,6 +103,7 @@ final class Touch: XCTestCase {
         ask("await go('Home'); return 1"); sleep(2)
     }
 
+    var top = "" // the artist above the last search
     /// A search and an artist nobody chose beforehand: every song, cover, artist and album on show is the official one.
     func everything(_ query: String,_ name: String) {
         let page = "document.querySelector('.pageView:not([hidden]):not(.left)')"
@@ -112,6 +113,10 @@ final class Touch: XCTestCase {
         // For two seconds without a break, since the rows of the search before are still there at first.
         let whole = until("\(page).querySelectorAll('ol li').length > 9 && !\(other).length ? performance.now() - (window.fine ??= performance.now()) > 2000 : window.fine = null",75)
         expect(whole != nil,"\(query): songs after \(quick ?? -1) s, all official after \(whole ?? -1) s; \(ask("return \(page).querySelectorAll('ol li').length + ' songs, others: ' + JSON.stringify(\(other))") ?? "")"); shot("s-" + query.split(separator:" ")[0])
+        top = ask("return \(page).querySelector('.star strong')?.innerText ?? ''") as? String ?? ""
+        // Pictures that do not come: whether the address answers over the connections that were kept, and over new ones.
+        let blank = ask("return [...\(page).querySelectorAll('img')].filter((i)=>i.checkVisibility() && !i.naturalWidth && i.getBoundingClientRect().top < innerHeight && i.getBoundingClientRect().left < innerWidth).map((i)=>i.src)") as? [String] ?? []
+        if !blank.isEmpty { say("        \(blank.count) pictures are not there yet, such as \(blank[0]); \(ask("NET",70) ?? "")"); sleep(5); say("        \(ask("return [...\(page).querySelectorAll('img')].filter((i)=>i.checkVisibility() && !i.naturalWidth && i.getBoundingClientRect().top < innerHeight && i.getBoundingClientRect().left < innerWidth).length") ?? "") of them 5 s later") }
         if whole == nil { say("        " + (ask("FINDER") as? String ?? "")) }
         ask("type('\(name)'); return 1"); _ = until("\(page).querySelector('.star .who strong')?.innerText.toLowerCase() === '\(name)'",20); sleep(2)
         ask("\(page).querySelector('.star .who').click(); return 1")
@@ -306,7 +311,7 @@ final class Touch: XCTestCase {
         official([("risalah hati","Risalah Hati","Bintang Lima"),("tulus monokrom","Monokrom","Monokrom")])
         say("        songs settled: \(ask("return localStorage.getItem('releases')") ?? "")")
         ask("await go('Close player'); return 1"); sleep(1)
-        everything("untungnya bernadya","bernadya")
+        everything("untungnya bernadya","bernadya"); expect(top.lowercased().hasPrefix("bernadya"),"the artist on top is the one who sings it: \(top)")
         ask("await go('Search'); return 1"); sleep(1)
         ask("type('tulus'); return 1")
         _ = until("document.querySelector('.pageView:not([hidden]):not(.left) .star')",20)

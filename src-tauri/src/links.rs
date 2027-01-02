@@ -418,6 +418,7 @@ const CARDS: &str = "const cards = [...document.querySelectorAll('main [data-enc
             if (!a || !title) return []
             const [, kind, id] = a.getAttribute('href').split('/'), below = c.querySelector('[data-encore-id=\"cardSubtitle\"]')
             const by = [...below?.querySelectorAll('a[href^=\"/artist/\"]') ?? []].map(x => [x.textContent, x.getAttribute('href').slice(8, 30)])
+            if (kind === 'artist' && by.length) return [] // the best hit is a song at times, and its card leads to who sings it
             const year = below?.querySelector('time')?.getAttribute('datetime')?.slice(0, 4) ?? below?.textContent.match(/\\b(19|20)\\d\\d\\b/)?.[0] ?? ''
             const word = below?.textContent ?? '', form = kind !== 'album' ? '' : /\\bsingle\\b/i.test(word) ? 'single' : /\\bEP\\b/.test(word) ? 'ep' : /compil|kompil/i.test(word) ? 'compile' : 'album'
             return [{ kind, id: id.slice(0, 22), title, by: by.map(x => x[0]).join(', '), year, form, art: c.querySelector('img[src*=\"/image/ab6\"]')?.src ?? '' }]
