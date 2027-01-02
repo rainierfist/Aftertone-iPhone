@@ -1,0 +1,10 @@
+64 Hz, 1 kHz, 8 kHz: [-0.005942745114852423, -8.993733357383352, -14.99863123541709]
+8 kHz heard as [-86, -82, -77, -71, -65, -59, -53, -46, -38, -49]
+Signature: voice -0.9359555355435413 dB, loudest bass 0.08470557895940778 dB, loudest sample 0.98911273
+Kick all the way up: soft 8.981937561335943 dB, loud 8.406464945944073 dB, voice -2.9452662765656874 dB, loudest sample 0.77258253
+Kick all the way down between raised bands -10.298250703898379 dB
+4.7 s of sound took 198 ms
+glass.wav | glass |  |  | 1.650083333333333 | cover false | ["lossless": true, "bits": 16, "kbps": 0, "rate": 48000, "codec": "WAV"]
+glass.flac | glass |  |  | 1.728 | cover false | ["kbps": 0, "lossless": true, "rate": 48000, "codec": "FLAC", "bits": 24]
+Sound on iPhone passed
+exit 0
