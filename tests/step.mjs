@@ -58,6 +58,7 @@ try {
   await page.evaluate(()=>dispatchEvent(new Event('invited')))
   await page.getByText('Connect to LIVING-PC?').waitFor()
   assert.equal(PC.asked.length,0)
+  await page.waitForTimeout(600); await page.evaluate(()=>document.querySelector('main').scrollTo(0,0)) // the way there may be cut short
   await until('the question is in sight',()=>page.evaluate(()=>{ const b=[...document.querySelectorAll('.pill')].find(b=>b.innerText==='Connect').getBoundingClientRect(); return b.top>80&&b.bottom<innerHeight-90 }))
   if (process.env.SHOT) { await page.getByText('Connect to LIVING-PC?').scrollIntoViewIfNeeded(); await page.waitForTimeout(500); await page.screenshot({path:process.env.SHOT+'1.png'}) }
   await page.getByRole('button',{name:'Connect',exact:true}).click()

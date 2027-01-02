@@ -217,6 +217,16 @@ final class Touch: XCTestCase {
             expect(n("pictures") > 5 && n("worst") < 14 && n("back") < 8,"the slider: \(said)")
         }
 
+        // After the pull the song goes on from there. What it waits for is written down, and how the network is.
+        var heard: [Double] = []
+        for _ in 1...20 {
+            let song = ask("SONG") as? [String:Any] ?? [:]; heard.append((song["at"] as? NSNumber)?.doubleValue ?? -1)
+            if heard.count > 2 && heard.last! > heard.first! { break }
+            say("        \(song.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator:", "))"); sleep(1)
+        }
+        expect(heard.last! != heard.first! && heard.count < 8,"the song goes on after it was pulled: \(heard)")
+        if heard.count >= 8 { say("        \(ask("NET",60) ?? "")") }
+
         // 4. The lyrics.
         ask("await go('Lyrics'); return 1")
         let flying = until("document.querySelector('section.phone .sky canvas.threads')",25); sleep(2)

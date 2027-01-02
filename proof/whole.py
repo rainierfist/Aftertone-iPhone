@@ -4,6 +4,8 @@ import re
 p='ios/App.swift'; s=open(p,encoding='utf-8').read()
 at=re.search(r"func openSource\([^\n]*\{\n",s); assert at
 s=s[:at.end()]+'    if ProcessInfo.processInfo.environment["ASK"] != nil { return ("plain",URL(string:"http://127.0.0.1:8125/plain.m4a?dur=40.0")!,0,nil) }\n'+s[at.end():]
+p2='ios/Music.swift'; m=open(p2,encoding='utf-8').read(); a='    private let player = AVPlayer()'; assert m.count(a)==1
+open(p2,'w',encoding='utf-8').write(m.replace(a,a.replace('private ','')))
 # The film likewise, and what its player shows of it.
 a='let url = URL(string:text), url.scheme == "https"'; assert s.count(a)==1
 s=s.replace(a,'let url = URL(string:ProcessInfo.processInfo.environment["ASK"] != nil ? "http://127.0.0.1:8125/film/film.m3u8" : text)')
@@ -33,6 +35,10 @@ extension Screen {
                     } else if text == "FILM" {
                         let film = presentedViewController as? AVPlayerViewController, item = film?.player?.currentItem
                         said = ["open":film != nil,"tall":Double(item?.presentationSize.height ?? 0),"at":film?.player?.currentTime().seconds ?? -1,"rate":film?.player?.rate ?? 0]
+                    } else if text == "SONG" {
+                        let p = music.player, item = p.currentItem
+                        said = ["at":p.currentTime().seconds.isFinite ? p.currentTime().seconds : -1,"state":p.timeControlStatus.rawValue,"rate":p.rate,"waits":p.reasonForWaitingToPlay?.rawValue ?? "","full":item?.isPlaybackBufferFull ?? false,"likely":item?.isPlaybackLikelyToKeepUp ?? false,
+                            "loaded":(item?.loadedTimeRanges ?? []).map { "\($0.timeRangeValue.start.seconds)-\($0.timeRangeValue.end.seconds)" }.joined(separator:" "),"error":item?.error?.localizedDescription ?? ""]
                     } else if text == "SHUT" { dismiss(animated:false); said = 1
                     } else if text == "FINDER" { said = await finder.state()
                     } else if text == "TRY" { said = await finder.tries(beside:view)

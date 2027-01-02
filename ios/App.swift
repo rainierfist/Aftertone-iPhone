@@ -275,7 +275,7 @@ final class Screen: UIViewController, WKScriptMessageHandlerWithReply, WKURLSche
             else { throw Problem.message("This video can't be shown here.") }
             // Shown once it can play, so that a refused one leaves the song and the page as they are.
             let item = AVPlayerItem(url:url)
-            func most(_ key:String) -> CGSize { let p = a[key] as? Double ?? 2160; return CGSize(width:p * 16 / 9,height:p) } // without one it takes what fits the screen, which is less
+            func most(_ key:String) -> CGSize { let p = a[key] as? Double ?? 2160; return CGSize(width:(p * 16 / 9).rounded(.up) + 1,height:p) } // 480 lines are 854 wide, a little more than 16 to 9
             item.preferredMaximumResolution = most("wifi")
             item.preferredMaximumResolutionForExpensiveNetworks = most("cellular")
             let video = AVPlayer(playerItem:item)

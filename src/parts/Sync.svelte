@@ -5,12 +5,20 @@
   import { calm, fold } from '../lib/motion.js'
   let now = $state(Date.now())
   $effect(() => { const t = setInterval(() => (now = Date.now()), 15000); return () => clearInterval(t) })
-  // Whoever comes from the code finds the question right there.
+  // Whoever comes from the code finds the question right there. The page may still be on its way to the top, which cuts a
+  // glide short, so it is looked at again until the question is in sight or a finger takes over.
   let place = $state()
   $effect(() => {
     if (!pc.invited) return
-    const t = setTimeout(() => place.scrollIntoView({ block: 'center', behavior: calm.matches ? 'instant' : 'smooth' }), 450)
-    return () => clearTimeout(t)
+    let tries = 0
+    const end = () => { clearInterval(t); removeEventListener('pointerdown', end) }
+    const t = setInterval(() => {
+      const { top, bottom } = place.getBoundingClientRect()
+      if (tries++ > 7 || (tries > 2 && top > 60 && bottom < innerHeight - 150)) return end()
+      place.scrollIntoView({ block: 'center', behavior: calm.matches || tries > 4 ? 'instant' : 'smooth' })
+    }, 600)
+    addEventListener('pointerdown', end)
+    return end
   })
   const ago = $derived.by(() => {
     const m = Math.floor((Math.max(now, pc.when) - pc.when) / 60000)
