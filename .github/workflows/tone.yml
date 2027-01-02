@@ -1,0 +1,19 @@
+name: Check the sound
+on: { push: { branches: [opus-check] } }
+permissions: { contents: write }
+jobs:
+  tone:
+    runs-on: macos-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          (
+          SDK=$(xcrun --sdk macosx --show-sdk-path)
+          swiftc -O -parse-as-library -swift-version 5 -sdk "$SDK" -target arm64-apple-ios17.0-macabi -Fsystem "$SDK/System/iOSSupport/System/Library/Frameworks" -I "$SDK/System/iOSSupport/usr/lib/swift" -L "$SDK/System/iOSSupport/usr/lib/swift" -o tone stand.swift ios/Equalizer.swift ios/Own.swift tests/tone.swift 2>&1 | grep -E "error" -A3 | head -40
+          afconvert -f WAVE -d LEI16 /System/Library/Sounds/Glass.aiff glass.wav; afconvert -f flac -d flac /System/Library/Sounds/Glass.aiff glass.flac
+          ./tone "$PWD/glass.wav" "$PWD/glass.flac"; echo "exit $?"
+          ) > tone.txt 2>&1 || true
+          cat tone.txt
+          git checkout -q --orphan player-log; git rm -rfq --cached .; git add -f tone.txt
+          git -c user.name=Aftertone -c user.email=aftertone@localhost commit -qm log; git push -fq origin player-log
